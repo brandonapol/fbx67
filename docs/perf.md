@@ -118,6 +118,7 @@ job summary. The smoke test reads only the two tables under this heading, and ch
 | `owensCamp` |  1,500 | 1,500,000 |                 512 |
 | `curlysHangar` | 1,500 | 1,500,000 |               512 |
 | `iceJam` |     1,500 | 1,500,000 |                 512 |
+| `hall`  |      1,500 | 1,500,000 |                 512 |
 | `story` |      1,500 | 1,500,000 |                 512 |
 | `panPeak` |    1,500 | 1,500,000 |                 512 |
 

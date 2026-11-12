@@ -126,6 +126,8 @@ export const poses: Readonly<Record<string, Pose>> = {
   // The breakup river ice jam (iceJam.ts): from the south ice pan past Eli's boat across the open black-water lead,
   // the drift logs, the heaved slabs with the charges, and the Major against the frozen north cutbank.
   iceJam: { space: 'iceJam', pos: vec(-8, 10), facing: Math.PI, t: 0, shot: { eye: [-9.5, 3.6, 13.5], at: [-1.0, 1.0, -5.5] } },
+  // The Chiefs meeting's hall: from the back corner by the door, over the rows of chairs to the map and the front table.
+  hall: { space: 'hall', pos: vec(-5.5, 4.6), facing: Math.PI, t: 0, shot: { eye: [-6.0, 2.6, 5.0], at: [-0.5, 0.9, -3.5] } },
   story: { space: 'story', pos: vec(0, 0), facing: Math.PI, t: 0, shot: { eye: [0, 5, 6], at: [0, 0, 0] } },
 }
 

@@ -63,6 +63,7 @@ import * as rash from './rashPlans.ts'
 import { burning, pace as footPace } from './survival.ts'
 import { COME_TO, COME_TO_FACING, CRASH_TIME, crashing, gliding, lucySeat, skipSpot as skipCrash, standOf } from './engineOut.ts'
 import { crossedLead, entryFor as iceJamEntry, fuseLit, iceJamSpot, useIceJamSpot } from './iceJam.ts'
+import { hallClose, hallNote, hallSpot, standFor } from './chiefsMeeting.ts'
 
 import { lightingFor } from './lighting.ts'
 import type { Body, ClipId, Motion } from './cast.ts'
@@ -295,6 +296,7 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'owensCamp') return campSpot(g.story, g.dig, i.id)
     if (g.space === 'curlysHangar') return hangarSpot(g.story, i.id)
     if (g.space === 'iceJam') return iceJamSpot(g.story, i.id)
+    if (g.space === 'hall') return hallSpot(g.story, i.id)
     return true
   })
 
@@ -435,6 +437,14 @@ const arrive = (g: Game): Game => {
     const into = g.space === 'search' ? g : enter(g, 'search')
     const way = routeOf(g.path)
     return way ? skiOff(into, way) : menuPanel(into)
+  }
+  // At the Chiefs meeting the scene's text comes up where Wade stands, and putting it away leaves him in the room: where
+  // he stands and where he walks is what he does there (chiefsMeeting.ts).
+  if (r.space === 'hall') {
+    const into = g.space === 'hall' ? g : enter(g, 'hall')
+    const at = standFor(g.story, g.space === 'hall' ? g.pos : undefined)
+    const moved = at === into.pos ? into : { ...into, pos: at, vel: zero }
+    return { ...moved, panel: storyPanel(g.story, [], [close(hallClose(g.story))]) }
   }
   if (r.space !== g.space) {
     // Back in a space with nothing to walk to, the scene plays as its menu. From the tent, Wade comes back down into
@@ -888,6 +898,13 @@ export const interact = (g: Game): Game => {
   if (g.space === 'iceJam') {
     const u = useIceJamSpot(g.story, id)
     if (u) return { ...g, vel: zero, panel: storyPanel(g.story, u.notes, u.back ? [close(u.back)] : []) }
+  }
+  // In the hall the meeting's spots are its notes: going out the door, walking up to the front; staying at the back is
+  // held, and its note goes when the hold ends. After the meeting the door is the scene's way on.
+  const hallSends = g.space === 'hall' ? (target.note ?? hallNote(g.story, id)) : undefined
+  if (hallSends) {
+    const next = sendNote(g, hallSends)
+    return arrive({ ...next, pos: standFor(next.story, g.pos, hallSends), vel: zero })
   }
   if (g.space === 'flood' && id === 'skiff') return { ...g, panel: storyPanel(g.story, ['continue']) }
   // A stool in the hotel bar: Wade sits and the next song starts.
