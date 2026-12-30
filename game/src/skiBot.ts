@@ -1,7 +1,7 @@
 import type { Vec } from './world.ts'
 import { distance, sub, vec } from './world.ts'
 import type { Game } from './prologue.ts'
-import { tick } from './prologue.ts'
+import { press, tick } from './prologue.ts'
 import type { RouteId } from './skiing.ts'
 import { ROUTES } from './skiing.ts'
 
@@ -35,9 +35,10 @@ export const skiTarget = (route: RouteId, at: Vec): Vec => {
 const DT = 1 / 30
 
 // Skis the game on from setting off to the top of the slope, steering for skiTarget with the push held: the story has
-// moved on to the wreck (prologue.ts sends the scene's `follow`). A game not on skis is returned as it is.
+// moved on to the wreck (prologue.ts sends the scene's `follow`). The smell of the fire stops him once; he reads it and
+// goes on. A game not on skis is returned as it is.
 export const skiOut = (g: Game, limit = 30 * 600): Game => {
   let cur = g
-  for (let k = 0; cur.ski && k < limit; k++) cur = tick(cur, { dir: sub(skiTarget(cur.ski.route, cur.pos), cur.pos), hold: false }, DT)
+  for (let k = 0; cur.ski && k < limit; k++) cur = cur.panel ? press(cur, 'close') : tick(cur, { dir: sub(skiTarget(cur.ski.route, cur.pos), cur.pos), hold: false }, DT)
   return cur
 }

@@ -63,7 +63,8 @@ his fall and waits out the splint (`game/src/brokenArm.ts`); the ski search has 
 `story`, the choice at the engine and the choice of a plan as their mission menus. Its beats are the story's places: at the first scene at each
 place it captures the frame of the space it plays in, in each moral-weather band, into `game/smoke/baselines/act3/`.
 It then visits each Act 3 space (`owensCamp`, `wreck`, `search`, `igloo`, `rashBarracks`, `cushman`, `tollivers`, `winterKitchen`, `barracks`, `post`) from the Act 3 start, samples it and captures its frame in each band, and
-fails on it with no frames or no row below. The prologue run samples `search` from the `a3_ski_down` start, Wade on skis on the ridge,
+fails on it with no frames or no row below. On `search` it also captures the wreck's smoke from both routes' last legs
+(`search_smoke_ridge`, `search_smoke_creek`). The prologue run samples `search` from the `a3_ski_down` start, Wade on skis on the ridge,
 `owensCamp` from the `a3_camp` start, Lucy stepping off Jake's plane, `igloo` and `rashBarracks` from the `a3_rash_safe` and
 `a3_rash_none` starts, and `tollivers` from the `a3_confession_safe` start.
 From the same path past the fall it also captures Wade in the sling (`sling`, `sling_smoke`), standing at the wreck.

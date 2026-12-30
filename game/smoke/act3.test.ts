@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replayPath } from '../src/start.ts'
 import type { Step } from './act3Plan.ts'
-import { ACT3_PATH, ACT4_FIRST, SLUNG_PATH, act3Beats, act3Spaces, bands, beatName, isBeat, label, nextStep, poseFor, slungPoses } from './act3Plan.ts'
+import { ACT3_PATH, ACT4_FIRST, SLUNG_PATH, act3Beats, act3Spaces, alsoFor, bands, beatName, isBeat, label, nextStep, poseFor, slungPoses } from './act3Plan.ts'
 import type { Page } from './browser.ts'
 import { frames, game, smoke } from './browser.ts'
 import { stallContext, stallMessage } from './stall.ts'
@@ -146,6 +146,7 @@ test('every Act 3 space renders from the Act 3 start, a frame in each band', { t
       await frames(page, VISIT_FRAMES)
       await page.evaluate(() => (window as any).__prologue.record(false))
       await run.captureBands(page, space, pose, bands)
+      for (const also of alsoFor[space] ?? []) await run.captureBands(page, also, also, bands)
     }
     assert.deepEqual(errors, [])
   } finally {

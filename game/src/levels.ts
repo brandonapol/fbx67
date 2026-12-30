@@ -34,6 +34,7 @@ import { camp } from './camp.ts'
 import { interior as silverPanInterior } from './silverPan.ts'
 import { FACING_HANK, HANK_SPOT, WADE_STOOL, figures as panFigures } from './barfight.ts'
 import { searchSpace } from './skiing.ts'
+import type { Plume } from './searchSmoke.ts'
 import { wreckSpace } from './engineOut.ts'
 import { owensCamp as owensCampSpace } from './owensCamp.ts'
 import { curlysHangar } from './curlysHangar.ts'
@@ -90,7 +91,9 @@ export type Prop = Readonly<{
   // Lucy has dropped Wade's cigarette in the water; or only while Owen holds the letter in the post box's slot; or
   // only while the plane at the camp is parked, not landing (flight.ts); or only once Wade is pulling everything out of
   // the photo lab's drawers (photoLab.ts); or, at the wreck, only once the plane is down, while the night's fire burns,
-  // or once Lucy has stamped the X (engineOut.ts); or as her search of the land office has it (recordsSearch.ts); or only while Wade builds the charge on his bunk (rashNight.ts).
+  // or once Lucy has stamped the X (engineOut.ts); or as her search of the land office has it (recordsSearch.ts); or only
+  // while Wade builds the charge on his bunk (rashNight.ts); on the search, the smoke off the wreck's fire once Wade can
+  // smell it, and the black column off Lucy's rags (searchSmoke.ts).
   while?: Mark
   // A floor the player stands on, at its top, while over it (the flood's porch and walkway).
   deck?: true
@@ -103,7 +106,7 @@ export type Prop = Readonly<{
 
 export type Letter = 'unfolded' | 'folded'
 
-export type Mark = Letter | 'doused' | 'posting' | 'parked' | 'mess' | 'pried' | 'roll' | 'wrecked' | 'burning' | 'stamped' | 'fuseLit' | 'racked' | RecordsMark | 'charge' | 'shroud'
+export type Mark = Letter | 'doused' | 'posting' | 'parked' | 'mess' | 'pried' | 'roll' | 'wrecked' | 'burning' | 'stamped' | 'fuseLit' | 'racked' | RecordsMark | 'charge' | 'shroud' | Plume['mark']
 
 // A figure either wears a cast model (cast.ts), which it names even when its id is one, or is a gray box in a look.
 type Wears = Readonly<{ cast: CastId; coat?: never; skin?: never; hair?: never; hood?: never }>

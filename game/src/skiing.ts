@@ -90,7 +90,8 @@ export const terrainOf = (grade: number): Terrain => (grade < -HILL ? 'down' : g
 // What the skis carry from frame to frame. `speed` is along `facing`; `pushed` is whether the stick or key was held
 // forward last frame (kicks are its rising edges); `since` is seconds since the last kick; `down` is seconds left on
 // the ground after a fall; `sweat` runs 0 to 1; `wobble` is seconds left of a stagger after a kick too soon. `falls`
-// counts them, for the tests and the sound.
+// counts them, for the tests and the sound. `smelled` is whether he has caught the smell of the fire on this run
+// (searchSmoke.ts).
 export type Ski = Readonly<{
   route: RouteId
   speed: number
@@ -100,6 +101,7 @@ export type Ski = Readonly<{
   sweat: number
   wobble: number
   falls: number
+  smelled: boolean
   body: Body
 }>
 
@@ -113,7 +115,7 @@ export const startOf = (route: RouteId): Readonly<{ at: Vec; facing: number }> =
 
 export const setOff = (route: RouteId, body: Body = fresh): Skier => {
   const s = startOf(route)
-  return { pos: s.at, facing: s.facing, ski: { route, speed: 0, pushed: false, since: Infinity, down: 0, sweat: 0, wobble: 0, falls: 0, body } }
+  return { pos: s.at, facing: s.facing, ski: { route, speed: 0, pushed: false, since: Infinity, down: 0, sweat: 0, wobble: 0, falls: 0, smelled: false, body } }
 }
 
 // Gravity, and the snow's drag on the bases and the air's on Wade.

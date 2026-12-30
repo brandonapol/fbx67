@@ -6,6 +6,8 @@ import { CENTER, GET_UP, SIZE, WOBBLE, heightAt } from './skiing.ts'
 import { SKYLINE_RINGS, ringAppearance, ringMeshData, skylineStyle, skylineTransform } from './skyline.ts'
 import type { SpotterMaterialId } from './spotterPlane.ts'
 import { SPOTTER_MATERIALS, SPOTTER_PARTS, spotterPose, spotterVisible } from './spotterPlane.ts'
+import type { Plume } from './searchSmoke.ts'
+import { ringAt } from './searchSmoke.ts'
 import { vec } from './world.ts'
 
 // The search's slope, skyline, and spotter plane drawn rough: the ground of skiing.ts (heightAt) as one grid mesh of
@@ -357,4 +359,53 @@ export const attachSkis = (parent: pc.Entity, draw: DrawPrimitive): SkisView => 
       rightPole.setLocalEulerAngles(p.rightPolePitch, 0, 6)
     },
   }
+}
+
+// A plume of smoke (searchSmoke.ts) as one mesh: SHELLS tubes one inside another, each a share of its opacity, so it is
+// thick in the middle and soft at the edge.
+const RINGS = 40
+const SIDES = 14
+const SHELLS = [1, 0.88, 0.76, 0.64, 0.5, 0.36, 0.2] as const
+
+export const buildPlume = (app: pc.Application, root: pc.Entity, plume: Plume): pc.Entity => {
+  const positions: number[] = []
+  const normals: number[] = []
+  const colors: number[] = []
+  const indices: number[] = []
+  SHELLS.forEach((shell, s) => {
+    const first = s * (RINGS + 1) * SIDES
+    for (let j = 0; j <= RINGS; j++) {
+      const ring = ringAt(plume, j / RINGS)
+      const alpha = 1 - (1 - ring.opacity) ** (1 / SHELLS.length)
+      for (let i = 0; i < SIDES; i++) {
+        const a = (i / SIDES) * 2 * Math.PI
+        positions.push(ring.x + Math.cos(a) * ring.r * shell, ring.y, ring.z + Math.sin(a) * ring.r * shell)
+        normals.push(Math.cos(a), 0, Math.sin(a))
+        colors.push(1, 1, 1, alpha)
+        if (j === RINGS) continue
+        const here = first + j * SIDES + i
+        const next = first + j * SIDES + ((i + 1) % SIDES)
+        indices.push(here, here + SIDES, next, next, here + SIDES, next + SIDES)
+      }
+    }
+  })
+  const mesh = new pc.Mesh(app.graphicsDevice)
+  mesh.setPositions(positions)
+  mesh.setNormals(normals)
+  mesh.setColors(colors)
+  mesh.setIndices(indices)
+  mesh.update()
+  const material = new pc.StandardMaterial()
+  material.diffuse = new pc.Color().fromString(plume.color)
+  material.gloss = 0
+  material.opacityVertexColor = true
+  material.opacityVertexColorChannel = 'a'
+  material.blendType = pc.BLEND_NORMAL
+  material.depthWrite = false
+  material.useFog = !plume.over
+  material.update()
+  const e = new pc.Entity(plume.mark)
+  e.addComponent('render', { meshInstances: [new pc.MeshInstance(mesh, material)], castShadows: false, receiveShadows: false })
+  root.addChild(e)
+  return e
 }

@@ -58,6 +58,7 @@ import { WHEEL, seatAt as wheelSeat, skipAt, stageTime, staged } from './roadsid
 import type { Ski } from './skiing.ts'
 import { ARRIVE_NOTE, ROUTE_NOTES, gradeAt, heightAt, routeOf, setOff, skiFrame, terrainOf } from './skiing.ts'
 import type { RouteId } from './skiing.ts'
+import { signalled, smells } from './searchSmoke.ts'
 import type { Night } from './survivalPlay.ts'
 import type { Rash } from './rashPlans.ts'
 import type { Dig } from './owensCamp.ts'
@@ -559,7 +560,15 @@ const skiOff = (g: Game, way: RouteId): Game => {
 const skied = (g: Game, ski: Ski, input: Input, dt: number): Game => {
   const f = skiFrame({ pos: g.pos, facing: g.facing, ski }, input.dir, dt, solids(spaces[g.space], g.story, g.path))
   const next = { ...g, pos: f.skier.pos, facing: f.skier.facing, view: input.view ?? f.skier.facing, vel: f.vel, ski: f.skier.ski }
-  return f.outcome === 'arrived' ? press({ ...next, ski: undefined }, `note:${ARRIVE_NOTE}`) : next
+  if (f.outcome === 'arrived') return press({ ...next, ski: undefined }, `note:${ARRIVE_NOTE}`)
+  return !f.skier.ski.smelled && smells(next.pos) ? smelled(next, f.skier.ski) : next
+}
+
+// The first smell of the fire: the route's own scene, with the story's word for going on, and no note. Reaching the top
+// of the slope sends that.
+const smelled = (g: Game, ski: Ski): Game => {
+  const on = menu(g.story).options.find((o) => o.note === ARRIVE_NOTE)!
+  return { ...g, vel: zero, ski: { ...ski, smelled: true }, panel: storyPanel(g.story, [], [close(on.label)]) }
 }
 
 // The night's panel. Its object is kept while its title and buttons are unchanged, so main.ts does not rebuild the
@@ -955,7 +964,11 @@ export const shows = (g: Game, w: Mark | undefined): boolean =>
                           ? rackHangs(g.brawl)
                           : w === 'shroud'
                             ? shrouded(g.story)
-                          : (w === 'folded') === (g.letter === 'folded'))
+                            : w === 'thread'
+                              ? smells(g.pos)
+                              : w === 'column'
+                                ? signalled(g.story)
+                                : (w === 'folded') === (g.letter === 'folded'))
 
 // Lucy's menu with the folder first, so no key picks decision 5 by default.
 const confessionPanel = (story: State): Panel => {
