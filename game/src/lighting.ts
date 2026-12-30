@@ -12,6 +12,7 @@ import { LAMP_HEAD as LINE_HEAD, LINE_LAMP } from './searchEli.ts'
 import { LAMP_AT as OFFICE_LAMP, LAMP_HEAD as OFFICE_HEAD } from './confession.ts'
 import { LAMP_AT as STOP_LAMP, LAMP_HEAD as STOP_HEAD } from './officerStop.ts'
 import { ASHBY_BOOTH_AT, COURTHOUSE_LAMP, COURTHOUSE_LAMP_HEAD, HOTEL_PENDANT_Y, TOWN_LAMP, TOWN_LAMP_HEAD } from './act4Town.ts'
+import { LOT_LAMP_AT, LOT_LAMP_HEAD } from './winterHospital.ts'
 
 // Light, sky, fog and grade per space, season and moral weather, from docs/art/README.md ("Light", "Summer, the
 // Prologue" and "Moral weather"). Pure data: render.ts applies it, and lighting.test.ts holds it to the art rules.
@@ -183,6 +184,7 @@ const streetlight: Readonly<Partial<Record<SpaceId, Lamp['at']>>> = {
   line: [LINE_LAMP.x, LINE_HEAD - 0.15, LINE_LAMP.z],
   street: [STOP_LAMP.x, STOP_HEAD - 0.15, STOP_LAMP.z - 0.5],
   tollivers: [OFFICE_LAMP.x, OFFICE_HEAD - 0.15, OFFICE_LAMP.z],
+  hospitalLot: [LOT_LAMP_AT.x - 0.4, LOT_LAMP_HEAD - 0.15, LOT_LAMP_AT.z],
   breakupTown: [TOWN_LAMP.x, TOWN_LAMP_HEAD - 0.15, TOWN_LAMP.z],
   courthouse: [COURTHOUSE_LAMP.x, COURTHOUSE_LAMP_HEAD - 0.15, COURTHOUSE_LAMP.z],
 }
@@ -221,6 +223,8 @@ const indoorLamp: Readonly<Partial<Record<SpaceId, Lamp>>> = {
   hall: { color: '#ffb877', intensity: 2.0, range: 14, at: [-1.0, 2.6, 0] },
   // The hotel dining room in Act 4: the pendant hung low over Ashby's booth, so the light falls off from their table.
   hotelLunch: { color: '#ffd29a', intensity: 1.9, range: 14, at: [ASHBY_BOOTH_AT.x, HOTEL_PENDANT_Y - 0.05, ASHBY_BOOTH_AT.z] },
+  // St. Joseph's ward in winter: the ceiling lamps over the beds.
+  hospital: { color: '#ffe4c4', intensity: 1.9, range: 13, at: [0, 2.7, 0] },
   story: { color: '#8a93a6', intensity: 0.6, range: 10, at: [0, 3, 0] },
 }
 

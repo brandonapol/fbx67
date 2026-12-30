@@ -98,10 +98,12 @@ export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   winterKitchen: 'winterKitchen',
   barracks: 'barracks',
   post: 'post',
+  hospital: 'hospital',
+  hospitalLot: 'hospitalLot',
 }
 
 // The beats of the run, in order: the first scene at each place on the path, and a3_hangar again in Curly's hangar
-// once the letter at a3_curly is written.
+// once Mama's letter at the desk finishes writing.
 export const act3Beats: readonly string[] = [
   'a3_camp',
   'a3_crash',
