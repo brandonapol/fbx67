@@ -37,7 +37,8 @@ Generated from parameters by committed code; no third-party content except the m
 | Land office dressing (Act 1, after the water) | `pieces` in `game/src/landoffice.ts` | Gray-box primitives (box, cylinder) in flat colors, no textures or meshes |
 
 The Silver Pan's neon and tin signs advertise made-up brands and carry no lettering, logos or real trade dress. Its
-photographs of dredges and riverboats are blank framed slabs until they get original art.
+framed photographs of a gold dredge and a sternwheeler riverboat now have original Nano Banana art in
+`game/public/textures/` (#463); wiring them onto the room's frame meshes waits for #468.
 
 The help tent's dressing is original, ours: the hospital's crates, records boxes and the crucifix carry no
 lettering, names or marks. Its Act 1 target frame (`docs/art/targets/help-tent.webp`, #120) sets the lighting and
@@ -162,6 +163,18 @@ review packet.
 | `docs/art/concepts/joan-winter.webp` | Joan Halvorsen | `joan.webp` | Muted slate-teal fur-collared wool winter coat over white nurse dress, knit scarf and gloves, lace-up winter boots, leather handbag. |
 | `docs/art/concepts/dottie-winter.webp` | Dottie Vinson | `dottie.webp` | Camel-tan faux-fur-collared wool winter coat over dusty-rose diner dress, oatmeal wool headscarf, cat-eye glasses, mittens, snow boots. |
 | `docs/art/concepts/officer-winter.webp` | Officer Tom Peter | `officer.webp` | 1967 Fairbanks PD dark navy fur-collared winter coat with blank silver shield badge, fur ear-flap cap, black leather gloves, winter boots; consultant packet. |
+
+## 2D dressing art and painterly albedos (#463)
+
+Generated with Google Nano Banana (Gemini native image generation), seeded from `docs/art/targets/silver-pan.webp`,
+resized to WebP (`quality 86`) in `game/public/textures/`. Zero real brands, logos, or seals.
+
+| File | Resolution | Use | Notes |
+| --- | --- | --- | --- |
+| `game/public/textures/silver-pan-dredge.webp` | 1024×576 | Silver Pan framed wall photo | Vintage monochrome Interior Alaska gold bucket-line dredge. |
+| `game/public/textures/silver-pan-riverboat.webp` | 1024×576 | Silver Pan framed wall photo | Vintage monochrome wooden sternwheeler riverboat on a muddy riverbank. |
+| `game/public/textures/land-office-plat.webp` | 1024×576 | Land office plat table / wall | Water-stained fictional Interior Alaska braided-river survey plat on aged vellum. |
+| `game/public/textures/wood-floor-albedo.webp` | 1024×1024 | Interior floorboards albedo | Orthographic top-down weathered tongue-and-groove wood planks with painterly brushwork (<60% saturation). |
 
 ## Sound
 
