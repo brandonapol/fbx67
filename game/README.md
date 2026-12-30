@@ -127,7 +127,8 @@ src/stealthView.ts the eye at the top of the screen that shows what Curly is doi
 src/router.ts     which space a scene plays in, from the story's place; pure
 src/start.ts      reads a #path= or ?from= link and replays it through the story; pure
 src/silverPan.ts  the Silver Pan's dressing and the look of the patrons the ambient schedule seats; pure data
-src/ambient.ts    who is in town and the bar, and when; src/barTalk.ts is what Owen can do in the bar (order, jukebox, cards)
+src/ambient.ts    who is in town and the bar, and when; src/barTalk.ts is what Owen can do in the bar (order, cards)
+src/jukebox.ts    the Silver Pan's jukebox: the records, the panel that picks one, the record playing; pure
 src/letters.ts    the letter view's sheet: every letter to Mama as one page, in Wade's or Joan's hand; pure
 src/letterView.ts draws a letter's sheet in the DOM (a1_letter, a2_letter_work, a2_letter_friends, a3_curly, a3_joan)
 src/survival.ts   Act 3's survival rules (light from the clock, warmth steps, fire, food, hands); pure, played by survivalPlay.ts and skiing.ts
@@ -176,12 +177,14 @@ and the flood's rain and river. A space fetches only its own files, and the proc
 [`docs/audio/sources.md`](../docs/audio/sources.md). Four buses (ambience, effects, voices, music) feed a limiter;
 a story panel ducks voices and music. The hotel mission's eavesdrop drives the guitar cover with
 `audio.setCover(0..1)`: as Wade plays harder the voices bus (the conversation) ducks toward `COVER_FLOOR`; at 0 it
-is clear. The mission sets it back to 0 when the eavesdrop ends. Spot effects and some beds are positional through
+is clear. The mission sets it back to 0 when the eavesdrop ends.
+Each frame `cueOf(game)` tells the music layers what to play: the guitar follows the hotel song's own clock, on the beat
+the player strums to, and falls silent when Wade stops; the jukebox plays the record Owen picked, or the house tune. Spot effects and some beds are positional through
 Web Audio panners with the listener on Owen. Footsteps fall once per stride, which lengthens with speed (about 0.7 m
 at a walk, 1.2 m at a jog), on the surface under Owen; snow goes from a soft crunch near freezing to a squeak in
 deep cold, from the space's temperature; the hospital hallway and the cell are concrete. `soundscapes` has one entry per space in `levels.ts`, so a new space has a bed before it is played. The Act 1, 2 and 3
-beds are in `act1Soundscapes`, `act2Soundscapes` and `act3Soundscapes`; the ones a space shares (the steak and the hotel
-bar use the bar's, the hangar the strip's, the wreck the crash's, `search` the slope's) are mapped there. The icefog and
+beds are in `act1Soundscapes`, `act2Soundscapes` and `act3Soundscapes`; the ones a space shares (the steak uses
+the bar's, the hotel bar `hotel`, the hangar the strip's, the wreck the crash's, `search` the slope's) are mapped there. The icefog and
 cockpit beds wait for their spaces. Escape closes the sound panel.
 
 ## Tests

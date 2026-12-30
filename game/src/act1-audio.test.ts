@@ -102,7 +102,7 @@ test('every Act 1 layer, spot and the concrete step build and schedule finite ti
   Object.values(act1Soundscapes).forEach((scape) => {
     scape.layers.forEach((l) => {
       const v = layerVoice(ctx, buffers, l, rand)
-      v.tick?.(1)
+      v.tick?.(1, {})
       v.stop(4)
     })
     scape.events.forEach((e) => assert.ok(Number.isFinite(spot(ctx, buffers, e.spot, dest, rand))))

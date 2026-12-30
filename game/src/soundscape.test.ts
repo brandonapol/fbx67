@@ -5,6 +5,7 @@ import type { Soundscape } from './soundscape.ts'
 import {
   BOATS_AT,
   CREEK_Z,
+  HOTEL_BAR_AT,
   JUKEBOX_AT,
   LINE_AT,
   PLUGGED_AT,
@@ -25,6 +26,7 @@ import type { Game } from './prologue.ts'
 import { start } from './prologue.ts'
 import { vec } from './world.ts'
 import { bar as barSpace } from './levels.ts'
+import { hotelBar } from './hotelBar.ts'
 import { JUKEBOX, pieces } from './silverPan.ts'
 
 const beds: readonly (readonly [string, Soundscape])[] = [
@@ -70,6 +72,7 @@ test('the act tables share their beds with the space table', () => {
   assert.equal(soundscapes.line, act1Soundscapes.line)
   assert.equal(soundscapes.jail, act1Soundscapes.cell)
   assert.equal(soundscapes.helpTent, act1Soundscapes.hospital)
+  assert.equal(soundscapes.hotelBar, act2Soundscapes.hotel)
 })
 
 test('the story space is silent and the room announces itself with a door', () => {
@@ -124,6 +127,14 @@ test('an event with no condition always holds; writing needs an unfinished lette
   assert.equal(holds('writing', { ...g, panel: letter, typed: 3 }), true)
   assert.equal(holds('writing', { ...g, panel: letter, typed: 7 }), false)
   assert.equal(holds('refueling', { ...g, space: 'bar' }), false)
+})
+
+test("the hotel bar plays Wade's guitar and no jukebox, its glasses along its own bar", () => {
+  const kinds = soundscapes.hotelBar.layers.filter((l) => l.bus === 'music').map((l) => l.kind)
+  assert.deepEqual(kinds, ['guitar'])
+  const counter = hotelBar.props.find((p) => p.h === 1.08)!.box
+  assert.deepEqual(HOTEL_BAR_AT, vec(counter.x, counter.z))
+  soundscapes.hotelBar.events.forEach((e) => assert.deepEqual(e.at, HOTEL_BAR_AT))
 })
 
 test('the Pan: every sound point is inside its walls, and the stove, rack and jukebox sound where they stand', () => {

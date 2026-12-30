@@ -162,6 +162,13 @@ export const strum = (bar: Bar): Bar => {
   return { ...bar, song: { ...played, last: s.t } }
 }
 
+// Stopped dead: no strum for STOP, once the lead-in is over.
+const stopped = (s: Song): boolean => s.t - s.last > STOP && s.t > LEAD
+
+// Where the song is, in seconds, while the guitar is heard: from the lead-in, for as long as Wade keeps playing.
+export const strumming = (bar: Bar | undefined): number | undefined =>
+  bar?.song && bar.caught === undefined && !stopped(bar.song) ? bar.song.t : undefined
+
 // How much the guitar covers the room's voices, for the mixer (mixer.ts, coverGain): the playing, while a song is on.
 export const cover = (bar: Bar | undefined): number => bar?.song?.groove ?? 0
 
@@ -181,8 +188,7 @@ export const step = (bar: Bar, dt: number): Bar => {
   const heard: Heard = listening
     ? { tolliver: clamp(bar.heard.tolliver + carries('tolliver', at) * s.groove * LISTEN * dt), quiet: clamp(bar.heard.quiet + carries('quiet', at) * s.groove * LISTEN * dt) }
     : bar.heard
-  const stopped = s.t - s.last > STOP && s.t > LEAD
-  const stare = watched(bar.seat) && stopped ? s.stare + dt / STARE : Math.max(0, s.stare - dt / STARE)
+  const stare = watched(bar.seat) && stopped(s) ? s.stare + dt / STARE : Math.max(0, s.stare - dt / STARE)
   if (stare >= 1) return { ...bar, heard, song: { ...s, stare: 1 }, caught: 0 }
   if (s.t >= SONG_TIME) return { ...bar, heard, songs: bar.songs + 1, song: undefined }
   return { ...bar, heard, song: { ...s, stare } }

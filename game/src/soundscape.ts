@@ -7,6 +7,9 @@ import { beatOf, clockOf, cueBetween } from './curly.ts'
 import { DRUM } from './camp.ts'
 import { JUKEBOX } from './silverPan.ts'
 import type { Game } from './prologue.ts'
+import type { Style } from './jukebox.ts'
+import { styleOn } from './jukebox.ts'
+import { strumming } from './hotelBar.ts'
 import type { Vec } from './world.ts'
 import { vec } from './world.ts'
 import { PORCH, WALKWAY } from './highwater.ts'
@@ -303,6 +306,9 @@ const base: Soundscape = {
   events: [{ spot: 'door', bus: 'ambience', every: [18, 45], at: vec(0, -10), spread: 6 }],
 }
 
+// The hotel bar (hotelBar.ts): talk, glasses along the bar, and Wade's guitar while he plays (cueOf). It has no jukebox.
+export const HOTEL_BAR_AT = vec(-5.2, 0.5)
+
 const hotel: Soundscape = {
   ground: { surface: 'wood', regions: [] },
   layers: [
@@ -310,7 +316,7 @@ const hotel: Soundscape = {
     { kind: 'noise', bus: 'ambience', color: 'brown', filter: 'lowpass', freq: 150, gain: 0.25 },
     { kind: 'guitar', bus: 'music', gain: 0.9 },
   ],
-  events: [{ spot: 'clink', bus: 'ambience', every: [1.2, 4.5], at: vec(-1.5, -3.6), spread: 3 }],
+  events: [{ spot: 'clink', bus: 'ambience', every: [1.2, 4.5], at: HOTEL_BAR_AT, spread: 1.5 }],
 }
 
 const hall: Soundscape = {
@@ -514,9 +520,8 @@ const owensCamp: Soundscape = {
   events: [{ spot: 'snap', bus: 'ambience', every: [15, 40], spread: 12 }],
 }
 
-// The hotel bar downtown has the bar room's bed: talk, glasses, a stove, the jukebox under the guitar.
 // The spaces built so far. An Act 1, 2 or 3 bed joins here when its space is added to levels.ts.
-export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: bar, strip, steak: bar, hangar: strip, cafe, highway, street, search: slope, wreck: crash, owensCamp, story }
+export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, search: slope, wreck: crash, owensCamp, story }
 
 // Curly's routine clock at the camp (curly.ts): refueling is its first beat.
 export const refueling = (t: number): boolean => beatOf(t) === 'refuel'
@@ -535,6 +540,12 @@ export const cues = (prev: Game | undefined, next: Game): readonly Spot[] => [
   ...(prev && prev.space === 'camp' && next.space === 'camp' && !next.panel && cueBetween(curlyClock(prev), curlyClock(next)) ? (['snap'] as const) : []),
   ...(next.space === 'wreck' ? crashCues(prev?.space === 'wreck' ? prev.crash : undefined, next.crash) : []),
 ]
+
+// What the game has the music layers play this frame: the style of the record on the jukebox, if one was picked, and
+// how far into his song Wade is, in seconds, while he is playing.
+export type Cue = Readonly<{ record?: Style; song?: number }>
+
+export const cueOf = (g: Game): Cue => ({ record: styleOn(g), song: strumming(g.bar) })
 
 export const ducked = (g: Game): boolean => g.panel !== undefined
 
