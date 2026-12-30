@@ -1,7 +1,8 @@
 import * as pc from 'playcanvas'
 import type { Kind, Plant } from './campGround.ts'
 import { EXTENT, GRID, SPECKS, SWARMS, WATER_Y, groundY, hash, heightmap, plants, speckAt, splatAt, sway } from './campGround.ts'
-import { CACHE_BOX, CRATES, FIRE_RING, JERRY_CANS, LADDER_FOOT, MARKER_AT, STOVE_AT, TENT } from './camp.ts'
+import { CACHE_BOX, CAMP_DRESSING, CRATES, DRESSING_KINDS, FIRE_RING, JERRY_CANS, LADDER_FOOT, MARKER_AT, STOVE_AT, TENT } from './camp.ts'
+import type { CampDressing, DressingKind } from './camp.ts'
 import type { Cast } from './characters.ts'
 import { playbackRate } from './cast.ts'
 import { CURLY_HALF_ANGLE, CURLY_RANGE, gaze } from './curly.ts'
@@ -30,24 +31,36 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] 
 
 const shade = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k]
 
-// --- A mesh builder: boxes and tapered prisms under a transform, with a color per face. ---
+// --- A mesh builder: boxes and tapered prisms under a transform, with a color per face and metric UVs. ---
 
-type Builder = { positions: number[]; normals: number[]; colors: number[]; indices: number[] }
+type Builder = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; indices: number[] }
 
-const builder = (): Builder => ({ positions: [], normals: [], colors: [], indices: [] })
+const builder = (): Builder => ({ positions: [], normals: [], colors: [], uvs: [], indices: [] })
 
 const tmpV = new pc.Vec3()
+const tmpU = new pc.Vec3()
 const tmpN = new pc.Vec3()
 
 const quad = (b: Builder, m: pc.Mat4, corners: readonly (readonly [number, number, number])[], color: Rgb): void => {
   const base = b.positions.length / 3
   const p = corners.map(([x, y, z]) => m.transformPoint(new pc.Vec3(x, y, z), new pc.Vec3()))
-  tmpN.cross(tmpV.sub2(p[1], p[0]), new pc.Vec3().sub2(p[2], p[0])).normalize()
+  tmpV.sub2(p[1], p[0])
+  tmpU.sub2(p[3], p[0])
+  tmpN.cross(tmpV, new pc.Vec3().sub2(p[2], p[0])).normalize()
+  const uLen = Math.max(0.05, tmpV.length())
+  const vLen = Math.max(0.05, tmpU.length())
+  const uv = [
+    [0, 0],
+    [uLen, 0],
+    [uLen, vLen],
+    [0, vLen],
+  ] as const
   const lin = linear(color)
-  p.forEach((v) => {
+  p.forEach((v, i) => {
     b.positions.push(v.x, v.y, v.z)
     b.normals.push(tmpN.x, tmpN.y, tmpN.z)
     b.colors.push(lin[0], lin[1], lin[2], 1)
+    b.uvs.push(uv[i][0], uv[i][1])
   })
   b.indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
 }
@@ -84,24 +97,48 @@ const bentUp = (normals: readonly number[]): number[] =>
 
 const toMesh = (device: pc.GraphicsDevice, b: Builder, foliage = false): pc.Mesh => {
   const mesh = new pc.Mesh(device)
+  const normals = foliage ? bentUp(b.normals) : b.normals
   mesh.setPositions(b.positions)
-  mesh.setNormals(foliage ? bentUp(b.normals) : b.normals)
+  mesh.setNormals(normals)
   mesh.setColors(b.colors, 4)
+  mesh.setUvs(0, b.uvs)
+  mesh.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(b.positions, normals, b.uvs, b.indices), 4)
   mesh.setIndices(b.indices)
   mesh.update()
   return mesh
 }
 
-const vertexMaterial = (opts: Readonly<{ map?: pc.Texture; tiling?: number; gloss?: number; twoSided?: boolean }> = {}): pc.StandardMaterial => {
+const vertexMaterial = (
+  opts: Readonly<{
+    map?: pc.Texture
+    normal?: pc.Texture
+    glossMap?: pc.Texture
+    bumpiness?: number
+    tiling?: number
+    gloss?: number
+    twoSided?: boolean
+  }> = {},
+): pc.StandardMaterial => {
   const m = new pc.StandardMaterial()
   m.diffuse = new pc.Color(1, 1, 1)
   m.diffuseVertexColor = true
-  m.gloss = opts.gloss ?? 0.12
+  // Effective gloss is gloss * glossMap.g; kept <= 0.7 (roughness >= 0.3) per docs/art/README.md#materials.
+  m.gloss = opts.gloss ?? 0.3
   m.metalness = 0
   m.useMetalness = true
+  const tiling = opts.tiling ?? 1
   if (opts.map) {
     m.diffuseMap = opts.map
-    m.diffuseMapTiling = new pc.Vec2(opts.tiling ?? 1, opts.tiling ?? 1)
+    m.diffuseMapTiling = new pc.Vec2(tiling, tiling)
+  }
+  if (opts.normal) {
+    m.normalMap = opts.normal
+    m.normalMapTiling = new pc.Vec2(tiling, tiling)
+    m.bumpiness = opts.bumpiness ?? 0.35
+  }
+  if (opts.glossMap) {
+    m.glossMap = opts.glossMap
+    m.glossMapTiling = new pc.Vec2(tiling, tiling)
   }
   if (opts.twoSided) m.cull = pc.CULLFACE_NONE
   m.update()
@@ -142,12 +179,75 @@ const LAYER: Readonly<Record<'gravel' | 'sand' | 'moss' | 'silt', Rgb>> = {
   silt: rgb('#57493a'),
 }
 
-const grain = (device: pc.GraphicsDevice): pc.Texture => {
-  const n = 128
+const rgbaTexture = (device: pc.GraphicsDevice, n: number, data: Uint8Array): pc.Texture => {
   const tex = new pc.Texture(device, { width: n, height: n, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT })
   const px = tex.lock() as Uint8Array
-  // Cobbles: each texel takes the nearest of a jittered grid of stone centers (wrapping, so the texture tiles), lit on
-  // its upper side and dark in the cracks between, each stone its own shade, over a fine grit.
+  px.set(data)
+  tex.unlock()
+  return tex
+}
+
+// Seamless periodic value noise on a tiling integer grid of `freq` cells.
+const tileNoise = (u: number, v: number, freq: number, seed: number): number => {
+  const x = u * freq
+  const y = v * freq
+  const xi = Math.floor(x)
+  const yi = Math.floor(y)
+  const xf = x - xi
+  const yf = y - yi
+  const sx = xf * xf * (3 - 2 * xf)
+  const sy = yf * yf * (3 - 2 * yf)
+  const h = (ix: number, iy: number): number => hash(((ix % freq) + freq) % freq + seed * 37, ((iy % freq) + freq) % freq + seed * 19)
+  const a = h(xi, yi)
+  const b = h(xi + 1, yi)
+  const c = h(xi, yi + 1)
+  const d = h(xi + 1, yi + 1)
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy
+}
+
+// Builds a tiling tangent-space RGBA normal map from a scalar heightfield [0, 1].
+export const normalFromHeight = (height: Float32Array, n: number, strength: number): Uint8Array => {
+  const out = new Uint8Array(n * n * 4)
+  const atH = (i: number, j: number): number => height[(((j % n) + n) % n) * n + (((i % n) + n) % n)]!
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const dx = (atH(i + 1, j) - atH(i - 1, j)) * strength
+      const dy = (atH(i, j + 1) - atH(i, j - 1)) * strength
+      const len = Math.hypot(dx, dy, 1)
+      const o = (j * n + i) * 4
+      out[o] = Math.round(((-dx / len) * 0.5 + 0.5) * 255)
+      out[o + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255)
+      out[o + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255)
+      out[o + 3] = 255
+    }
+  return out
+}
+
+// Builds a tiling gloss map (smoothness = 1 - roughness) within [lo, hi] from a [0, 1] field.
+export const glossFromField = (field: Float32Array, n: number, lo: number, hi: number): Uint8Array => {
+  const out = new Uint8Array(n * n * 4)
+  for (let k = 0; k < n * n; k++) {
+    const v = Math.round(255 * Math.max(0, Math.min(1, lo + (hi - lo) * field[k]!)))
+    const o = k * 4
+    out[o] = v
+    out[o + 1] = v
+    out[o + 2] = v
+    out[o + 3] = 255
+  }
+  return out
+}
+
+type PbrSet = Readonly<{ normal: pc.Texture; gloss: pc.Texture }>
+type CobbleSet = Readonly<{ albedo: pc.Texture; normal: pc.Texture; gloss: pc.Texture }>
+
+// Cobbles: each texel takes the nearest of a jittered grid of stone centers (wrapping, so the texture tiles), lit on
+// its upper side and dark in the cracks between, each stone its own shade, over a fine grit; height drives normal and
+// roughness breakup so the gravel bar is never flat plastic.
+const cobbleMaps = (device: pc.GraphicsDevice): CobbleSet => {
+  const n = 128
+  const albedo = new Uint8Array(n * n * 4)
+  const height = new Float32Array(n * n)
+  const smooth = new Float32Array(n * n)
   const cells = 12
   const size = n / cells
   const center = (ci: number, cj: number): readonly [number, number] => {
@@ -165,19 +265,76 @@ const grain = (device: pc.GraphicsDevice): pc.Texture => {
         })
         .sort((p, q) => p.d - q.d)
       const edge = near[1].d - near[0].d
-      const tone = 0.8 + 0.18 * hash(((near[0].a % cells) + cells) % cells, ((near[0].b % cells) + cells) % cells)
+      const stoneHash = hash(((near[0].a % cells) + cells) % cells, ((near[0].b % cells) + cells) % cells)
+      const tone = 0.8 + 0.18 * stoneHash
       const top = j < near[0].cy ? 0.06 : -0.04
       const crack = edge < 1.2 ? 0.78 : 1
       const grit = 0.05 * hash(i, j)
       const v = Math.round(255 * Math.max(0, Math.min(1, (tone + top + grit) * crack)))
-      const o = (j * n + i) * 4
-      px[o] = v
-      px[o + 1] = v
-      px[o + 2] = Math.round(v * 0.97)
-      px[o + 3] = 255
+      const k = j * n + i
+      const o = k * 4
+      albedo[o] = v
+      albedo[o + 1] = v
+      albedo[o + 2] = Math.round(v * 0.97)
+      albedo[o + 3] = 255
+      const dome = Math.min(1, edge / (size * 0.45))
+      height[k] = dome * 0.75 + grit * 2.5
+      smooth[k] = Math.max(0, Math.min(1, dome * 0.65 + 0.35 * stoneHash - grit * 2))
     }
-  tex.unlock()
-  return tex
+  return {
+    albedo: rgbaTexture(device, n, albedo),
+    normal: rgbaTexture(device, n, normalFromHeight(height, n, 2.4)),
+    gloss: rgbaTexture(device, n, glossFromField(smooth, n, 0.25, 0.75)),
+  }
+}
+
+// Painterly grain/wear PBR breakup for structures, props and foliage: subtle multi-octave normal and roughness variation
+// so no world geometry reads as flat untextured plastic (docs/art/README.md#materials).
+export const buildSurfaceFields = (n = 128): Readonly<{ height: Float32Array; smooth: Float32Array }> => {
+  const height = new Float32Array(n * n)
+  const smooth = new Float32Array(n * n)
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const [u, v] = [i / n, j / n]
+      const broad = tileNoise(u, v, 4, 1)
+      const stroke = tileNoise(u, v, 12, 2)
+      const fine = tileNoise(u, v, 28, 3)
+      const grainH = 0.45 * broad + 0.35 * stroke + 0.2 * fine
+      const k = j * n + i
+      height[k] = grainH
+      // Wear patches vary roughness across the surface without ever dropping into glossy plastic.
+      smooth[k] = Math.max(0, Math.min(1, 0.55 * broad + 0.3 * (1 - stroke) + 0.15 * fine))
+    }
+  return { height, smooth }
+}
+
+const surfaceMaps = (device: pc.GraphicsDevice): PbrSet => {
+  const n = 128
+  const { height, smooth } = buildSurfaceFields(n)
+  return {
+    normal: rgbaTexture(device, n, normalFromHeight(height, n, 1.8)),
+    gloss: rgbaTexture(device, n, glossFromField(smooth, n, 0.35, 0.85)),
+  }
+}
+
+// Creek surface PBR breakup: stretched gentle flow ripples in summer, wind-scoured frost grain on winter ice.
+const waterMaps = (device: pc.GraphicsDevice, winter: boolean): PbrSet => {
+  const n = 128
+  const height = new Float32Array(n * n)
+  const smooth = new Float32Array(n * n)
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const [u, v] = [i / n, j / n]
+      const a = winter ? tileNoise(u, v, 6, 7) : tileNoise(u, v, 4, 5)
+      const b = winter ? tileNoise(u, v, 18, 8) : tileNoise(u, v, 12, 6)
+      const k = j * n + i
+      height[k] = 0.6 * a + 0.4 * b
+      smooth[k] = 0.5 * a + 0.5 * (1 - b)
+    }
+  return {
+    normal: rgbaTexture(device, n, normalFromHeight(height, n, winter ? 1.4 : 1.1)),
+    gloss: rgbaTexture(device, n, glossFromField(smooth, n, 0.72, 0.96)),
+  }
 }
 
 // In winter the snow lies over every layer, thinnest where the bar's relief shows through.
@@ -217,6 +374,7 @@ const terrain = (device: pc.GraphicsDevice, winter?: Season): pc.Mesh => {
   mesh.setNormals(normals)
   mesh.setColors(colors, 4)
   mesh.setUvs(0, uvs)
+  mesh.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(positions, normals, uvs, indices), 4)
   mesh.setIndices(indices)
   mesh.update()
   return mesh
@@ -369,15 +527,83 @@ const instanced = (device: pc.GraphicsDevice, root: pc.Entity, kind: Kind, mater
   return { kind, plants: list, data, vb, swaying: kind !== 'tussock' }
 }
 
+// --- Camp dressing props, instanced per kind (docs/art/README.md#density). ---
+
+const dressingMesh = (device: pc.GraphicsDevice, kind: DressingKind): pc.Mesh => {
+  const b = builder()
+  if (kind === 'drum') {
+    box(b, 0, 0, 0, 0.56, 0.88, 0.56, '#6f3628')
+    box(b, 0, 0.24, 0, 0.59, 0.05, 0.59, '#4f2b22')
+    box(b, 0, 0.6, 0, 0.59, 0.05, 0.59, '#4f2b22')
+    box(b, 0.14, 0.88, 0.1, 0.08, 0.04, 0.08, '#4e4a44')
+  } else if (kind === 'jerrycan') {
+    box(b, 0, 0, 0, 0.18, 0.42, 0.34, '#555c3c')
+    box(b, 0, 0.42, 0, 0.14, 0.04, 0.24, '#464c34')
+    box(b, 0, 0.42, 0.12, 0.06, 0.06, 0.06, '#4a4640')
+  } else if (kind === 'lantern') {
+    frustum(b, at(0, 0, 0), 0.18, 0.12, 0.18, rgb('#3f5742'), 0.82)
+    box(b, 0, 0.12, 0, 0.12, 0.04, 0.12, '#9e8648')
+    box(b, 0, 0.16, 0, 0.12, 0.12, 0.12, '#c6bfa8')
+    frustum(b, at(0, 0.28, 0), 0.17, 0.06, 0.17, rgb('#3c4f3e'), 0.55)
+  } else if (kind === 'cookware') {
+    frustum(b, at(0, 0, 0), 0.26, 0.15, 0.26, rgb('#3c3a38'), 1.06)
+    box(b, 0, 0.15, 0, 0.28, 0.03, 0.28, '#4a4642')
+    box(b, 0.19, 0.11, 0, 0.14, 0.025, 0.03, '#343230')
+  } else if (kind === 'stake') {
+    box(b, 0, 0, 0, 0.05, 0.72, 0.03, '#bfa986', 0, 0.06)
+    box(b, 0.02, 0.56, 0.03, 0.03, 0.14, 0.1, '#9c4338', 0.2, 0.06)
+  } else if (kind === 'firewood') {
+    // Five split spruce logs stacked in two tiers.
+    ;[-0.12, 0, 0.12].forEach((z, i) => box(b, 0, 0, z, 0.52, 0.12, 0.11, i % 2 ? '#594736' : '#6c5640', (i - 1) * 0.03))
+    ;[-0.06, 0.06].forEach((z, i) => box(b, 0.01, 0.12, z, 0.48, 0.12, 0.11, i ? '#8f7758' : '#634f3c', (i - 0.5) * 0.05))
+  } else if (kind === 'coreBox') {
+    box(b, 0, 0, 0, 0.68, 0.14, 0.34, '#846c4c')
+    box(b, 0, 0.11, 0, 0.62, 0.05, 0.28, '#5a4834')
+    ;[-0.08, 0.08].forEach((z) => box(b, 0, 0.12, z, 0.56, 0.04, 0.07, '#6f6e68'))
+  } else if (kind === 'stool') {
+    ;[-0.14, 0.14].forEach((x) => {
+      box(b, x, 0, 0, 0.04, 0.44, 0.04, '#7a6246', 0, 0.32)
+      box(b, x, 0, 0, 0.04, 0.44, 0.04, '#7a6246', 0, -0.32)
+    })
+    box(b, 0, 0.41, 0, 0.38, 0.035, 0.34, '#9a8e74')
+  } else if (kind === 'washbasin') {
+    frustum(b, at(0, 0, 0), 0.3, 0.15, 0.3, rgb('#84888a'), 1.32)
+    box(b, 0, 0.14, 0, 0.4, 0.02, 0.4, '#989c9e')
+  } else {
+    // tarpBundle: rolled canvas tarp with two rope ties.
+    box(b, 0, 0, 0, 0.64, 0.24, 0.26, '#7a785c')
+    box(b, 0, 0.03, 0.11, 0.62, 0.18, 0.05, '#68664e')
+    ;[-0.18, 0.18].forEach((x) => box(b, x, 0, 0, 0.04, 0.26, 0.28, '#9c8c6c'))
+  }
+  return toMesh(device, b)
+}
+
+const instancedDressing = (device: pc.GraphicsDevice, root: pc.Entity, kind: DressingKind, list: readonly CampDressing[], material: pc.Material): void => {
+  if (list.length === 0) return
+  const data = new Float32Array(list.length * 16)
+  const [m, q, s, v] = [new pc.Mat4(), new pc.Quat(), new pc.Vec3(), new pc.Vec3()]
+  list.forEach((p, i) => {
+    q.setFromEulerAngles(0, (p.yaw * 180) / Math.PI, 0)
+    m.setTRS(v.set(p.at.x, groundY(p.at.x, p.at.z) - 0.01, p.at.z), q, s.set(p.scale, p.scale, p.scale))
+    data.set(m.data, i * 16)
+  })
+  const vb = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), list.length, { usage: pc.BUFFER_STATIC, data })
+  const mi = new pc.MeshInstance(dressingMesh(device, kind), material)
+  mi.setInstancing(vb, false)
+  const e = new pc.Entity(`dressing_${kind}`)
+  e.addComponent('render', { meshInstances: [mi], castShadows: true, receiveShadows: true })
+  root.addChild(e)
+}
+
 // --- The mosquito haze: specks over the willow. ---
 
-const specks = (device: pc.GraphicsDevice, root: pc.Entity): Readonly<{ data: Float32Array; vb: pc.VertexBuffer }> => {
+const specks = (device: pc.GraphicsDevice, root: pc.Entity, material: pc.Material): Readonly<{ data: Float32Array; vb: pc.VertexBuffer }> => {
   const n = SWARMS.length * SPECKS
   const data = new Float32Array(n * 16)
   const vb = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), n, { usage: pc.BUFFER_DYNAMIC, data })
   const b = builder()
   box(b, 0, 0, 0, 0.02, 0.012, 0.02, '#1a1a18')
-  const mi = new pc.MeshInstance(toMesh(device, b), flat('#141412', { unlit: true }))
+  const mi = new pc.MeshInstance(toMesh(device, b), material)
   mi.setInstancing(vb, false)
   const e = new pc.Entity('mosquitoes')
   e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false })
@@ -433,37 +659,61 @@ export const buildCamp = (app: pc.Application, root: pc.Entity, base: string, wi
   }
   const textures: pc.Texture[] = []
 
-  const g = grain(device)
-  textures.push(g)
-  const ground = meshEntity('terrain', terrain(device, winter), keep(vertexMaterial({ map: g, tiling: 1 })), { cast: false, receive: true })
+  const cobble = cobbleMaps(device)
+  const surface = surfaceMaps(device)
+  const creekPbr = waterMaps(device, Boolean(winter))
+  textures.push(cobble.albedo, cobble.normal, cobble.gloss, surface.normal, surface.gloss, creekPbr.normal, creekPbr.gloss)
+
+  const ground = meshEntity(
+    'terrain',
+    terrain(device, winter),
+    keep(vertexMaterial({ map: cobble.albedo, normal: cobble.normal, glossMap: cobble.gloss, bumpiness: 0.45, gloss: 0.34, tiling: 1 })),
+    { cast: false, receive: true },
+  )
   root.addChild(ground)
 
   const water = new pc.Entity('creek')
   water.addComponent('render', { type: 'plane', castShadows: false, receiveShadows: true })
   const wm = keep(winter ? flat(winter.ice) : flat('#46616a', { opacity: 0.82 }))
-  wm.gloss = winter ? 0.9 : 0.8
+  wm.gloss = winter ? 0.88 : 0.78
+  wm.normalMap = creekPbr.normal
+  wm.normalMapTiling = new pc.Vec2(24, 2)
+  wm.bumpiness = winter ? 0.28 : 0.22
+  wm.glossMap = creekPbr.gloss
+  wm.glossMapTiling = new pc.Vec2(24, 2)
   wm.update()
   if (water.render) water.render.material = wm
   water.setLocalPosition(5, WATER_Y, 10.4)
   water.setLocalScale(150, 1, 6.2)
   root.addChild(water)
 
+  const campMat = keep(vertexMaterial({ normal: surface.normal, glossMap: surface.gloss, bumpiness: 0.35, gloss: 0.32, tiling: 1 }))
   const b = builder()
   structures(b)
-  root.addChild(meshEntity('camp', toMesh(device, b), keep(vertexMaterial()), { cast: true, receive: true }))
+  root.addChild(meshEntity('camp', toMesh(device, b), campMat, { cast: true, receive: true }))
 
-  const leaf = keep(vertexMaterial({ twoSided: true }))
+  DRESSING_KINDS.forEach((kind) =>
+    instancedDressing(
+      device,
+      root,
+      kind,
+      CAMP_DRESSING.filter((p) => p.kind === kind),
+      campMat,
+    ),
+  )
+
+  const leaf = keep(vertexMaterial({ normal: surface.normal, glossMap: surface.gloss, bumpiness: 0.25, gloss: 0.22, twoSided: true }))
   // In winter the willow, alder, fireweed and tussocks are bare and under the snow: only the spruce stand out of it.
   const kinds: readonly Kind[] = winter ? ['spruce'] : ['spruce', 'willow', 'alder', 'fireweed', 'tussock']
   const groves = kinds.map((k) => instanced(device, root, k, leaf))
-  const haze = winter ? undefined : specks(device, root)
+  const haze = winter ? undefined : specks(device, root, campMat)
 
   // What moves when Owen hides: the loose floorboard behind the stove, the cache's hatch, the trenching tool.
   const part = (name: string, w: number, h: number, d: number, hex: string, pivot: readonly [number, number, number], offset: readonly [number, number, number]): pc.Entity => {
     const e = new pc.Entity(name)
     const pb = builder()
     box(pb, offset[0], offset[1], offset[2], w, h, d, hex)
-    e.addComponent('render', { meshInstances: [new pc.MeshInstance(toMesh(device, pb), keep(vertexMaterial()))], castShadows: true, receiveShadows: true })
+    e.addComponent('render', { meshInstances: [new pc.MeshInstance(toMesh(device, pb), campMat)], castShadows: true, receiveShadows: true })
     e.setLocalPosition(pivot[0], pivot[1], pivot[2])
     root.addChild(e)
     return e
@@ -476,7 +726,7 @@ export const buildCamp = (app: pc.Application, root: pc.Entity, base: string, wi
   const sb = builder()
   box(sb, 0, 0, 0, 0.035, 0.6, 0.035, '#5a4a36')
   box(sb, 0, -0.18, 0, 0.16, 0.2, 0.02, '#4a5040')
-  shovel.addComponent('render', { meshInstances: [new pc.MeshInstance(toMesh(device, sb), keep(vertexMaterial()))], castShadows: true, receiveShadows: true })
+  shovel.addComponent('render', { meshInstances: [new pc.MeshInstance(toMesh(device, sb), campMat)], castShadows: true, receiveShadows: true })
   root.addChild(shovel)
 
   const cone = new pc.Entity('sight')
