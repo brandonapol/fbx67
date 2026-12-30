@@ -246,6 +246,13 @@ rigged model whose face and clothes read clearly at gameplay distance, in about 
    key, the hips move up or down so the lowest toe is as far above its rest height as on the clip's own rig,
    scaled by leg length. Measured with forward kinematics on the shipped clips, every character's lowest foot now
    matches Curly's within 2 mm in every clip.
+   The library clips themselves miss the floor (talk, drink and wave sank the toes 2.5 cm, sneak, jog and run hung
+   them 2 to 4 cm up), so a clip's `stance` in `characters.json` corrects its heights first: `still` keeps a toe
+   down at every key, `gait` moves the whole clip so its lowest toe is down. Seated clips have no stance: their hips
+   belong to the chair, and their toes still rest 2 to 3 cm low.
+7. **Smooth the pops** (`smoothPops`). A few clips jump between two keys in a slow passage: sitDrink's left shoulder and
+   arm by 9° and 10°, walk's left forearm by 6°, idle's head. Only the keys around such a jump are smoothed, so the
+   sprint's arm swing is untouched. The tests in `retarget.test.ts` hold the shipped files to these limits.
 
 ### Shared skeleton and retargeting plan
 

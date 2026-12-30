@@ -3,8 +3,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { NodeIO } from '@gltf-transform/core'
 import type { Document } from '@gltf-transform/core'
-import type { Rest } from './retarget.ts'
-import { checkJoints, cleanNeckWeights, footHeights, ground, legScale, restOf, retarget, stabilizeNeckHead } from './retarget.ts'
+import type { Rest, Stance } from './retarget.ts'
+import { checkJoints, cleanNeckWeights, footHeights, ground, legScale, planted, restOf, retarget, smoothPops, stabilizeNeckHead } from './retarget.ts'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
@@ -14,7 +14,7 @@ import { MAX_EDGE, encodeTextures, formatFromEnv, stillFormat } from './textures
 
 type Source = Readonly<{ url: string; job: string }>
 type Character = Source & Readonly<{ name: string; image: string; heightMeters: number }>
-type Clip = Source & Readonly<{ action: number; name: string; rootMotion: boolean }>
+type Clip = Source & Readonly<{ action: number; name: string; rootMotion: boolean; stance?: Stance }>
 type Manifest = Readonly<{
   sourceHeightMeters: number
   characters: Readonly<Record<string, Character>>
@@ -108,8 +108,8 @@ const clip = async (id: string, c: Clip, who: string, target: Rest): Promise<str
   const doc = rotationsOnly(nameClips(dropMeshes(source), id), 'Hips')
   const pinned = c.rootMotion ? pinRootXZ(doc, 'Hips') : doc
   const scale = legScale(rest, target)
-  const wanted = footHeights(pinned, rest).map((h) => h * scale)
-  const shaped = ground(stabilizeNeckHead(retarget(pinned, rest, target, scale, 'Hips'), target), target, wanted, 'Hips')
+  const wanted = planted(footHeights(pinned, rest), c.stance).map((h) => h * scale)
+  const shaped = ground(smoothPops(stabilizeNeckHead(retarget(pinned, rest, target, scale, 'Hips'), target)), target, wanted, 'Hips')
   await shaped.transform(
     prune({ keepLeaves: true }),
     dedup(),

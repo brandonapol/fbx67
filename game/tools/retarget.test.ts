@@ -1,8 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Document } from '@gltf-transform/core'
-import type { Quat, Rest } from './retarget.ts'
-import { checkJoints, clampCervicalDelta, cleanNeckWeights, footHeights, ground, legScale, qinv, qmul, restOf, retarget, retargetRotation, stabilizeNeckHead } from './retarget.ts'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { Document, NodeIO } from '@gltf-transform/core'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { MeshoptDecoder } from 'meshoptimizer'
+import type { Quat, Rest, Stance } from './retarget.ts'
+import { angleBetween, checkJoints, clampCervicalDelta, cleanNeckWeights, footHeights, ground, legScale, planted, popsOf, qinv, qmul, restOf, retarget, retargetRotation, smoothPops, stabilizeNeckHead } from './retarget.ts'
 
 const norm = (q: readonly number[]): Quat => {
   const n = Math.hypot(...q)
@@ -227,4 +231,129 @@ test('cleanNeckWeights makes the skull rigid on Head, collapses head_end, and re
   const v1Weights = wOut.slice(4, 8)
   assert.ok(!v1Joints.some((j, k) => j === 2 && v1Weights[k] > 0), 'Head weight leaked below collar')
   assert.ok(Math.abs(v1Weights.reduce((a, b) => a + b, 0) - 1) < 1e-6)
+})
+
+test('a still clip keeps a toe down at every key, a gait puts its lowest toe down, a seated clip is left alone', () => {
+  assert.deepEqual(planted([-2.5, -1, -2.5], 'still'), [0, 0, 0])
+  assert.deepEqual(planted([2, 5, 3], 'gait'), [0, 3, 1])
+  assert.deepEqual(planted([-2, -3], undefined), [-2, -3])
+})
+
+// A 40-key turn about x, by the angle at each key.
+const turning = (angle: (i: number) => number): readonly Quat[] => Array.from({ length: 40 }, (_, i) => qAxis('x', angle(i)))
+
+test('a jump in a slow passage is a pop; a fast even swing and a quick smooth gesture are not', () => {
+  assert.deepEqual(popsOf(turning((i) => (i < 20 ? 0 : 10))), [0, 20])
+  assert.deepEqual(popsOf(turning((i) => 60 * Math.sin((2 * Math.PI * i) / 20))), [])
+  assert.deepEqual(popsOf(turning((i) => 15 * (1 - Math.cos((2 * Math.PI * i) / 40)))), [])
+})
+
+test('smoothPops spreads a jump over the keys around it, with its chain, and leaves an even swing as it was', () => {
+  const doc = new Document()
+  const buffer = doc.createBuffer()
+  const input = doc.createAccessor().setType('SCALAR').setArray(new Float32Array(40).map((_, i) => i / 30)).setBuffer(buffer)
+  const anim = doc.createAnimation('clip')
+  const add = (name: string, keys: readonly Quat[]) => {
+    const out = doc.createAccessor().setType('VEC4').setArray(new Float32Array(keys.flat())).setBuffer(buffer)
+    const sampler = doc.createAnimationSampler().setInput(input).setOutput(out)
+    anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(doc.createNode(name)).setTargetPath('rotation').setSampler(sampler))
+    return () => keysOf(out.getArray()!)
+  }
+  const swing = turning((i) => 60 * Math.sin((2 * Math.PI * i) / 20))
+  const left = add('LeftArm', turning((i) => (i < 20 ? 0 : 10)))
+  const right = add('RightArm', swing)
+  smoothPops(doc)
+  assert.ok(fastest(left()) < 2.5, `the jump is still ${fastest(left())} degrees a key`)
+  assert.ok(angleBetween(left()[10], qAxis('x', 0)) < 0.01 && angleBetween(left()[30], qAxis('x', 10)) < 0.01, 'the poses either side moved')
+  right().forEach((q, i) => assert.ok(angleBetween(q, swing[i]) < 0.01, `the swing changed at key ${i}`))
+})
+
+const keysOf = (v: ArrayLike<number>): readonly Quat[] => Array.from({ length: v.length / 4 }, (_, i): Quat => [v[i * 4], v[i * 4 + 1], v[i * 4 + 2], v[i * 4 + 3]])
+
+const fastest = (keys: readonly Quat[]): number => Math.max(...keys.slice(1).map((q, i) => angleBetween(q, keys[i])))
+
+// --- The shipped files: every rig in every clip (#532).
+
+const manifest = JSON.parse(readFileSync(new URL('../assets/characters.json', import.meta.url), 'utf8')) as {
+  characters: Record<string, unknown>
+  clips: Record<string, { stance?: Stance }>
+}
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+const shipped = (path: string): Promise<Document> => io.read(fileURLToPath(new URL(`../public/characters/${path}.glb`, import.meta.url)))
+
+const casts = await Promise.all(
+  Object.keys(manifest.characters).map(async (who) => ({
+    who,
+    rest: restOf(await shipped(who), 'Hips'),
+    clips: await Promise.all(Object.entries(manifest.clips).map(async ([clip, { stance }]) => ({ clip, stance, doc: await shipped(`anims/${who}/${clip}`) }))),
+  })),
+)
+const shippedClips = casts.flatMap(({ who, rest, clips }) => clips.map((c) => ({ ...c, rest, name: `${who} ${c.clip}` })))
+
+const tracks = (doc: Document) =>
+  new Map(
+    doc.getRoot().listAnimations().flatMap((a) => a.listChannels()).filter((c) => c.getTargetPath() === 'rotation').map((c) => {
+      const s = c.getSampler()!
+      return [c.getTargetNode()!.getName(), { keys: keysOf(s.getOutput()!.getArray()!), times: Array.from(s.getInput()!.getArray() as ArrayLike<number>) }] as const
+    }),
+  )
+
+// Degrees a second. The spine's and the shoulders' limits are the sprint's own, which is even.
+const LIMITS: Readonly<Record<string, number>> = { neck: 125, Head: 185, Spine: 350, Spine01: 350, Spine02: 350, LeftShoulder: 260, RightShoulder: 260 }
+
+test('no shipped clip pops or whips a joint of the neck, spine, shoulders or arms', () => {
+  shippedClips.forEach(({ name, doc }) => {
+    const t = tracks(doc)
+    Object.entries(LIMITS).forEach(([joint, limit]) => {
+      const { keys, times } = t.get(joint)!
+      const speed = Math.max(...keys.slice(1).map((q, i) => angleBetween(q, keys[i]) / (times[i + 1] - times[i])))
+      assert.ok(speed < limit, `${name}: ${joint} turns at ${speed.toFixed(0)} degrees a second`)
+    })
+    ;[...Object.keys(LIMITS), 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm'].forEach((joint) => {
+      assert.deepEqual(popsOf(t.get(joint)!.keys), [], `${name}: ${joint} pops`)
+    })
+  })
+})
+
+test('no shipped clip bends two neighboring spine joints hard against each other', () => {
+  const chain = ['Spine02', 'Spine01', 'Spine']
+  shippedClips.forEach(({ name, doc, rest }) => {
+    const t = tracks(doc)
+    const bends = chain.map((j) => {
+      const p = rest.parents.get(j)!
+      return t.get(j)!.keys.map((q) => {
+        const d = qmul(qmul(p, qmul(q, qinv(rest.rotations.get(j)!))), qinv(p))
+        return [d[0], d[1], d[2]].map((v) => (2 * Math.asin(Math.min(1, Math.max(-1, d[3] < 0 ? -v : v))) * 180) / Math.PI)
+      })
+    })
+    bends.slice(1).forEach((upper, j) =>
+      upper.forEach((b, i) =>
+        b.forEach((v, axis) => {
+          const w = bends[j][i][axis]
+          assert.ok(v * w >= 0 || Math.min(Math.abs(v), Math.abs(w)) < 8, `${name}: ${chain[j]} ${w.toFixed(1)} against ${chain[j + 1]} ${v.toFixed(1)} at key ${i}`)
+        }),
+      ),
+    )
+  })
+})
+
+test('the sprint still swings its arms', () => {
+  shippedClips.filter(({ clip }) => clip === 'run').forEach(({ name, doc }) =>
+    ['LeftArm', 'RightArm'].forEach((j) => {
+      const { keys } = tracks(doc).get(j)!
+      const swing = Math.max(...keys.flatMap((a) => keys.map((b) => angleBetween(a, b))))
+      assert.ok(swing > 90, `${name}: ${j} swings ${swing.toFixed(0)} degrees`)
+    }),
+  )
+})
+
+// Before #532 the toes sank 2.5 cm into the floor in talk, drink and wave, and hung 2 to 4 cm up in sneak, jog and run.
+test('on every rig the feet meet the floor: at every key standing still, at the lowest of a gait', () => {
+  const CM = 0.1
+  shippedClips.filter(({ stance }) => stance !== undefined).forEach(({ name, stance, doc, rest }) => {
+    const h = footHeights(doc, rest)
+    assert.ok(Math.abs(Math.min(...h)) < CM, `${name}: lowest toe at ${Math.min(...h).toFixed(2)} cm`)
+    if (stance === 'still') assert.ok(Math.max(...h) < CM, `${name}: both toes ${Math.max(...h).toFixed(2)} cm up`)
+  })
+  assert.deepEqual(Object.entries(manifest.clips).filter(([, c]) => c.stance === undefined).map(([id]) => id).sort(), ['sit', 'sitDrink'])
 })

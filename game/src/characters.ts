@@ -6,9 +6,29 @@ import { loadContainer } from './props.ts'
 export type Cast = Readonly<{
   spawn: (who: CastId) => pc.Entity
   play: (e: pc.Entity, clip: ClipId, rate: number) => void
+  // Reduced motion (frontEnd.ts, reduced): clips change at once instead of blending.
+  reduceMotion: (on: boolean) => void
 }>
 
-const BLEND = 0.25
+const GAITS: ReadonlySet<ClipId> = new Set(['walk', 'jog', 'run', 'sneak'])
+
+// Seconds to blend from one clip to the next. A body that stops settles quickly, or its feet slide on after it has
+// stopped; a change of pace is a little longer, and a change of posture or gesture longest. A figure's first clip has
+// nothing to blend from: a seated man must not be seen sitting down as his space is built.
+export const blendTime = (from: ClipId | undefined, to: ClipId, reduced: boolean): number => {
+  if (from === undefined || reduced) return 0
+  if (GAITS.has(from)) return GAITS.has(to) ? 0.2 : 0.15
+  return GAITS.has(to) ? 0.18 : 0.25
+}
+
+// What play drives of PlayCanvas's anim component.
+export type Player = { speed: number; readonly baseLayer: Readonly<{ transition: (to: string, time?: number) => void }> | null }
+
+// The component's speed also runs its blends, so the time is scaled by the rate to last the same on the clock.
+export const crossfade = (anim: Player, from: ClipId | undefined, to: ClipId, rate: number, reduced: boolean): void => {
+  anim.speed = rate
+  if (from !== to) anim.baseLayer?.transition(to, blendTime(from, to, reduced) * rate)
+}
 
 type Loaded = Readonly<{ model: pc.Asset; clips: ReadonlyMap<ClipId, pc.AnimTrack> }>
 
@@ -27,6 +47,7 @@ const playing = new WeakMap<pc.Entity, ClipId>()
 
 export const loadCast = async (app: pc.Application, base: string): Promise<Cast> => {
   const loaded = new Map(await Promise.all(castIds.map(async (who) => [who, await loadOne(app, base, who)] as const)))
+  const motion = { reduced: false }
   const spawn = (who: CastId): pc.Entity => {
     const l = loaded.get(who)
     if (!l) throw new Error(`cast member ${who} not loaded`)
@@ -37,17 +58,17 @@ export const loadCast = async (app: pc.Application, base: string): Promise<Cast>
     body.addComponent('anim', { activate: true })
     l.clips.forEach((track, clip) => body.anim?.assignAnimation(clip, track))
     body.anim?.baseLayer?.play('idle')
-    playing.set(root, 'idle')
     return root
   }
   const play = (e: pc.Entity, clip: ClipId, rate: number): void => {
     const body = e.children[0] as pc.Entity | undefined
     const anim = body?.anim
     if (!anim) return
-    anim.speed = rate
-    if (playing.get(e) === clip) return
+    crossfade(anim, playing.get(e), clip, rate, motion.reduced)
     playing.set(e, clip)
-    anim.baseLayer?.transition(clip, BLEND)
   }
-  return { spawn, play }
+  const reduceMotion = (on: boolean): void => {
+    motion.reduced = on
+  }
+  return { spawn, play, reduceMotion }
 }

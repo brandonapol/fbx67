@@ -160,6 +160,18 @@ export const ground = (doc: Document, rest: Rest, wanted: readonly number[], roo
   return doc
 }
 
+// How a clip meets the floor. 'still': standing in place, so the lowest toe is down at every key. 'gait': a toe lifts
+// between steps (or both do, in flight), so the whole clip moves by one height that puts its lowest toe down. A seated
+// clip has neither: its hips belong to the chair.
+export type Stance = 'still' | 'gait'
+
+// The lowest-foot heights to ground a clip to, from the heights its own rig has.
+export const planted = (heights: readonly number[], stance?: Stance): readonly number[] => {
+  if (stance === undefined) return heights
+  const low = Math.min(...heights)
+  return heights.map((h) => (stance === 'still' ? 0 : h - low))
+}
+
 // Both rigs must have the same joints: a joint only one has would play its rest pose, or not at all.
 export const checkJoints = (source: Rest, target: Rest, clip: string, who: string): void => {
   const missing = (from: Rest, to: Rest) => [...from.rotations.keys()].filter((j) => !to.rotations.has(j))
@@ -279,6 +291,86 @@ export const stabilizeNeckHead = (doc: Document, rest: Rest, neckShare = 0.4): D
     nOut.setArray(new Float32Array(nextNeck))
     hOut.setArray(new Float32Array(nextHead))
   })
+  return doc
+}
+
+// --- Joint pops. A few library clips jump between two keys in the middle of a slow passage (sitDrink's left shoulder and
+// arm turn 9 and 10 degrees in one key; walk's left forearm twitches 6 and back; idle's head whips round). A pop is a
+// step far larger than the steps around it, so a fast but even motion, a sprint's arm swing or a wave, is never one.
+// Only the keys around a pop are smoothed. The joints of a chain are smoothed together, so they stay in time.
+
+const CHAINS: readonly (readonly string[])[] = [
+  ['Spine02', 'Spine01', 'Spine'],
+  ['neck', 'Head'],
+  ['LeftShoulder', 'LeftArm', 'LeftForeArm'],
+  ['RightShoulder', 'RightArm', 'RightForeArm'],
+]
+const POP_WINDOW = 6
+const POP_RATIO = 2
+const POP_CLIP_RATIO = 3
+const POP_MIN_DEG = 2.4
+const SMOOTH_SIGMA = 2
+const SMOOTH_REACH = 6
+
+export const angleBetween = (a: Quat, b: Quat): number => {
+  const d = qmul(a, qinv(b))
+  return (2 * Math.atan2(Math.hypot(d[0], d[1], d[2]), Math.abs(d[3]))) / DEG
+}
+
+const wrap = (i: number, n: number): number => ((i % n) + n) % n
+
+// Two thirds of the steps are smaller: high enough that a motion a few keys long is measured against itself.
+const BRISK = 2 / 3
+const quantile = (xs: readonly number[], q: number): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length * q)]
+
+// The keys whose step from the key before is a pop. Every clip loops, so key 0 steps from the last key.
+export const popsOf = (keys: readonly Quat[]): readonly number[] => {
+  const n = keys.length
+  if (n <= 2 * POP_WINDOW) return []
+  const steps = keys.map((q, i) => angleBetween(q, keys[wrap(i - 1, n)]))
+  // A joint that is always quick, as in a sprint, has no pops: a pop also stands out from the whole clip.
+  const floor = Math.max(POP_MIN_DEG, POP_CLIP_RATIO * quantile(steps, 0.5))
+  return steps.flatMap((s, i) => {
+    const around = Array.from({ length: 2 * POP_WINDOW + 1 }, (_, k) => k - POP_WINDOW).filter((k) => k !== 0).map((k) => steps[wrap(i + k, n)])
+    return s > floor && s > POP_RATIO * quantile(around, BRISK) ? [i] : []
+  })
+}
+
+const gaussian = (k: number): number => Math.exp(-(k * k) / (2 * SMOOTH_SIGMA * SMOOTH_SIGMA))
+
+const smoothedAt = (keys: readonly Quat[], i: number): Quat => {
+  const sum = [0, 0, 0, 0]
+  for (let k = -SMOOTH_REACH; k <= SMOOTH_REACH; k++) {
+    const q = keys[wrap(i + k, keys.length)]
+    const w = gaussian(k) * (q[0] * keys[i][0] + q[1] * keys[i][1] + q[2] * keys[i][2] + q[3] * keys[i][3] < 0 ? -1 : 1)
+    q.forEach((v, c) => (sum[c] += v * w))
+  }
+  return qnorm([sum[0], sum[1], sum[2], sum[3]])
+}
+
+export const smoothPops = (doc: Document): Document => {
+  doc.getRoot().listAnimations().forEach((anim) =>
+    CHAINS.forEach((chain) => {
+      const joints = anim.listChannels()
+        .filter((c) => c.getTargetPath() === 'rotation' && chain.includes(c.getTargetNode()?.getName() ?? ''))
+        .flatMap((c) => {
+          const out = c.getSampler()?.getOutput()
+          const v = Array.from((out?.getArray() ?? []) as ArrayLike<number>)
+          const keys = Array.from({ length: v.length / 4 }, (_, i): Quat => [v[i * 4], v[i * 4 + 1], v[i * 4 + 2], v[i * 4 + 3]])
+          return out ? [{ out, keys }] : []
+        })
+      const pops = [...new Set(joints.flatMap((j) => popsOf(j.keys)))]
+      if (pops.length === 0) return
+      joints.forEach(({ out, keys }) => {
+        // Full smoothing at the pop's two keys, easing to none at SMOOTH_REACH keys away.
+        const weight = (i: number): number => {
+          const away = Math.min(...pops.flatMap((p) => [p, p - 1]).map((p) => Math.min(wrap(i - p, keys.length), wrap(p - i, keys.length))))
+          return clampVal(0, 1, (SMOOTH_REACH - away) / SMOOTH_SIGMA)
+        }
+        out.setArray(new Float32Array(keys.flatMap((q, i) => (weight(i) > 0 ? qslerp(q, smoothedAt(keys, i), weight(i)) : q))))
+      })
+    }),
+  )
   return doc
 }
 
