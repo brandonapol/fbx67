@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
 import type { Place } from '../../text-game/src/types.ts'
 import { replay } from '../../text-game/src/engine.ts'
@@ -217,4 +218,16 @@ test('the Silver Pan door leads into the bar while the story is there', () => {
   const inside = interact(g)
   assert.equal(inside.space, 'bar')
   assert.deepEqual(inside.pos, spaces.bar.spawn)
+})
+
+test('every downtown kit mesh references an existing .glb in game/public/props/ and poles sit every 30 m', () => {
+  const meshed = pieces.filter((p) => p.mesh !== undefined)
+  assert.ok(meshed.length >= 20, `expected buildings, power poles, and curb bays; got ${meshed.length}`)
+  const ids = new Set(meshed.map((p) => p.mesh!.id))
+  for (const id of ids) {
+    assert.ok(existsSync(new URL(`../public/props/${id}.glb`, import.meta.url)), `missing prop mesh ${id}.glb`)
+  }
+  const poles = meshed.filter((p) => p.mesh!.id === 'powerPole').map((p) => p.box.x).sort((a, b) => a - b)
+  assert.ok(poles.length >= 6)
+  for (let i = 1; i < poles.length; i++) assert.ok(poles[i] - poles[i - 1] <= 30, `pole gap ${poles[i] - poles[i - 1]} m > 30 m`)
 })
