@@ -192,7 +192,7 @@ export const openedOf = (button: string): Opened | undefined =>
 // The people in the Pan on Saturday night: the fighters, Hank behind the bar, Jake folded into the booth, the card
 // game, and the officer in the door at the end. The fighters stand where the fight puts them (render.ts).
 const looks = {
-  eli: { coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76 },
+  eli: { cast: 'eli', height: 1.8 },
   curly: { cast: 'curly', height: 1.75 },
   drunk: { coat: '#6a3a2a', skin: '#d9a07a', hair: '#4a3420', height: 1.84 },
   friend: { coat: '#5a5a48', skin: '#e0b090', hair: '#2a2018', height: 1.8 },

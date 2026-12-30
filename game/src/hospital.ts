@@ -278,8 +278,8 @@ export const tentProps = (props: readonly Prop[], season: Season, clock?: Clock)
 }
 
 const figures: readonly Figure[] = [
-  { id: 'joan', at: JOAN_AT, facing: Math.PI * 0.75, coat: '#e8e4d8', skin: '#e6c0a0', hair: '#6b4a2e', height: 1.66 },
-  { id: 'eli', at: vec(5.1, -1.7), facing: -Math.PI * 0.85, coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76 },
+  { id: 'joan', cast: 'joan', at: JOAN_AT, facing: Math.PI * 0.75, height: 1.66 },
+  { id: 'eli', cast: 'eli', at: vec(5.1, -1.7), facing: -Math.PI * 0.85, height: 1.8 },
   { id: 'patient', at: vec(-4.95, 0.4), facing: Math.PI / 2, coat: '#c9c6bb', skin: '#dcb08a', hair: '#bdb8ae', height: 1.7, activity: 'sit' },
 ]
 

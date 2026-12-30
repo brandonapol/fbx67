@@ -10,8 +10,13 @@ import { INDOOR_PACE, JOG_SPEED, RUN_SPEED, WALK_SPEED, bodies, castFor, castIds
 
 const still = { speed: 0, sneaking: false, activity: 'stand', talking: false } as const
 
-test('castFor maps the core and Act 2-4 cast and nothing else', () => {
+test('castFor maps the core, Act 1, and Act 2-4 cast and nothing else', () => {
   assert.equal(castFor('curly'), 'curly')
+  assert.equal(castFor('eli'), 'eli')
+  assert.equal(castFor('joan'), 'joan')
+  assert.equal(castFor('lucy'), 'lucy')
+  assert.equal(castFor('barnette'), 'barnette')
+  assert.equal(castFor('ashby'), 'ashby')
   assert.equal(castFor('jake'), 'jake')
   assert.equal(castFor('officer'), 'officer')
   assert.equal(castFor('dekker'), 'dekker')
@@ -93,10 +98,10 @@ test('clip urls are per character', () => {
   assert.equal(clipUrl('/fbx67/play/', 'wade', 'sit'), '/fbx67/play/characters/anims/wade/sit.glb')
 })
 
-test('each point of view has its body: Owen and Wade their own model and clips, Wade higher-eyed and lighter-footed', () => {
+test('each point of view has its body: Owen, Wade and Lucy their own model and clips, Wade higher-eyed and lighter-footed', () => {
   assert.equal(bodies.owen.cast, 'owen')
   assert.equal(bodies.wade.cast, 'wade')
-  assert.equal(bodies.lucy.cast, undefined, 'no Lucy model yet')
+  assert.equal(bodies.lucy.cast, 'lucy')
   assert.ok(bodies.wade.eye > bodies.owen.eye)
   assert.ok(bodies.wade.tread.pitch > bodies.owen.tread.pitch)
   assert.ok(bodies.wade.tread.weight < bodies.owen.tread.weight)

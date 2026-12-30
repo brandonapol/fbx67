@@ -15,9 +15,9 @@ import { freezeAnims } from './probe.ts'
 const PUBLIC = new URL('../public/', import.meta.url)
 const onDisk = (url: string): boolean => existsSync(new URL(url.replace(/^\//, ''), PUBLIC))
 
-test('core cast is a subset of castIds, and the Act 2-4 cast is present', () => {
+test('core cast is a subset of castIds, and the Act 1 and Act 2-4 cast are present', () => {
   coreCastIds.forEach((who) => assert.ok((castIds as readonly string[]).includes(who), who))
-  ;(['jake', 'officer', 'dekker'] as const).forEach((who) =>
+  ;(['eli', 'joan', 'lucy', 'barnette', 'ashby', 'jake', 'officer', 'dekker'] as const).forEach((who) =>
     assert.ok((castIds as readonly string[]).includes(who), who),
   )
 })

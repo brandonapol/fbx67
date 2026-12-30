@@ -64,11 +64,16 @@ under Higgsfield's terms of service for paid plans.
 | `wade` | Wade | image_to_3d from reference `f8c7e080-5262-4a2d-a32e-405017a08d05` | `b502c233-e9f8-4cee-8a49-3687c0b9b58e` |
 | `hank` | Hank Lyle | image_to_3d from reference `abc304e0-fec0-4a76-9a74-1eb4b28b42c7` | `1d003f05-f141-4d03-9875-0078f048c190` |
 | `wadeWinter` | Wade (winter parka) | image_to_3d from reference `fb3b3a92-4e0e-4d7d-8201-d9e7c8bcdab2` | `a4e25813-90d0-4b3a-b76f-65d56559a222` |
+| `eli` | Eli | image_to_3d from reference `5818678d-bd06-4254-a9d3-dca3a33f8452` | `1e1972a4-02fa-45f4-afdf-3700d45d2976` |
+| `joan` | Joan Halvorsen | image_to_3d from reference `0cfabe1b-5ad9-4cf6-a5f5-4e82e1329229` | `c4a36787-4457-4488-b884-f164a12df94c` |
+| `lucy` | Lucy | image_to_3d from reference `1966e26b-9a12-4df8-953b-0056bd467353` | `294106aa-123d-42ae-b28b-36b32218bc49` |
+| `barnette` | Investigator Vernon Barnette | image_to_3d from reference `56a204b5-a8cc-4b01-ba8c-5e2071b9ac3a` | `d82ab998-04a6-409f-abfd-c217184a6292` |
+| `ashby` | Franklin Ashby | image_to_3d from reference `ad692887-10af-4376-a7fe-b81c8ee44aea` | `ab53b768-74d4-438c-8e9e-668a4c12fa55` |
 | `jake` | Jake Bueller | image_to_3d from reference `82c527a9-4223-459b-919d-045231a1ba0b` | `06680270-4d4f-401f-88c2-b5789a096cbb` |
 | `officer` | Officer Tom Peter | image_to_3d from reference `5c6769e9-ebae-40db-9faf-cfb5249fdf87` | `fef3f195-964c-48e4-a7bd-e0a21ee51e0b` |
 | `dekker` | Major Dekker | image_to_3d from reference `49c0516c-88a3-4ae4-9954-aa723b29899d` | `c4e6707a-7e48-4e3c-95b7-30c23f1a43a1` |
 
-Officer Tom Peter (`officer`) is flagged for consultant review alongside his concept sheet in `docs/art/concepts/` (#560). Major Dekker (`dekker`) omits pilot wings and real insignia per `docs/art/README.md`.
+Eli (`eli`) and Lucy (`lucy`) are flagged for the Lower Tanana consultant review packet alongside their concept sheets in `docs/art/concepts/` (#232). Officer Tom Peter (`officer`) is flagged for consultant review alongside his concept sheet in `docs/art/concepts/` (#560). Major Dekker (`dekker`) omits pilot wings and real insignia per `docs/art/README.md`.
 
 Wade (winter parka), `wadeWinter`: Higgsfield `image_to_3d`, job `a4e25813-90d0-4b3a-b76f-65d56559a222`, from reference image
 `fb3b3a92-4e0e-4d7d-8201-d9e7c8bcdab2`. Prompt: winter-parka Wade, A-pose, plain grey background. Retargeted with the

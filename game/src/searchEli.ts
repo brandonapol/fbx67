@@ -131,9 +131,9 @@ const figures: readonly Figure[] = [
   townsperson({ id: 'mattressMan', at: MATTRESS_AT, facing: -0.44, ...townsman, coat: '#5a5048' }),
   townsperson({ id: 'oldMan', at: vec(6.5, 93.0), facing: -Math.PI / 2, coat: '#4e4a42', skin: '#e0b48f', hair: '#bdb8ae', height: 1.7, activity: 'sit' }),
   townsperson({ id: 'oldWoman', at: vec(6.5, 94.0), facing: -Math.PI / 2, coat: '#6a4a5a', skin: '#e2b994', hair: '#c8c2b8', height: 1.58, activity: 'sit' }),
-  townsperson({ id: 'eliThird', at: vec(THIRD_BOAT.x, THIRD_BOAT.z + 2.6), facing: Math.PI, coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76 }),
+  townsperson({ id: 'eliThird', cast: 'eli', at: vec(THIRD_BOAT.x, THIRD_BOAT.z + 2.6), facing: Math.PI, height: 1.8 }),
   townsperson({ id: 'boy', at: BOY_AT, facing: -Math.PI / 2, coat: '#c9a73a', skin: '#dcb08a', hair: '#7a5a34', height: 1.3 }),
-  townsperson({ id: 'eliFifth', at: vec(FIFTH_BOAT.x, FIFTH_BOAT.z + 1.9), facing: Math.PI, coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76 }),
+  townsperson({ id: 'eliFifth', cast: 'eli', at: vec(FIFTH_BOAT.x, FIFTH_BOAT.z + 1.9), facing: Math.PI, height: 1.8 }),
 ]
 
 export type StopId = 'woman' | 'mattress' | 'window' | 'porch' | 'boat' | 'fifth' | 'sergeant'

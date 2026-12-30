@@ -53,9 +53,9 @@ const plaster = '#b5a98f'
 const pine = '#7a5c3c'
 
 const figures: readonly Figure[] = [
-  { id: 'lucy', at: LUCY_AT, facing: Math.PI, coat: '#6a3b33', skin: '#a8754f', hair: '#16130f', height: 1.62, activity: 'sit' },
+  { id: 'lucy', cast: 'lucy', at: LUCY_AT, facing: Math.PI, height: 1.66, activity: 'sit' },
   // Back from Minto, Eli is at the table over his notebook, whoever tells it.
-  { id: 'eli', at: ELI_AT, facing: -Math.PI / 2, coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76, activity: 'sit', when: (s) => offers(s, 'leave') },
+  { id: 'eli', cast: 'eli', at: ELI_AT, facing: -Math.PI / 2, height: 1.76, activity: 'sit', when: (s) => offers(s, 'leave') },
 ]
 
 export const kitchen: Space = {

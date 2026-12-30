@@ -197,7 +197,7 @@ export const barnetteLook = { coat: '#3a3a30', skin: '#d9b08a', hair: '#5a4a3a',
 
 const figures: readonly Figure[] = [
   // Barnette, where the view does not stand him itself: at the window, and only on the road when he stops Wade.
-  { id: 'barnette', at: WINDOW_AT, facing: EAST, ...barnetteLook, when: stops },
+  { id: 'barnette', cast: 'barnette', at: WINDOW_AT, facing: EAST, height: 1.82, when: stops },
 ]
 
 export const highway: Space = {
