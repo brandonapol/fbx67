@@ -19,13 +19,22 @@ import {
   JAKE_VISIT_SPOT,
   NEWS_SPOT,
   TOWN_SPAWN,
+  ASHBY_BOOTH_AT,
+  BARNETTE_AT,
   act4TownBack,
   act4TownSpaces,
   act4TownSpot,
   breakupTown,
   courthouse,
+  courthouseDressing,
+  hotelDressing,
   hotelLunch,
+  matte,
+  sheen,
+  townDressing,
 } from './act4Town.ts'
+import type { Prop } from './levels.ts'
+import { solids, standAt } from './levels.ts'
 import { route } from './router.ts'
 import { lighting } from './lighting.ts'
 import { soundscapes } from './soundscape.ts'
@@ -35,7 +44,7 @@ import { startFrom } from './start.ts'
 import { engineSenders, walk } from './notesRatchet.ts'
 import { ACT4_PATH } from '../smoke/act4Plan.ts'
 import type { Interactable, Vec } from './world.ts'
-import { angleTo, distance, hits, sub, vec } from './world.ts'
+import { RADIUS, angleTo, distance, hits, sub, vec } from './world.ts'
 
 const at = (scene: SceneId, over: Partial<State> = {}): State => ({ ...initialState, scene, ...over })
 
@@ -123,6 +132,70 @@ test('spring breakup daylight lights breakupTown and courthouse outdoors, and ho
   const lunch = lighting('hotelLunch', 'breakup', 'clear')
   assert.equal(lunch.lamp?.color, '#ffd29a')
   assert.deepEqual([lunch.fogStart, lunch.fogEnd], [2, 60])
+})
+
+// --- Dressing: materials, and nothing that changes where Wade walks ---
+
+const dressed = [
+  { space: breakupTown, dressing: townDressing, solidCount: 7 },
+  { space: hotelLunch, dressing: hotelDressing, solidCount: 12 },
+  { space: courthouse, dressing: courthouseDressing, solidCount: 9 },
+] as const
+
+const saturation = (hex: string): number => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const max = Math.max(...c)
+  return max === 0 ? 0 : (max - Math.min(...c)) / max
+}
+
+test('Act 4 finishes hold the art rules: damp and polished from 0.35, mud and wood from 0.65, under 70% saturation', () => {
+  for (const [name, f] of Object.entries(sheen)) assert.ok(f.rough >= 0.35 && f.rough < 0.65, `${name} ${f.rough}`)
+  for (const [name, f] of Object.entries(matte)) assert.ok(f.rough >= 0.65 && f.rough <= 1, `${name} ${f.rough}`)
+  const finishes = new Set([...Object.values(sheen), ...Object.values(matte)].map((f) => `${f.color} ${f.rough}`))
+  for (const { space, dressing } of dressed) {
+    for (const p of space.props) assert.ok(saturation(p.color) < 0.7, `${space.id} ${p.color} is ${saturation(p.color).toFixed(2)} saturated`)
+    for (const p of dressing) assert.ok(p.glow || finishes.has(`${p.color} ${p.rough}`), `${space.id} ${p.color} at ${p.rough} is a named finish`)
+  }
+})
+
+test('the dressing is drawn, and is neither solid, nor an occluder, nor a deck', () => {
+  for (const { space, dressing, solidCount } of dressed) {
+    for (const p of dressing) {
+      assert.ok(space.props.includes(p), `${space.id} draws its dressing`)
+      assert.ok(!p.solid && !p.occludes && !p.deck && !p.unseen, `${space.id} dressing at ${p.box.x},${p.box.z}`)
+      assert.ok(p.h >= 0.02, `${space.id} ${p.color} at ${p.box.x},${p.box.z} is thick enough to be drawn (render.ts, addProp)`)
+    }
+    assert.equal(space.props.filter((p) => p.solid).length, solidCount, `${space.id} stops Wade with the same boxes as before`)
+  }
+})
+
+// Dressing is not solid, so whatever stands in the open must be low enough to step over or high enough to pass under;
+// the rest has to be where a solid already keeps Wade out.
+test('Wade never walks through dressing between his shin and his hat', () => {
+  const [SHIN, HAT] = [0.36, 2.1]
+  for (const { space, dressing } of dressed) {
+    const stops = solids(space, initialState)
+    const reach = (p: Prop): boolean =>
+      [-0.5, 0, 0.5].some((i) =>
+        [-0.5, 0, 0.5].some((j) => {
+          const at = vec(p.box.x + i * p.box.w, p.box.z + j * p.box.d)
+          const floor = standAt(space, at)
+          return (p.y ?? 0) + p.h > floor + SHIN && (p.y ?? 0) < floor + HAT && !stops.some((b) => hits(at, b, RADIUS + 0.01))
+        }),
+      )
+    assert.deepEqual(dressing.filter(reach).map((p) => [p.color, p.box, p.y, p.h]), [], space.id)
+  }
+})
+
+test('the decks under the scenes stand where they did: the boardwalk, five steps and the landing', () => {
+  assert.deepEqual(breakupTown.props.filter((p) => p.deck).map((p) => [p.box, p.h]), [[{ x: 0, z: -3.4, w: 20, d: 2.4 }, 0.14]])
+  assert.deepEqual([1.5, 0.6, -0.3, -1.2, -2.1, -3.7].map((z) => Number(standAt(courthouse, vec(0, z)).toFixed(2))), [0.18, 0.36, 0.54, 0.72, 0.9, 0.9])
+  assert.equal(standAt(courthouse, BARNETTE_AT), 0.9, 'Barnette stands on the landing')
+})
+
+test('the hotel lamp hangs over Ashby’s booth', () => {
+  const lamp = lighting('hotelLunch', 'breakup', 'clear').lamp
+  assert.ok(lamp && distance(vec(lamp.at[0], lamp.at[2]), ASHBY_BOOTH_AT) < 0.01 && lamp.at[1] > 1.6 && lamp.at[1] < 2.2)
 })
 
 // --- Headless walk + interact + --choices parity across every branch ---
