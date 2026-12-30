@@ -9,6 +9,7 @@ import { FOV, NEAR } from './camera.ts'
 import type { Lighting, Time } from './lighting.ts'
 import type { Cast } from './characters.ts'
 import { loadCast } from './characters.ts'
+import { loadContainer, propUrl, spawnProp } from './props.ts'
 import type { CastId } from './cast.ts'
 import { clipFor, playbackRate } from './cast.ts'
 import { grades, lighting, skyColor, sunDirection, timeAt, timeOf } from './lighting.ts'
@@ -106,8 +107,22 @@ const floating = (root: pc.Entity, d: Debris): pc.Entity => {
   return e
 }
 
-const addProp = (root: pc.Entity, p: Prop): pc.Entity | undefined => {
+const addProp = (
+  root: pc.Entity,
+  p: Prop,
+  bindMesh?: (holder: pc.Entity, mesh: NonNullable<Prop['mesh']>) => void,
+): pc.Entity | undefined => {
   if (p.h < 0.02 || p.unseen) return undefined
+  if (p.mesh && bindMesh) {
+    const holder = new pc.Entity(p.mesh.id)
+    const [ox, oy, oz] = p.mesh.offset ?? [0, 0, 0]
+    holder.setLocalPosition(p.box.x + ox, (p.y ?? 0) + oy, p.box.z + oz)
+    if (p.mesh.yawDeg) holder.setLocalEulerAngles(0, p.mesh.yawDeg, 0)
+    if (p.mesh.scale) holder.setLocalScale(p.mesh.scale[0], p.mesh.scale[1], p.mesh.scale[2])
+    root.addChild(holder)
+    bindMesh(holder, p.mesh)
+    return holder
+  }
   const y = (p.y ?? 0) + p.h / 2
   return primitive(root, p.shape ?? 'box', p.color, [p.box.x, y, p.box.z], [p.box.w, p.h, p.box.d], { glow: p.glow, shadows: !p.glow && !p.flat })
 }
@@ -329,6 +344,21 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   app.root.addChild(lamp)
 
   const cast = await loadCast(app, base)
+  // Cache loaded procedural / CC0 prop .glb containers so each kit piece downloads once per session.
+  const propAssets = new Map<string, Promise<pc.Asset>>()
+  const loadPropAsset = (id: string): Promise<pc.Asset> => {
+    const had = propAssets.get(id)
+    if (had) return had
+    const p = loadContainer(app, propUrl(base, id))
+    propAssets.set(id, p)
+    return p
+  }
+  const bindMesh = (holder: pc.Entity, mesh: NonNullable<Prop['mesh']>): void => {
+    void loadPropAsset(mesh.id).then((asset) => {
+      if (!holder.parent) return
+      holder.addChild(spawnProp(asset, mesh.id))
+    })
+  }
   // One entity per cast member the player has been; only the story's pov is in the world.
   const players = new Map<CastId, pc.Entity>()
   const playerFor = (who: CastId | undefined): pc.Entity | undefined => {
@@ -357,7 +387,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     if (space.id === 'search') buildSlope(app, root)
     else if (space.id !== 'camp' && space.id !== 'owensCamp') primitive(root, 'box', space.ground, [c.x, -0.05, c.z], [space.size.w + 40, 0.1, space.size.d + 40], { shadows: false })
     const toggles = propsIn(space, t.season, t.clock).flatMap((p) => {
-      const e = addProp(root, p)
+      const e = addProp(root, p, bindMesh)
       return e && p.while ? [[e, p.while] as const] : []
     })
     const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, f, cast)] as const))

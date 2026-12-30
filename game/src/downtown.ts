@@ -22,6 +22,12 @@ export type Piece = Readonly<{
   occludes?: boolean
   flat?: boolean
   shape?: 'box' | 'cylinder' | 'cone'
+  mesh?: Readonly<{
+    id: string
+    yawDeg?: number
+    scale?: readonly [number, number, number]
+    offset?: readonly [number, number, number]
+  }>
 }>
 
 const box = (r: Rect) => ({ x: (r[0] + r[1]) / 2, z: (r[2] + r[3]) / 2, w: r[1] - r[0], d: r[3] - r[2] })
@@ -244,7 +250,57 @@ const beyond: readonly Piece[] = [
 
 const POST_BOX = vec(-4.5, 66)
 
-const furniture: readonly Piece[] = [piece([POST_BOX.x - 0.25, POST_BOX.x + 0.25, POST_BOX.z - 0.25, POST_BOX.z + 0.25], 1.2, '#2d4f86', 'solid')]
+// Natural kit sizes in game/assets/environment.json so each building .glb scales cleanly onto its exact lot rect.
+const KIT_SIZE = {
+  storefront: { w: 7.2, h: 6.0, d: 12.0 },
+  brickBlock: { w: 10.4, h: 8.05, d: 14.0 },
+} as const
+
+const buildingPiece = (b: Building): Piece => {
+  const base = piece(b.rect, b.h, b.color, 'solid')
+  const [x0, x1, z0, z1] = b.rect
+  const facesSouth = b.door?.z === z1
+  const facesNorth = b.door?.z === z0
+  if (!facesSouth && !facesNorth) return base
+  const kitId = b.color === color.brick ? 'brickBlock' : b.color === color.named ? 'storefront' : undefined
+  if (!kitId) return base
+  const kit = KIT_SIZE[kitId]
+  const w = x1 - x0
+  const d = z1 - z0
+  return {
+    ...base,
+    mesh: {
+      id: kitId,
+      yawDeg: facesSouth ? 180 : 0,
+      scale: [w / kit.w, b.h / kit.h, d / kit.d],
+      offset: facesSouth ? [w / 2, 0, d / 2] : [-w / 2, 0, -d / 2],
+    },
+  }
+}
+
+// Second Avenue power poles every 30 m (docs/art/README.md#density) and sidewalk curb bays with parking meters & plug-ins.
+export const POLE_XS: readonly number[] = [-20, 10, 40, 70, 100, 130, 160]
+
+const secondAveKit: readonly Piece[] = [
+  ...POLE_XS.map((x): Piece => ({
+    box: { x, z: 51.6, w: 0.3, d: 0.3 },
+    h: 8.8,
+    color: color.boards,
+    mesh: { id: 'powerPole', yawDeg: 180 },
+  })),
+  ...[16, 30, 48, 96, 112].map((x): Piece => ({
+    box: { x, z: 49.4, w: 6.0, d: 2.6 },
+    h: 1.4,
+    color: color.walk,
+    flat: true,
+    mesh: { id: 'curbBay', yawDeg: 180, offset: [3.0, 0, 1.3] },
+  })),
+]
+
+const furniture: readonly Piece[] = [
+  piece([POST_BOX.x - 0.25, POST_BOX.x + 0.25, POST_BOX.z - 0.25, POST_BOX.z + 0.25], 1.2, '#2d4f86', 'solid'),
+  ...secondAveKit,
+]
 
 const edges: readonly Piece[] = [
   piece([PLAY[0] - 1, PLAY[1] + 1, PLAY[2] - 1, PLAY[2]], 0.01, '#000000', 'blocker'),
@@ -261,7 +317,7 @@ export const pieces: readonly Piece[] = [
   ...lanes,
   ...blocks.map((b) => piece(inset(b.rect), BLOCK_H, color.block, 'solid')),
   ...backdrops.map((r) => piece(inset(r), BLOCK_H, color.backdrop, 'solid')),
-  ...buildings.map((b) => piece(b.rect, b.h, b.color, 'solid')),
+  ...buildings.map(buildingPiece),
   ...buildings.flatMap(doorPiece),
   ...beyond,
   ...furniture,
