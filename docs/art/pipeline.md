@@ -88,7 +88,7 @@ December credits or goes CC0 or procedural.
   skinning data, which Draco does not. Draco was not measured: its decoder is a separate WASM module and worker of
   a few hundred KB, for clips it cannot help. Meshopt includes quantization (`KHR_mesh_quantization`), which the
   cast already uses.
-  - PlayCanvas 2.23 does not decode meshopt itself. `game/src/props.ts` plugs the decoder into the glTF parser's
+  - PlayCanvas 2.23 does not decode meshopt itself. `game/src/core/props.ts` plugs the decoder into the glTF parser's
     `bufferView.processAsync` hook, and every model in the game, characters included, loads through its
     `loadContainer`.
   - Measured on the shipped cast (not yet switched): characters go from 1.9–2.3 MB to 1.3–1.7 MB (about 26% smaller,
@@ -205,7 +205,7 @@ About 25 characters share one skeleton and one clip library:
   sharing texture sets ([Characters](README.md#characters): NPCs share sets or drop a mip). Each is one manifest
   entry pointing at a base, a height and a set.
 - **Root motion is pinned** on the horizontal plane; the game moves the entity and scales playback by speed
-  (`playbackRate` in `game/src/cast.ts`).
+  (`playbackRate` in `game/src/core/cast.ts`).
 
 ### Numbers
 
@@ -230,7 +230,7 @@ The core cast and the first nine clips cost about 215 credits.
   Curly and Owen 0.31, Wade 0.36), with the `Hips` joint at 0.58–0.66 m (Hank lowest), so one chair height does not
   fit every rig. Placing chairs from these offsets is a follow-up (#62).
 - Clips are generic library motion. Character-specific gestures (Curly's bowline, Wade's guitar) need new clips.
-- Locomotion picks one clip per speed band (`clipFor` in `game/src/cast.ts`), not a blend tree: walk (or sneak)
+- Locomotion picks one clip per speed band (`clipFor` in `game/src/core/cast.ts`), not a blend tree: walk (or sneak)
   up to 2.45 m/s, jog to 4.4 m/s, run above. Owen walks at 1.4 m/s, walks briskly indoors at 1.8 and jogs
   outdoors at 3.5; the sprint clip is for chases. Each moving clip plays at `speed / authored speed`, where the
   authored speed comes from the clip's feet in stance (forward kinematics on the Higgsfield source, the toe's

@@ -6,10 +6,10 @@ Every sound in the engine build, where it came from and under what license. No s
 
 15 MB of compressed audio (Opus in WebM). The build ships **nine recordings, 1.6 MB**, in `game/public/audio`;
 every other sound is synthesized at run time with the Web Audio API, from code in
-[`game/src/synth.ts`](../../game/src/synth.ts) and data in [`game/src/soundscape.ts`](../../game/src/soundscape.ts).
+[`game/src/audio/synth.ts`](../../game/src/audio/synth.ts) and data in [`game/src/audio/soundscape.ts`](../../game/src/audio/soundscape.ts).
 
 Recordings load lazily: entering a space fetches only the files that space plays (`clipsOf` in
-[`game/src/recordings.ts`](../../game/src/recordings.ts)), so the first download carries no audio at all. Until a
+[`game/src/audio/recordings.ts`](../../game/src/audio/recordings.ts)), so the first download carries no audio at all. Until a
 file has decoded, its procedural version plays, and the recording crossfades in over 1.5 s when it arrives. A file
 that fails to fetch or decode leaves the procedural version in place for the session. There is no AAC fallback: a
 browser that cannot decode Opus in WebM hears the procedural sounds, which is the build as it was before.

@@ -14,7 +14,7 @@ standing. *Mission*: a playable stretch with a goal and checkpoints that ends in
 
 **Spaces.** Every space below is one of the `Place` ids in [`town-map.md`](../town-map.md). Spots inside
 `floodedStreet` use the town map's coordinates and the flood tables (water one flat plane at y 1.2). Engine spaces
-today (`game/src/levels.ts`): the prologue's `bar`, `boarding`, `room`, `camp`, `flood` and `downtown`, Act 1's
+today (`game/src/core/levels.ts`): the prologue's `bar`, `boarding`, `room`, `camp`, `flood` and `downtown`, Act 1's
 `line` (`floodedStreet`), `helpTent`, `cabin` (`floodCabin`), `office` (`landOffice`) and `jail` (`cityJail`), Act 2's
 `eielson` and the `story` backdrop. The `flood` space is a 20 × 16 m piece of Third at Owen's door; Act 1 builds on
 it and extends the flooded downtown as needed (owner decision on #93). The "Engine space" column below is the plan;

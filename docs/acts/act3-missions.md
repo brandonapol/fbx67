@@ -35,10 +35,10 @@ Wade's morning at the wreck (section 4) and the rash plans (section 5) are still
 The rules for Lucy's dig, the long night and Wade's ski search. As few numbers as possible: two things to watch, and
 both are things in the world, not bars on the screen.
 
-The rules exist as pure code in `game/src/survival.ts` (the sky's light from the clock, the four warmth steps, the fire,
-the meal, hands and feet) with unit tests, and the arm's rules in `game/src/oneHand.ts` (every engine interaction
+The rules exist as pure code in `game/src/act3/survival.ts` (the sky's light from the clock, the four warmth steps, the fire,
+the meal, hands and feet) with unit tests, and the arm's rules in `game/src/act3/oneHand.ts` (every engine interaction
 declares whether it works one-handed; climbing, driving a stick shift and shooting a rifle are ruled out). The long
-night's play over them is `game/src/survivalPlay.ts` (section 2): where Lucy is, the tasks and how long they take, the
+night's play over them is `game/src/act3/survivalPlay.ts` (section 2): where Lucy is, the tasks and how long they take, the
 order's gate, sweat that makes her wet, the fire, the checkpoints, and what the cold looks like (breath, white fingers,
 a slower walk, frost at the edge of the screen; reduced motion stills the breath and the shiver, high contrast trades
 the frost haze for words). The game loop plays it (`prologue.ts`, the `night` field); drawing the tells is #185. The numbers in `survival.ts` and `survivalPlay.ts`
@@ -100,7 +100,7 @@ From Jake's landing at `a3_camp` until Lucy has the bundle inside her parka and 
   `a3_crash` with the `tapes` evidence, and `owenCache` cleared.
 - **What shades heat or trust.** Nothing.
 - **New state.** None. Lucy's fingers stay inside the mission.
-- **In the engine.** Built (#139): `game/src/owensCamp.ts`, the space `owensCamp` that `a3_camp`, `a3_wrong_spot` and
+- **In the engine.** Built (#139): `game/src/act3/owensCamp.ts`, the space `owensCamp` that `a3_camp`, `a3_wrong_spot` and
   `a3_found` route to. It is the prologue's camp (`camp.ts`, drawn by `campView.ts`) with the winter as data: a season
   palette (snow, creek ice, no fireweed or mosquitoes) and props for the slashed tent, the emptied crates, the kicked
   stove and Jake's plane on the ice. The first spot dug (held, mitts off) is sent as `a3_camp`'s note, so the story picks
@@ -118,7 +118,7 @@ From the engine's cough in `a3_crash` until first light, when the night ends and
 hillside of black spruce forty minutes out from the camp. Playing Lucy.
 
 - **The crash.** A cutscene: the cough, Jake on the primer, "Fuel's icing," the engine quits and he puts the plane into
-  the spruce. Nothing in it is played. Built (`game/src/engineOut.ts`, issue #186): from the engine's first cough, Lucy
+  the spruce. Nothing in it is played. Built (`game/src/act3/engineOut.ts`, issue #186): from the engine's first cough, Lucy
   in the right seat, the plane loses height after each cough and goes down into the stand with a wing dropping; the
   impact, black, and Lucy comes to at the cabin door over Jake, where the order prompt opens as the story's own menu.
   The coughs and the impact are the crash's sound beats (`soundscape.ts`, `cues`). Interact skips it. A path start at
@@ -175,9 +175,9 @@ hillside of black spruce forty minutes out from the camp. Playing Lucy.
   5. Still to do, the view (issue #185): draw `tells(body, wet, access)` with `access.reduced` from `frontEnd.ts`'s
      `reduced`. High contrast needs a preference that does not exist yet: whether it is a game-wide option is the
      owner's call.
-- **Tests.** `game/src/act3Play.test.ts` plays the crash from a path start at `a3_crash` and from `a3_found`'s note,
+- **Tests.** `game/src/act3/act3Play.test.ts` plays the crash from a path start at `a3_crash` and from `a3_found`'s note,
   then every order with every signal through the wired game, and checks the story lands where `sendMission` and the
-  `--choices` path do, with the same notes one per menu; `game/src/engineOut.test.ts` covers the crash's beats, fade,
+  `--choices` path do, with the same notes one per menu; `game/src/act3/engineOut.test.ts` covers the crash's beats, fade,
   sound cues and glide, and where Lucy stands; the parity ratchet sends the six notes
   (`notesRatchet.ts`, the night's sender).
 
@@ -214,11 +214,11 @@ near the last known heading. Playing Wade, two-handed.
   land on `a3_arm`.
 - **What shades heat or trust.** Nothing. The route is color (`design.md`, choices that carry state).
 - **New state.** None.
-- **Built (#141).** The ski mode is pure code in `game/src/skiing.ts` with tests in `skiing.test.ts`: the slope's
+- **Built (#141).** The ski mode is pure code in `game/src/act3/skiing.ts` with tests in `skiing.test.ts`: the slope's
   ground (`heightAt`, the two routes and the drop to the wreck), the rules (downhill under gravity with a snowplow and
   no falls; on the flats a held push shuffles safely, a kick in its window glides, one kick too soon staggers him and a
   second while he staggers falls him; the climb is slow, holds where he stops and soaks him in sweat that the survival
-  rules count as wet), and the space's props (`searchSpace`). `game/src/skiView.ts` draws the slope. The headless
+  rules count as wet), and the space's props (`searchSpace`). `game/src/act3/skiView.ts` draws the slope. The headless
   test skis both routes and checks the story lands where `sendMission` and the `--choices` path do.
 - **Wired.** The search has its own space, `search` (`levels.ts`, `searchSpace`), its bed is `slope`
   (`soundscape.ts`) and `render.ts` draws its ground with `buildSlope`. The `a3_search` prompt plays as its menu on the

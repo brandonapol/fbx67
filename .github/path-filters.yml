@@ -1,5 +1,7 @@
-# What each job in check.yml reads, for dorny/paths-filter. On a pull request and in the merge queue a job runs only
-# when its set matched; pushes to main run everything. When a job starts reading something new, add it here.
+# What each job in check.yml reads, for dorny/paths-filter. On a pull request a job runs only when its set matched, and
+# in the merge queue too, except check-game and the smoke jobs, which always run there; pushes to main run everything.
+# When a job starts reading something new, add it here. A pattern starting with ! takes files out of its set (check.yml
+# sets predicate-quantifier: some-with-excludes; by default such a pattern matches every other file instead).
 ci: &ci
   - Makefile
   - .github/path-filters.yml
@@ -16,11 +18,14 @@ game_tools:
   - game/assets/**
   - game/package.json
   - game/package-lock.json
-game:
+# What every act's smoke run reads. A folder of game/src that is not named here as an act's or as audio counts as
+# shared, so a new one runs every smoke job until it gets a filter of its own.
+game_shared: &game_shared
   - *ci
   - text-game/src/**
   - '!text-game/src/**/*.test.ts'
-  - game/src/**
+  - game/src/*
+  - game/src/!(audio|prologue|act1|act2|act3)/**
   - game/public/**
   - game/smoke/**
   - game/package.json
@@ -29,3 +34,25 @@ game:
   - game/tsconfig.json
   - game/index.html
   - docs/perf.md
+# Runs check-game and no smoke job: no frame is drawn from it (game/tools/folders.test.ts).
+game_audio: &game_audio
+  - game/src/audio/**
+smoke_prologue: &smoke_prologue
+  - *game_shared
+  - game/src/prologue/**
+smoke_act1: &smoke_act1
+  - *game_shared
+  - game/src/act1/**
+smoke_act2: &smoke_act2
+  - *game_shared
+  - game/src/act2/**
+smoke_act3: &smoke_act3
+  - *game_shared
+  - game/src/act3/**
+# Must hold everything the smoke filters do: each smoke job needs check-game, and is skipped when it is.
+game:
+  - *game_audio
+  - *smoke_prologue
+  - *smoke_act1
+  - *smoke_act2
+  - *smoke_act3

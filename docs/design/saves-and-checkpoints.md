@@ -15,16 +15,16 @@ Read from `main` at `3ad0d17a`.
 ### The save: the path, per note
 
 - **What is kept.** The path played so far, the text build's own format (`1,2,1,…`), under the `localStorage` key
-  `second-rush.path` (`SAVE_KEY`, `game/src/frontEnd.ts:124`). The journal's people, lines heard and places seen go
+  `second-rush.path` (`SAVE_KEY`, `game/src/core/frontEnd.ts:124`). The journal's people, lines heard and places seen go
   with it under `second-rush.journal` (`JOURNAL_KEY`, `saveLog`, `parseLog`), tagged with the path they were written
   at, and are dropped if the path does not match.
-- **When.** Every frame of play, `save` in `game/src/main.ts:713` writes both keys if they changed. The path changes
+- **When.** Every frame of play, `save` in `game/src/core/main.ts:713` writes both keys if they changed. The path changes
   only when the game sends a note through `sendNote`, so in practice the game saves once per menu choice: at scene
   boundaries, and at any note a mission sends from inside itself (the photo lab sends its way in at the records room
-  door, `game/src/photoLab.ts:246`).
+  door, `game/src/act2/photoLab.ts:246`).
 - **Continue.** The title shows Continue when `savedPath` accepts the stored path (`frontEnd.ts:129`): it must parse and
-  `replayPath` (`game/src/start.ts`) must replay it through the story's menus. Continue then builds the game with
-  `startFrom('#path=…')`, which replays the story and calls `resume` → `arrive` (`game/src/prologue.ts:282, 353`):
+  `replayPath` (`game/src/core/start.ts`) must replay it through the story's menus. Continue then builds the game with
+  `startFrom('#path=…')`, which replays the story and calls `resume` → `arrive` (`game/src/core/prologue.ts:282, 353`):
   the player is placed at the route's spawn for the current scene, not where they stood.
 - **What is not kept.** Everything in `Game` that is not the story: position and facing, what is held, a mission's
   own state (`lab`, `brawl`, `swept`, a letter's page in progress), `busts`, and the town's `talk` log. A reload, a
@@ -42,11 +42,11 @@ menu; none survives a reload.
 
 | Where | Pattern | Files |
 | --- | --- | --- |
-| The barfight | **Snapshot.** `main.ts` keeps the whole `Game` as it stood at the shove (`live.shove`), updated through `checkpoint(kept, before, after)` on every change. The pause menu shows "Restart from the shove" while `canRestart` holds; `restart` swaps the snapshot back in. No fail state: it is a voluntary restart. | `game/src/barfight.ts:221-232`, `main.ts:173, 260-263, 697-700`, `frontEndView.ts:65-66` |
-| The photo lab | **Checkpoint in the mission's state.** `Lab.checkpoint` holds pose, clock, phase and method. Reached at the records room door and when the drawers' method is picked. Busted (the watcher's line, `CAUGHT_TIME`), then a "Try again" panel calls `retryLab`, which restores pose and `restart(lab)`. | `game/src/photoLab.ts:179-232`, `prologue.ts:408-418, 547` |
-| The search for Eli | **Derived from the story.** `CHECKPOINTS` are named poses; `lastCheckpoint(state, path)` reads which one is behind Wade from the scene he is at (and, for the boat, the path). The current takes his feet, a fade, then `retry`. Nothing is stored at all. | `game/src/hazards.ts:113-195`, `current.ts` |
+| The barfight | **Snapshot.** `main.ts` keeps the whole `Game` as it stood at the shove (`live.shove`), updated through `checkpoint(kept, before, after)` on every change. The pause menu shows "Restart from the shove" while `canRestart` holds; `restart` swaps the snapshot back in. No fail state: it is a voluntary restart. | `game/src/act1/barfight.ts:221-232`, `main.ts:173, 260-263, 697-700`, `frontEndView.ts:65-66` |
+| The photo lab | **Checkpoint in the mission's state.** `Lab.checkpoint` holds pose, clock, phase and method. Reached at the records room door and when the drawers' method is picked. Busted (the watcher's line, `CAUGHT_TIME`), then a "Try again" panel calls `retryLab`, which restores pose and `restart(lab)`. | `game/src/act2/photoLab.ts:179-232`, `prologue.ts:408-418, 547` |
+| The search for Eli | **Derived from the story.** `CHECKPOINTS` are named poses; `lastCheckpoint(state, path)` reads which one is behind Wade from the scene he is at (and, for the boat, the path). The current takes his feet, a fade, then `retry`. Nothing is stored at all. | `game/src/act1/hazards.ts:113-195`, `current.ts` |
 | The survey camp (prologue) | **Re-enter the space.** Busted hiding the notes, "Try again" calls `enter(g, g.space)`: the space's spawn. | `prologue.ts:365-372, 547` |
-| Winter survival (Act 3) | **Generic run.** `Run<T>` carries a `checkpoint` of whatever the mission carries, the body and the fire; `reach` sets it, `retry` restores it, `tick` retries on `failure`. Pure and tested, not yet wired into any space. | `game/src/survival.ts:179-226` |
+| Winter survival (Act 3) | **Generic run.** `Run<T>` carries a `checkpoint` of whatever the mission carries, the body and the fire; `reach` sets it, `retry` restores it, `tick` retries on `failure`. Pure and tested, not yet wired into any space. | `game/src/act3/survival.ts:179-226` |
 
 All four keep Rule 4: a retry never sends a note, so the story and its path are as they were.
 
@@ -130,7 +130,7 @@ system; this option takes that literally. Variants, from least to most:
 
 - **For.** It is the canon's own idea, and it is in the game's voice: the player's history is Wade's correspondence.
   Variant 2 gives replay of the big choices without a slot screen.
-- **Against.** There are five letter scenes, all in Acts 1 to 3 (`hands` in `game/src/letters.ts`: `a1_letter`,
+- **Against.** There are five letter scenes, all in Acts 1 to 3 (`hands` in `game/src/core/letters.ts`: `a1_letter`,
   `a2_letter_work`, `a2_letter_friends`, `a3_curly`, `a3_joan`). None is in the prologue or Act 4. Variant 3 would
   leave whole acts with no save, so it is not viable alone. Variant 2 is save slots in diegetic form, which #31 put out
   of scope for the prologue epic; whether that ruling holds beyond the prologue is the owner's call.

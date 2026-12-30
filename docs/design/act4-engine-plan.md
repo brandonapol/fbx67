@@ -25,7 +25,7 @@ Read from `main` at `3ad0d17a`.
   places. Every Act 4 scene already plays as a menu panel over `story` (the router's fallback), and
   `game/smoke/starts.ts` samples `a4_news` over `story` in the prologue run. `lighting.ts` treats `breakup` as winter
   ("Act 4 breakup row comes with its season layer"); `footsteps.ts` has a breakup temperature. `oneHand.ts` exists.
-- **Parity ratchet.** `game/src/notesRatchet.ts` walks Acts 1 to 3 only (`ACTS`); its test asserts no `a4_` key.
+- **Parity ratchet.** `game/src/core/notesRatchet.ts` walks Acts 1 to 3 only (`ACTS`); its test asserts no `a4_` key.
   `game/notes-allowlist.txt` has 65 lines, none Act 4. The shrink rule lets a line be added only when its scene or
   mission is new since `main` (`mainMenus` reads `sceneIds.ts` and `missions.ts` at the merge base). Every Act 4 scene
   is on `main`, so **adding Act 4 lines today fails the shrink rule**; task A2 below changes that rule.
@@ -80,9 +80,9 @@ make Act 4 playable end to end in the engine as rough menus, proven in Chromium,
 | # | Task | Claims | Depends on |
 | --- | --- | --- | --- |
 | A1 | Note ids for every Act 4 menu, and the shoulder charge | `text-game/src/scenes/act4.ts`, `text-game/src/sceneIds.ts`, `text-game/src/act4.test.ts` (new), `text-game/routes/` | none |
-| A2 | The parity ratchet covers Act 4 | `game/src/notesRatchet.ts`, `game/src/notesRatchet.test.ts`, `game/notes-allowlist.txt` | A1 |
+| A2 | The parity ratchet covers Act 4 | `game/src/core/notesRatchet.ts`, `game/src/core/notesRatchet.test.ts`, `game/notes-allowlist.txt` | A1 |
 | A3 | The Act 4 smoke run over `story` | `game/smoke/act4.test.ts`, `act4Plan.ts`, `act4Plan.test.ts` (all new), `game/smoke/baselines/act4/`, `game/package.json` (one script), `Makefile` (two targets), `.github/workflows/check.yml` (one job), `docs/perf.md` (one paragraph) | none |
-| A4 | The breakup lighting row | `game/src/lighting.ts`, `game/src/lighting.test.ts` | none |
+| A4 | The breakup lighting row | `game/src/core/lighting.ts`, `game/src/core/lighting.test.ts` | none |
 
 A1, A3 and A4 run in parallel; A2 follows A1.
 
@@ -154,7 +154,7 @@ story engineer and get a story-reviewer pass.
 | B2 | The caught tier (P3), `majorCaught`, `campFlooded`, Lucy's count (P6) | `logic.ts`, `logic.test.ts`, `scenes/act4.ts`, `scenes/end.ts`, `design.md` (the ice jam consequence line, on adoption) | Q2, P3, P6 | `iceJam` over all 27 rows of `offer` × `eliTrespass` × `afterConfession`; `caught` never with best or good; render tests for the caught `a4_aftermath` and the Major's epilogue line | Matrix ending counts must not move; only middle and bad transcripts change |
 | B3 | The wire: `wireTape` (P1), `tape(s)`, `a4_wire_alone`, the lunch chain (P2), `theWire` and `theWireAlone` menus | `state.ts`, `logic.ts`, `liveness.ts`, `sceneIds.ts`, `scenes/act4.ts`, `scenes/end.ts`, `missions.ts`, and their tests | Spec section 1; P1, P2, Q3, Q5 | The spec's wire tests: `tape(s)` truth table; full and partial reach the same ending; the fake option routes by `doubleAgentWorks`; `wireTape` unset off the backed lunch; render tests on testimony and headlines; `verify.ts` passes | `theWire:full`, `theWire:partial`, `theWireAlone:caught` join; `a4_wire:continue` leaves. Sweep states grow on the fake-and-honest route |
 | B4 | `secured(s)` and the testimony text (P4) | `logic.ts`, `logic.test.ts`, `scenes/act4.ts` (`a4_testify`), `scenes/end.ts` | Spec section 3; P4; needs B2 and B3 | `secured(s)` per row of the spec's table; `a4_testify` names each item once and nothing unsecured | Text only; routes move, endings do not |
-| B5 | Places, clocks and goals for every Act 4 scene (P5), the new place ids | `types.ts` (`Place`), `scenes/act4.ts`, `story.test.ts`, `docs/town-map.md`, `docs/fact-checks.md` (Chatanika breakup date), `game/src/lighting.test.ts` | Q6, P5; after B3 so the new scenes get theirs | `story.test.ts` requires all three through Act 4; the sweep's clock check | `lighting.test.ts` uses `a4_news` as its undated scene and fails once it is dated: move it to an `ep_` scene in the same PR. Act 4 smoke beats become places (A3) |
+| B5 | Places, clocks and goals for every Act 4 scene (P5), the new place ids | `types.ts` (`Place`), `scenes/act4.ts`, `story.test.ts`, `docs/town-map.md`, `docs/fact-checks.md` (Chatanika breakup date), `game/src/core/lighting.test.ts` | Q6, P5; after B3 so the new scenes get theirs | `story.test.ts` requires all three through Act 4; the sweep's clock check | `lighting.test.ts` uses `a4_news` as its undated scene and fails once it is dated: move it to an `ep_` scene in the same PR. Act 4 smoke beats become places (A3) |
 
 B1 can start as soon as section 2 and Q1 are answered, before the rest of the story lane: it only adds a mission and
 its notes, and reads no proposal.

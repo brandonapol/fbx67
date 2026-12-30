@@ -134,7 +134,7 @@ generate/characters: ## Rebuild game/public/characters from game/assets/characte
 generate/assets: ## Rebuild game/public/props (CC0 props, procedural buildings) from game/assets/environment.json
 	cd $(GAME) && NODE_USE_ENV_PROXY=1 node tools/assets.ts
 
-generate/audio: ## Rebuild game/public/audio and game/src/takes.ts from the CC0 freesound recordings in game/tools/audio.ts (needs ffmpeg)
+generate/audio: ## Rebuild game/public/audio and game/src/audio/takes.ts from the CC0 freesound recordings in game/tools/audio.ts (needs ffmpeg)
 	cd $(GAME) && NODE_USE_ENV_PROXY=1 node tools/audio.ts
 
 test/assets: ## Load the generated assets in headless Chromium; print load times, draw calls, memory (SHOT=file.png)

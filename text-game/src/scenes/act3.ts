@@ -118,7 +118,7 @@ ${confessionBody(s)}`,
 const dig = (spot: CacheSpot) => (s: State): SceneId => (cacheIsAt(s, spot) ? 'a3_found' : 'a3_wrong_spot')
 
 // The three places Lucy can dig, as a3_camp offers them. The engine's reread of Owen's second letter shows the line for
-// the spot he chose (game/src/owensCamp.ts).
+// the spot he chose (game/src/act3/owensCamp.ts).
 export const digLabels: Readonly<Record<CacheSpot, string>> = {
   stove: 'Under the floorboards behind the cook-tent stove.',
   cache: 'The old meat cache up on stilts.',

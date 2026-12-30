@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { replayPath } from '../src/start.ts'
+import { replayPath } from '../src/core/start.ts'
 import type { Step } from './act3Plan.ts'
 import { ACT3_PATH, ACT4_FIRST, act3Beats, act3Spaces, bands, isBeat, label, nextStep, poseFor } from './act3Plan.ts'
 import type { Page } from './browser.ts'

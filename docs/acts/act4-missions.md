@@ -57,7 +57,7 @@ short.
   - *Start* (and nothing else): the recorder's switch, reached through the sling. One press, once. A small click the
     player hears and Ashby might.
   - *Steer*: at the lunch's pauses Wade picks a line from a short radial of two or three, as Ask about does in the
-    prologue (`game/src/talk.ts`). Some feed Ashby's pride (how he saw the road coming before anybody, what a man like
+    prologue (`game/src/core/talk.ts`). Some feed Ashby's pride (how he saw the road coming before anybody, what a man like
     him does with the Major), some push (is Curly going to be a problem, what about the plane). Pride opens him up;
     pushing makes him careful. The player is never told which is which.
   - *Cover*: keep the sling turned from Ashby, tug the cuff over the lead, move the cup. A held input, like Lean at the
@@ -255,7 +255,7 @@ The order the engine plays Act 4 in, and the one call per mission it makes.
   art band exists.
 - **Parity.** As in Acts 1 to 3, the engine sends the scenes' own notes as the player plays and its tests check that
   the story lands where `sendMission` with the mission's note lands. The new menus join the parity ratchet
-  (`game/src/notesRatchet.ts`); notes the engine can't send yet go in `game/notes-allowlist.txt`, which may only
+  (`game/src/core/notesRatchet.ts`); notes the engine can't send yet go in `game/notes-allowlist.txt`, which may only
   shrink.
 - **Story-api table.** The two Act 4 rows change when this is implemented (not in this PR): the wire to "tape: full /
   partial; or, alone, caught", the ice jam to "crossing: jumped / drift logs; struggle: shoulder / talked down; fuse:

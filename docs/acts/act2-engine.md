@@ -7,23 +7,23 @@ what is intended. The engine never decides a story outcome: it sends the story's
 
 ## Where Act 2 plays
 
-`src/router.ts` routes each scene by the story's `place(state)`. Act 2's spaces include these, declared in
-`src/levels.ts`:
+`src/core/router.ts` routes each scene by the story's `place(state)`. Act 2's spaces include these, declared in
+`src/core/levels.ts`:
 
 | Space     | File             | Places it takes over            | Missions that play in it                    |
 | --------- | ---------------- | ------------------------------- | ------------------------------------------- |
-| `eielson` | `src/eielson.ts` | `photoLab`, `photoRecords`      | the photo lab (`thePhotoLab`)               |
-| `kitchen` | `src/kitchen.ts` | `lucysKitchen`                  | the hotel bar (`theHotelBar`), the Major's cabinet (`theMajorsCabinet`) |
-| `street`  | `src/officerStop.ts` | `nlCafe` (outside the gossip visits) | the officer's stop (`a2_officer`)    |
-| `hotelBar` | `src/hotelBar.ts` | `hotelBar`                    | the hotel bar (`theHotelBar`): the guitar as cover |
-| `strip`   | `src/bushStrip.ts` | `bushStrip`                    | Curly at the bush strip (`a2_curly`)        |
-| `steak`   | `src/bushStrip.ts` | `silverPan` (Act 2)            | the steak with Curly (`a2_steak`, `a2_confront`) |
-| `hangar`  | `src/bushStrip.ts` | `baseHangar`                   | Jake at the hangar door (`a2_jake`)         |
-| `cafe`    | `src/dottiesCafe.ts` | `nlCafe`, the gossip visits only | Dottie's counter (`a2_co_gossip`, `a2_heat_gossip`) |
-| `highway` | `src/roadsideStop.ts` | `richardsonHighway`         | Barnette's roadside stop (`a2_heat`)        |
+| `eielson` | `src/act2/eielson.ts` | `photoLab`, `photoRecords`      | the photo lab (`thePhotoLab`)               |
+| `kitchen` | `src/act2/kitchen.ts` | `lucysKitchen`                  | the hotel bar (`theHotelBar`), the Major's cabinet (`theMajorsCabinet`) |
+| `street`  | `src/act2/officerStop.ts` | `nlCafe` (outside the gossip visits) | the officer's stop (`a2_officer`)    |
+| `hotelBar` | `src/act2/hotelBar.ts` | `hotelBar`                    | the hotel bar (`theHotelBar`): the guitar as cover |
+| `strip`   | `src/act2/bushStrip.ts` | `bushStrip`                    | Curly at the bush strip (`a2_curly`)        |
+| `steak`   | `src/act2/bushStrip.ts` | `silverPan` (Act 2)            | the steak with Curly (`a2_steak`, `a2_confront`) |
+| `hangar`  | `src/act2/bushStrip.ts` | `baseHangar`                   | Jake at the hangar door (`a2_jake`)         |
+| `cafe`    | `src/act2/dottiesCafe.ts` | `nlCafe`, the gossip visits only | Dottie's counter (`a2_co_gossip`, `a2_heat_gossip`) |
+| `highway` | `src/act2/roadsideStop.ts` | `richardsonHighway`         | Barnette's roadside stop (`a2_heat`)        |
 
 The Major's cabinet (`theMajorsCabinet`) plays on the base, in the squadron hall and the Major's office
-(`src/majorsCabinet.ts`, `eielson.ts`). Every other Act 2 scene plays as a menu panel over the `story` backdrop, each
+(`src/act2/majorsCabinet.ts`, `eielson.ts`). Every other Act 2 scene plays as a menu panel over the `story` backdrop, each
 option a note button.
 
 Each of these spaces opens the scene's own menu at a spot and sends the note the menu offers; none decides an outcome.
@@ -50,7 +50,7 @@ scene routes to `street`: downtown's own data with the freeze-up layer, Wade out
 walk, a Fairbanks PD cruiser idling at the curb and the officer (`N.cop`, the barfight's look) leaning on its fender
 under a streetlight. Nothing comes up until Wade walks to him. His spot opens the scene's own text, whose read of the
 heat is tiered by the story (`officerTier` in `text-game/src/scenes/act2.ts`), and its one note, `walkOn`, with no
-button to step back. The engine reads no heat and offers no deal. `src/officerStop.test.ts` plays each tier's
+button to step back. The engine reads no heat and offers no deal. `src/act2/officerStop.test.ts` plays each tier's
 `--choices` path headless and checks the state and the path against the text build's, and that the ratchet counts the
 officer as the sender of `a2_officer:walkOn`.
 
@@ -99,7 +99,7 @@ run headless (`playLab`). The notes ratchet, the mission tests and the Act 2 smo
 
 ## How notes are sent and tested
 
-- **The ratchet** (`src/notesRatchet.ts`, `notesRatchet.test.ts`). It walks every reachable Act 1 to 3 menu from the
+- **The ratchet** (`src/core/notesRatchet.ts`, `notesRatchet.test.ts`). It walks every reachable Act 1 to 3 menu from the
   story, then drives the engine to find which note each space can send. A note neither sent nor on
   `game/notes-allowlist.txt` fails, a listed note the engine now sends fails, and a pull request may only shrink the
   list. A mission's start is keyed `missionId:note`. The ratchet reaches the kitchen's notes by playing menus at the

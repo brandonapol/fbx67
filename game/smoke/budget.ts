@@ -1,5 +1,5 @@
-import type { Sample } from '../src/probe.ts'
-import { moments } from '../src/probe.ts'
+import type { Sample } from '../src/core/probe.ts'
+import { moments } from '../src/core/probe.ts'
 
 export type Limits = Readonly<{ drawCalls: number; triangles: number; textureMB: number }>
 

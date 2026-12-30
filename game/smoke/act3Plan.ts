@@ -1,12 +1,12 @@
 import type { SceneId } from '../../text-game/src/types.ts'
-import type { SpaceId } from '../src/levels.ts'
-import { spaces } from '../src/levels.ts'
-import type { Game } from '../src/prologue.ts'
-import { nextPress } from '../src/survivalPlay.ts'
-import { CRASH_TIME } from '../src/engineOut.ts'
-import { skiTarget } from '../src/skiBot.ts'
-import { nextSpot, wayTo } from '../src/digBot.ts'
-import { available, focus } from '../src/prologue.ts'
+import type { SpaceId } from '../src/core/levels.ts'
+import { spaces } from '../src/core/levels.ts'
+import type { Game } from '../src/core/prologue.ts'
+import { nextPress } from '../src/act3/survivalPlay.ts'
+import { CRASH_TIME } from '../src/act3/engineOut.ts'
+import { skiTarget } from '../src/act3/skiBot.ts'
+import { nextSpot, wayTo } from '../src/act3/digBot.ts'
+import { available, focus } from '../src/core/prologue.ts'
 import { yawTo } from './act1Plan.ts'
 import type { Step } from './act2Plan.ts'
 import { nextStep as act2Step } from './act2Plan.ts'
@@ -69,7 +69,7 @@ export const act3Spaces: readonly SpaceId[] = Object.values(spaces)
   .filter((s) => s.act === 'Act 3: Deep Winter')
   .map((s) => s.id)
 
-// The probe pose each space Act 3 plays in has its frame taken from (src/probe.ts).
+// The probe pose each space Act 3 plays in has its frame taken from (src/core/probe.ts).
 export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   story: 'story',
   wreck: 'wreck',

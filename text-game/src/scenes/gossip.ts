@@ -6,7 +6,7 @@ const visits = ['a2_co_gossip', 'a2_heat_gossip', 'a3_rash_gossip'] as const sat
 
 export type GossipId = (typeof visits)[number]
 
-// The café visits, in story order: the engine plays these, and only these, in the café (game/src/dottiesCafe.ts).
+// The café visits, in story order: the engine plays these, and only these, in the café (game/src/act2/dottiesCafe.ts).
 export const GOSSIP_VISITS: readonly GossipId[] = visits
 
 const tiers: readonly (readonly string[])[] = [

@@ -29,6 +29,10 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       game: ${{ steps.filter.outputs.game }}
       game_tools: ${{ steps.filter.outputs.game_tools }}
+      smoke_prologue: ${{ steps.filter.outputs.smoke_prologue }}
+      smoke_act1: ${{ steps.filter.outputs.smoke_act1 }}
+      smoke_act2: ${{ steps.filter.outputs.smoke_act2 }}
+      smoke_act3: ${{ steps.filter.outputs.smoke_act3 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: filter
@@ -36,6 +40,7 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: .github/path-filters.yml
+          predicate-quantifier: some-with-excludes
           base: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
           ref: ${{ github.event.merge_group.head_sha || github.sha }}
 
@@ -105,7 +110,7 @@ jobs:
 
   check-game-tools:
     needs: changes
-    if: needs.changes.outputs.game_tools == 'true' && needs.changes.outputs.game != 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    if: github.event_name == 'pull_request' && needs.changes.outputs.game_tools == 'true' && needs.changes.outputs.game != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -124,7 +129,7 @@ jobs:
 
   check-game:
     needs: changes
-    if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
+    if: github.event_name != 'pull_request' || needs.changes.outputs.game == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -143,10 +148,13 @@ jobs:
       - name: Typecheck, parity tests and build
         run: make check/game
 
+  # On a pull request each smoke job runs only for its own act's folder of game/src or for what every act shares
+  # (.github/path-filters.yml). The prologue run also opens every later act's starts, so a pull request that touches one
+  # act can change a frame only that run captures: the merge queue and main run every smoke job.
   smoke-prologue:
     name: Prologue smoke
     needs: [changes, check-game]
-    if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
+    if: github.event_name != 'pull_request' || needs.changes.outputs.smoke_prologue == 'true'
     runs-on: ubuntu-latest
     # The smoke test walks the prologue's two legs downtown and rides the skiff under software rendering, several game
     # ticks a frame (main.ts, pace); its keyboard case fails past its own budget (KEYBOARD_BUDGET_S) inside this limit.
@@ -196,7 +204,7 @@ jobs:
   smoke-act1:
     name: Act 1 smoke
     needs: [changes, check-game]
-    if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
+    if: github.event_name != 'pull_request' || needs.changes.outputs.smoke_act1 == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -233,7 +241,7 @@ jobs:
   smoke-act2:
     name: Act 2 smoke
     needs: [changes, check-game]
-    if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
+    if: github.event_name != 'pull_request' || needs.changes.outputs.smoke_act2 == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -270,7 +278,7 @@ jobs:
   smoke-act3:
     name: Act 3 smoke
     needs: [changes, check-game]
-    if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
+    if: github.event_name != 'pull_request' || needs.changes.outputs.smoke_act3 == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

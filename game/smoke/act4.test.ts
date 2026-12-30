@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { replayPath } from '../src/start.ts'
+import { replayPath } from '../src/core/start.ts'
 import { ACT4_LAST, ACT4_PATH, act4Beats, act4Spaces, bands, isBeat, label, nextStep, poseFor } from './act4Plan.ts'
 import type { Page } from './browser.ts'
 import { frames, game, smoke } from './browser.ts'

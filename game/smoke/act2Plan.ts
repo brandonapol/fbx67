@@ -1,14 +1,14 @@
 import type { Place, SceneId } from '../../text-game/src/types.ts'
 import { place } from '../../text-game/src/story.ts'
-import type { Game } from '../src/prologue.ts'
-import type { SpaceId } from '../src/levels.ts'
-import { spaces } from '../src/levels.ts'
+import type { Game } from '../src/core/prologue.ts'
+import type { SpaceId } from '../src/core/levels.ts'
+import { spaces } from '../src/core/levels.ts'
 
 import type { Step as Act1Step } from './act1Plan.ts'
 import { nextStep as act1Step } from './act1Plan.ts'
-import { labNext } from '../src/photoLabBot.ts'
-import { cabinetNext } from '../src/majorsCabinetBot.ts'
-import { barNext } from '../src/hotelBarBot.ts'
+import { labNext } from '../src/act2/photoLabBot.ts'
+import { cabinetNext } from '../src/act2/majorsCabinetBot.ts'
+import { barNext } from '../src/act2/hotelBarBot.ts'
 
 export { bands, label } from './act1Plan.ts'
 
@@ -61,7 +61,7 @@ export const isBeat = (before: Game | undefined, now: Game): boolean =>
 export const beatName = (before: Game | undefined, now: Game): string =>
   before?.story.scene === now.story.scene ? `${now.story.scene}_${now.space}` : now.story.scene
 
-// The probe pose each space Act 2 plays in has its frame taken from (src/probe.ts).
+// The probe pose each space Act 2 plays in has its frame taken from (src/core/probe.ts).
 export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   story: 'story',
   eielson: 'base',

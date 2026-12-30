@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { replayPath } from '../src/start.ts'
+import { replayPath } from '../src/core/start.ts'
 import type { Step } from './act2Plan.ts'
 import { ACT2_PATH, ACT3_FIRST, act2Beats, act2Spaces, bands, beatName, isBeat, label, nextStep, poseFor } from './act2Plan.ts'
 import type { Page } from './browser.ts'
 import { frames, game, smoke } from './browser.ts'
 import { stallContext, stallMessage } from './stall.ts'
-import { BEATS, beatAt, isSeat } from '../src/hotelBar.ts'
+import { BEATS, beatAt, isSeat } from '../src/act2/hotelBar.ts'
 
 // Act 2's smoke run, its own job beside Act 1's (make test/game/smoke/act2): from where the Act 1 run reaches Act 2 to
 // Act 3's first scene, in headless Chromium, every choice the first. At the start of each beat (each place the

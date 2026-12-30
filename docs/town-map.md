@@ -117,7 +117,7 @@ boat up.
 - **Float:** log and plank, x 112..126, z −22..−10. Its deck is 0.4 m above summer water (y −3.1).
 - **Gangway:** hinged at the bank crest (z 0, y −0.3) and resting on the float's inner edge (z −10, y −3.1), x
   117..120. That is 10 m of run and 2.8 m of drop, about 16°.
-- **The morning:** Curly is out on the plane's near (west) float at the hand pump, the plane tied to a cleat on the float's east edge with a bowline in yellow line (`game/src/floatDock.ts`). The panel `p_dock` opens at the dock's door, (118.5, −16), at the foot of the gangway.
+- **The morning:** Curly is out on the plane's near (west) float at the hand pump, the plane tied to a cleat on the float's east edge with a bowline in yellow line (`game/src/prologue/floatDock.ts`). The panel `p_dock` opens at the dock's door, (118.5, −16), at the foot of the gangway.
 - **In the flood:** the float rides up on its pilings to y 1.6, and the gangway tips up about 11°.
 
 ## Places
@@ -155,7 +155,7 @@ Place ids used by the scenes that are not on the walkable map (the `Place` type 
 
 - `floodCabin`: the half-sunk cabin on the edge of town where Eli's pole finds Owen (Aug 15). Off the map: the
   scene needs no spot downtown, and the flood tables already cover the water. The engine plays it as its own space
-  in its own coordinates (`game/src/cabinRide.ts`): Eli's riverboat up a flooded slough to the cabin, its spawn the
+  in its own coordinates (`game/src/act1/cabinRide.ts`): Eli's riverboat up a flooded slough to the cabin, its spawn the
   boat's first seat.
 - `cityJail`: the Fairbanks PD cell and front desk (Aug 20). Off the map: no jail is placed downtown, and the scene
   never walks to or from it.
@@ -203,7 +203,7 @@ Place ids used by the scenes that are not on the walkable map (the `Place` type 
 | `owensRoom` | Owen's room | upstairs at the back of the boarding house | x 131..137, z 82..88 | the stairs | 4.16 | |
 | | Quonset float shed | A2, First Avenue | x 130..150, z 18..28 | (140, 18) north onto First | 0.23 | 5 m arch |
 | `floatDock` | The float dock | south bank between Lacey and Noble | see [Float dock](#float-dock) | | | |
-| | Curly's floatplane | moored alongside the float's east edge (`MOORED` in `game/src/flight.ts`) | hull's middle at (129.2, −16); floats x 127.65..128.15 and 130.25..130.75, z −19.4..−13; wing x 123.7..134.7 | | | nose north (−z), a high-wing bush plane on floats; the flood has no plane |
+| | Curly's floatplane | moored alongside the float's east edge (`MOORED` in `game/src/core/flight.ts`) | hull's middle at (129.2, −16); floats x 127.65..128.15 and 130.25..130.75, z −19.4..−13; wing x 123.7..134.7 | | | nose north (−z), a high-wing bush plane on floats; the flood has no plane |
 | `helpTent` | The help tent (field hospital / Red Cross station) | high ground off the map, south along Cushman beyond Fifth Avenue; coordinates are a gap for the place-id ticket (#89) | not yet placed | not yet placed | | canvas tents and a school-gym-style cot line, 6 m |
 | | Skiff and riverboat landing | lower bank east of the bridge | x 22..70, z −10..−5 | | | |
 
@@ -215,7 +215,7 @@ a staircase between the floors (item 45), which the Act 1 scene uses when Lucy h
 **Generic buildings** (pale on the map) are unnamed frame storefronts, rooming houses, cabins and sheds. See
 [Building types](#building-types).
 
-### Spaces in `game/src/levels.ts`
+### Spaces in `game/src/core/levels.ts`
 
 One space is not placed: `story`, the backdrop for a scene that has no space. Spaces with their own coordinates, off this map, are listed under "Place ids" above and in `levels.ts`: `jail` (`cityJail`), `helpTent`, `office` (the land office's two floors, `landOffice`, Act 1), `cabin` (`floodCabin`) and `eielson` (the base, [`base-map.md`](base-map.md)).
 
@@ -225,9 +225,9 @@ One space is not placed: `story`, the backdrop for a scene that has no space. Sp
 | `boarding` (16 × 14) | (134, 89), 0° | 1.16 | spans x 126..142, z 82..96, the whole house; the front door at local (0, 7) lands at (134, 96), Owen's door on Third, and the spawn (0, 6.2) at (134, 95.2) just inside it. The ground floor: the hall with the pay phone, the landlady's parlor west of it, the shared bathroom at the back east of the hall, and the stair rising south from local z −0.5 (z 88.5) to the landing over the door. The stair spot (0.4, −0.6) lands at (134.4, 88.4), at the foot of the stair and just south of Owen's room, which is above at the back |
 | `room` (6 × 6) | (134, 85), 0° | 4.16 | spans x 131..137, z 82..88, inside the house; its window wall (local z −2.9) is the house's north wall at z 82, over the alley; the desk faces it |
 | `camp` | off the map | | |
-| `downtown` (250 × 200) | (70, 40), 0° | 0 for now (see below) | the play area itself, x −55..195, z −60..140, in world coordinates: a local coordinate is a map coordinate. Built by `game/src/downtown.ts`; see [In the engine](#in-the-engine-pass-1-gray-box) |
-| `line` (250 × 200) | (70, 40), 0° | the grade; water 1.2 | Act 1's flooded town (story place `floodedStreet`), the morning after `flood`: the same pieces and high water, without the walkway's banks, so Wade wades the streets; built by `game/src/searchEli.ts`. See [The search for Eli](#the-search-for-eli-act-1) |
-| `flood` (250 × 200) | (70, 40), 0° | street grade 0.87; water 1.2 | `downtown` itself under the August flood: the same pieces in world coordinates, with the high-water layer of `game/src/highwater.ts` over them, and no plane. Its story place is `boardingHouse` (`p_end`, 14 August). Owen comes out of his door onto the porch at the `floodedStreet` spawn; the plank walkway runs along Third's north walk, x 118..154. The skiff (`game/src/skiff.ts`) lies across the street at the steps, its stern at (135.2, 99.4) and the hooded man in the bow at (135.2, 102.4) with his back to the house |
+| `downtown` (250 × 200) | (70, 40), 0° | 0 for now (see below) | the play area itself, x −55..195, z −60..140, in world coordinates: a local coordinate is a map coordinate. Built by `game/src/core/downtown.ts`; see [In the engine](#in-the-engine-pass-1-gray-box) |
+| `line` (250 × 200) | (70, 40), 0° | the grade; water 1.2 | Act 1's flooded town (story place `floodedStreet`), the morning after `flood`: the same pieces and high water, without the walkway's banks, so Wade wades the streets; built by `game/src/act1/searchEli.ts`. See [The search for Eli](#the-search-for-eli-act-1) |
+| `flood` (250 × 200) | (70, 40), 0° | street grade 0.87; water 1.2 | `downtown` itself under the August flood: the same pieces in world coordinates, with the high-water layer of `game/src/core/highwater.ts` over them, and no plane. Its story place is `boardingHouse` (`p_end`, 14 August). Owen comes out of his door onto the porch at the `floodedStreet` spawn; the plank walkway runs along Third's north walk, x 118..154. The skiff (`game/src/core/skiff.ts`) lies across the street at the steps, its stern at (135.2, 99.4) and the hooded man in the bow at (135.2, 102.4) with his back to the house |
 
 ## The prologue route
 
@@ -261,8 +261,8 @@ Facing is a unit vector (x, z); (0, −1) faces north. y is grade or floor from 
 
 ## In the engine: pass 1, gray box
 
-`game/src/downtown.ts` builds the `downtown` space from the tables above, in the same meters: a coordinate read off
-this map is a coordinate in the scene, and `game/src/downtown.test.ts` checks the spawn table against it row by row.
+`game/src/core/downtown.ts` builds the `downtown` space from the tables above, in the same meters: a coordinate read off
+this map is a coordinate in the scene, and `game/src/core/downtown.test.ts` checks the spawn table against it row by row.
 It is procedural boxes only, no art assets (issue #41, pass 1).
 
 - **Built:** the streets, walks, the Blanchfield lane and the alley; the boardwalks on Noble; one low mass per block
@@ -270,16 +270,16 @@ It is procedural boxes only, no art assets (issue #41, pass 1).
   water, the bank, the skiff landing, the float, the gangway, the plane; the bridge deck and rails; the post box;
   the church, the hospital, the Northward and the N.C.'s stacks as backdrop.
 - **Street signs:** a post at every corner where an avenue crosses a street, the two names on two blades, from the
-  street tables above (`game/src/streetSigns.ts`); in the `flood` space too. The pocket map and the directions a
-  passer-by gives read the same street tables (`game/src/pocketMapCharts.ts`; see
+  street tables above (`game/src/core/streetSigns.ts`); in the `flood` space too. The pocket map and the directions a
+  passer-by gives read the same street tables (`game/src/core/pocketMapCharts.ts`; see
   [`story-api.md`](story-api.md), "Where to go next"). A street name changed here changes all three.
-- **People:** the ambient schedule's street people stand on the street (`game/src/townsfolk.ts`) and will tell the
-  player the way. The Silver Pan is dressed and seated by `game/src/silverPan.ts`.
+- **People:** the ambient schedule's street people stand on the street (`game/src/core/townsfolk.ts`) and will tell the
+  player the way. The Silver Pan is dressed and seated by `game/src/core/silverPan.ts`.
 - **The post box:** a hold at the box (−4.5, 66) on the morning walk mails Owen's letter to Lucy. Walking past it is
   allowed. At the dock the story's menu offers the one note that matches: `fly` with the letter in the mail, `keep`
-  with it still in his jacket (`game/src/floatDock.ts`, #412). The box is blue under a red lid.
+  with it still in his jacket (`game/src/prologue/floatDock.ts`, #412). The box is blue under a red lid.
 - **The flight:** `fly` at the dock plays the plane off the Chena over town and down at the camp
-  (`game/src/flight.ts`); interact skips it.
+  (`game/src/core/flight.ts`); interact skips it.
 - **Collision:** every building and block is solid, the water is solid except the bridge deck and the float, and the
   play area's edge stops Owen. South of Third only Cushman's lots are play space.
 - **Flat for now:** Owen walks at y 0. The grade, the bank's slope, the gangway's drop and the bridge's crown are drawn
@@ -344,7 +344,7 @@ What changes on these blocks:
   People pole and motor skiffs up the streets.
 - At Owen's door on Third the water is a shin-deep 0.33 m: enough to float a flat-bottomed skiff, poled, with the
   motor tilted up.
-- **Engine note:** the engine's ground is flat (pass 1), so `game/src/highwater.ts` draws one water sheet at the
+- **Engine note:** the engine's ground is flat (pass 1), so `game/src/core/highwater.ts` draws one water sheet at the
   depth at Owen's door, 0.33 m, over the whole town, up to the house walls; depth elsewhere shows in what is sunk in
   it. Owen walks on the porch and a plank walkway above it. Inside the boarding house the engine draws the ground
   floor knee-deep (0.45 m) with furniture afloat, as issue #50 asks, though the floor table above gives 0.04 m at
@@ -355,8 +355,8 @@ What changes on these blocks:
 ### The search for Eli (Act 1)
 
 The trail of `docs/acts/act1-missions.md`, section 1, on the `line` space. Each stop is where that scene's menu opens;
-who stands there comes from the scene (`game/src/searchEli.ts`), and the walks between them are `LEGS` in
-`game/src/trail.ts`. Depth is the table above: wading slows Wade above the knee (0.5 m), most at the waist (1 m).
+who stands there comes from the scene (`game/src/act1/searchEli.ts`), and the walks between them are `LEGS` in
+`game/src/act1/trail.ts`. Depth is the table above: wading slows Wade above the knee (0.5 m), most at the waist (1 m).
 
 | Stop | Scene | Where | Depth |
 |---|---|---|---|

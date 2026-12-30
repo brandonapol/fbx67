@@ -1,7 +1,7 @@
 import type { SceneId } from '../../text-game/src/types.ts'
 import { menu, send } from '../../text-game/src/story.ts'
-import type { SpaceId } from '../src/levels.ts'
-import type { Game } from '../src/prologue.ts'
+import type { SpaceId } from '../src/core/levels.ts'
+import type { Game } from '../src/core/prologue.ts'
 import type { Step } from './act3Plan.ts'
 import { ACT3_PATH, ACT4_FIRST, nextStep as act3Step } from './act3Plan.ts'
 
@@ -57,5 +57,5 @@ export const isBeat = (before: Game | undefined, now: Game): boolean =>
 // Act 4 plays as panels over the story backdrop: it has no space of its own.
 export const act4Spaces: readonly SpaceId[] = []
 
-// The probe pose each space Act 4 plays in has its frame taken from (src/probe.ts).
+// The probe pose each space Act 4 plays in has its frame taken from (src/core/probe.ts).
 export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = { story: 'story' }

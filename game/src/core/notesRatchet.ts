@@ -1,0 +1,306 @@
+import { isDeepStrictEqual } from 'node:util'
+import type { Act, State } from '../../../text-game/src/types.ts'
+import { initialState } from '../../../text-game/src/state.ts'
+import { choicesOf, follow, sceneOf } from '../../../text-game/src/engine.ts'
+import { canonical } from '../../../text-game/src/liveness.ts'
+import { mission, noteOf, sendMission } from '../../../text-game/src/story.ts'
+import { endOf, missions } from '../../../text-game/src/missions.ts'
+import { scenes } from '../../../text-game/src/scenes/index.ts'
+import type { Game } from './prologue.ts'
+import { available, focus, interact, press, resume, tick } from './prologue.ts'
+import { route } from './router.ts'
+import { open as openLetter } from './letters.ts'
+import { openedOf } from '../act1/barfight.ts'
+import { PLANS, listen, playOut } from '../act1/barfightBot.ts'
+import { LAB_SPOT } from '../act2/eielson.ts'
+import { WAY_NOTE } from '../act2/photoLab.ts'
+import { GO, TABLE_SPOT, asks } from '../act2/kitchen.ts'
+import type { Method } from '../act2/photoLab.ts'
+import { playLab } from '../act2/photoLabBot.ts'
+import { playCabinet } from '../act2/majorsCabinetBot.ts'
+import type { Seen } from '../act2/majorsCabinetBot.ts'
+import { DIAL_SPOT } from '../act2/majorsCabinet.ts'
+import type { GotIn } from '../act2/majorsCabinet.ts'
+import { seats } from '../act2/hotelBar.ts'
+import { playBar } from '../act2/hotelBarBot.ts'
+import { ORDERS, SIGNALS, MISSION as LONG_NIGHT } from '../act3/survivalPlay.ts'
+import { nightOut } from '../act3/nightBot.ts'
+import { ROUTE_NOTES } from '../act3/skiing.ts'
+import { skiOut } from '../act3/skiBot.ts'
+import { digOut } from '../act3/digBot.ts'
+import type { SpaceId } from './levels.ts'
+import { playSearch, start as startWalk } from '../act1/trailDrive.ts'
+import type { Interactable } from './world.ts'
+import { angleTo, vec } from './world.ts'
+
+// The parity ratchet (#122): every note an Act 1-4 menu offers has an engine path that sends it, or is on the
+// committed allowlist of notes not built yet, game/notes-allowlist.txt, which may only shrink. The notes come from the
+// story and the senders from driving the engine; neither is copied here.
+
+export const ACTS: readonly Act[] = ['Act 1: Flood', 'Act 2: Freeze-up', 'Act 3: Deep Winter', 'Act 4: Breakup']
+
+// A note on a scene's menu is `scene:note`; at a mission's start the engine sends the mission's note instead
+// (docs/story-api.md, Rule 2), so that is `missionId:note` and the scenes inside the mission send nothing of their own.
+export type Offer = Readonly<{ key: string; to: State }>
+
+export type Stop = Readonly<{ state: State; offers: readonly Offer[] }>
+
+export const offersAt = (s: State): readonly Offer[] => {
+  const m = mission(s)
+  if (m) return m.endings.map((e) => ({ key: `${m.id}:${e.note}`, to: sendMission(s, e.note) }))
+  const cs = choicesOf(s)
+  return cs.map((c, i) => ({ key: `${s.scene}:${noteOf(i + 1, c.note)}`, to: follow(s, cs, i + 1) }))
+}
+
+const COUNTERS = ['heat', 'lucyHeat', 'eliTrust', 'joan', 'momHonesty'] as const satisfies readonly (keyof State)[]
+
+// Two states are one stop when they differ only in the counters, after canonicalization. The counters shade scenes
+// but no Act 1-4 menu offers a note by them: walked with them the sweep reaches the same 131 notes from 1.2 million
+// states in half a minute, and this walk from about 3,000 states in a fraction of a second.
+const stopKey = (s: State): string => {
+  const c: Record<string, unknown> = { ...canonical(s) }
+  COUNTERS.forEach((k) => delete c[k])
+  return JSON.stringify(Object.keys(c).sort().map((k) => [k, c[k]]))
+}
+
+const later = (s: State): boolean => !ACTS.includes(sceneOf(s).act) && sceneOf(s).act !== 'Prologue'
+
+// Every Act 1-4 stop the story reaches from the start, breadth first, with the notes its menu offers.
+export const walk = (): readonly Stop[] => {
+  const seen = new Set<string>()
+  const stops: Stop[] = []
+  const go = (frontier: readonly State[]): void => {
+    if (frontier.length === 0) return
+    const next: State[] = []
+    frontier.forEach((s) => {
+      const k = stopKey(s)
+      if (seen.has(k) || later(s)) return
+      seen.add(k)
+      const offers = offersAt(s)
+      if (ACTS.includes(sceneOf(s).act)) stops.push({ state: s, offers })
+      offers.forEach((o) => next.push(o.to))
+    })
+    go(next)
+  }
+  go([initialState])
+  return stops
+}
+
+export const storyNotes = (stops: readonly Stop[]): ReadonlySet<string> => new Set(stops.flatMap((s) => s.offers.map((o) => o.key)))
+
+export type Sender = Readonly<{ key: string; space: SpaceId; spot: string }>
+
+// Stands just short of a spot, looking at it, so the engine's own focus picks it.
+const facing = (g: Game, i: Interactable): Game => {
+  const pos = vec(i.x, i.z - Math.min(0.2, i.r / 2))
+  const view = angleTo(pos, i)
+  return { ...g, pos, facing: view, view, vel: vec(0, 0) }
+}
+
+// Everything one spot leads to: the game after using it, after holding it to the end, and after each button on the
+// panels it opens, `depth` panels deep.
+const outcomes = (g: Game, depth: number): readonly Game[] => [
+  g,
+  ...(g.holding ? outcomes(tick(g, { dir: vec(0, 0), hold: true }, g.holding.time + 1e-3), depth) : []),
+  ...(g.panel && depth > 0 ? g.panel.buttons.flatMap((b) => outcomes(press(g, b.id), depth - 1)) : []),
+]
+
+// The notes the engine sends at this stop: it enters the space the story routes to, uses every spot there, and keeps
+// each note whose story the result lands on. A letter is written in its view; any other stop with no space only has
+// the fallback menu, which builds nothing.
+// `without` leaves spots out, as if the engine had no such spot.
+// A letter home (letters.ts) is written through the letter view wherever the story stands, so its notes are sent by
+// picking each line the view offers, the spot being the letter itself.
+export const LETTER = 'letter'
+const letterSenders = (stop: Stop, g: Game): readonly Sender[] =>
+  (g.home?.choices ?? []).flatMap((c) => {
+    const landed = press(g, `note:${c.note}`).story
+    return stop.offers.filter((o) => isDeepStrictEqual(landed, o.to)).map((o) => ({ key: o.key, space: g.space, spot: LETTER }))
+  })
+
+// A fight has no spot to use: its notes are sent by playing it out. From the barfight's opening prompt, every plan of
+// the scripted player (barfightBot.ts), the spot being the fight itself.
+export const FIGHT = 'fight'
+// A play is a few hundred milliseconds of ticks, so each stop's are played once.
+const fought = new WeakMap<Stop, readonly State[]>()
+const fightSenders = (stop: Stop, arrived: Game): readonly Sender[] => {
+  const g = arrived.space === 'pan' ? listen(arrived) : arrived
+  if (!g.panel?.buttons.some((b) => openedOf(b.id))) return []
+  const landed = fought.get(stop) ?? PLANS.map((p) => playOut(g, p).story)
+  fought.set(stop, landed)
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: FIGHT }))
+}
+
+// Two panels deep, or at a mission's start as many as its longest ending has notes: a mission played through its scenes'
+// menus (the hotel bar, the Major's cabinet) sends one note per menu until it lands where its mission note does.
+const depthAt = (s: State): number => Math.max(2, ...(mission(s)?.endings.map((e) => e.applies.length) ?? []))
+
+// The photo lab's notes go as its run plays (photoLab.ts): from the counter, every way in with every method, played by
+// the lab's scripted player (photoLabBot.ts), the spot being the counter where the way in is picked. Lucy asks first, in
+// her kitchen (kitchen.ts): telling her he will go takes Wade to the counter.
+const toBase = (g: Game): Game => (g.space === 'kitchen' && asks(g.story) ? press(g, GO.id) : g)
+const METHODS: readonly Method[] = ['crossCheck', 'pullAll']
+const labbed = new WeakMap<Stop, readonly State[]>()
+const labSenders = (stop: Stop, arrived: Game): readonly Sender[] => {
+  const g = toBase(arrived)
+  const spot = available(g).find((i) => i.id === LAB_SPOT.id)
+  if (!spot) return []
+  const landed =
+    labbed.get(stop) ??
+    Object.values(WAY_NOTE).flatMap((way) => METHODS.map((m) => playLab(press(interact(facing(g, spot)), `note:${way}`), m).story))
+  labbed.set(stop, landed)
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: spot.id }))
+}
+
+// The search for Eli is walked, not pressed from one spot: Wade wades from stop to stop through the flooded town and up
+// to the help tent and back (trailDrive.ts), so its notes are sent by playing every ending of the mission from the line,
+// the spot being the trail itself.
+export const TRAIL = 'trail'
+const SEARCH = 'searchForEli'
+const trailSenders = (stop: Stop, g: Game): readonly Sender[] => {
+  const m = mission(stop.state)
+  if (m?.id !== SEARCH || g.space !== 'line') return []
+  const landed = m.endings.map((e) => playSearch(startWalk(g), e.applies, endOf(m, e)).game.story)
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: TRAIL }))
+}
+
+// The Major's cabinet plays on the base (majorsCabinet.ts): searching tonight at Lucy's table takes Wade to the hall
+// outside the Major's office, and its notes go as the run plays. Every way in with every getaway is played by the
+// cabinet's scripted player (majorsCabinetBot.ts), the spot being the cabinet's dial.
+const CABINET = 'theMajorsCabinet'
+const GOT_IN: readonly GotIn[] = ['combo', 'forced']
+const SEEN: readonly Seen[] = ['seen', 'unseen']
+const cabineted = new WeakMap<Stop, readonly State[]>()
+const cabinetSenders = (stop: Stop, g: Game): readonly Sender[] => {
+  const table = available(g).find((i) => i.id === TABLE_SPOT.id)
+  if (mission(stop.state)?.id !== CABINET || !table) return []
+  const landed =
+    cabineted.get(stop) ??
+    GOT_IN.flatMap((how) => SEEN.map((seen) => playCabinet(press(interact(facing(g, table)), 'note:search'), how, seen).story))
+  cabineted.set(stop, landed)
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: 'eielson', spot: DIAL_SPOT.id }))
+}
+
+// The hotel bar's set is played, not picked (hotelBar.ts): at Lucy's table, the note that brings the guitar takes Wade
+// to the bar's door, and its scripted player (hotelBarBot.ts) plays the set on every stool to the end, then tells Lucy,
+// the spot being the set itself.
+export const SET = 'set'
+const BAR = 'theHotelBar'
+const barred = new WeakMap<Stop, readonly State[]>()
+const barSenders = (stop: Stop, arrived: Game): readonly Sender[] => {
+  const m = mission(stop.state)
+  const table = m?.id === BAR && arrived.space === 'kitchen' ? available(arrived).find((i) => i.id === TABLE_SPOT.id) : undefined
+  if (!m || !table) return []
+  const going = m.endings.flatMap((e) => e.applies.slice(0, 1)).find((n) => press(interact(facing(arrived, table)), `note:${n}`).bar)
+  if (!going) return []
+  const landed =
+    barred.get(stop) ??
+    seats.flatMap((s) => {
+      const played = playBar(press(interact(facing(arrived, table)), `note:${going}`), s.id)
+      return (played.panel?.buttons ?? []).map((b) => press(played, b.id).story)
+    })
+  barred.set(stop, landed)
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: 'hotelBar', spot: SET }))
+}
+
+// The long night is played, not picked (survivalPlay.ts): on the wreck's hillside, once the crash is played out
+// (engineOut.ts), the order prompt starts it, and its steady player (nightBot.ts) plays each order with each signal to
+// first light, the spot being the night itself.
+export const NIGHT = 'night'
+const nightSenders = (stop: Stop): readonly Sender[] => {
+  if (mission(stop.state)?.id !== LONG_NIGHT) return []
+  const g = resume(stop.state, [0])
+  const landed = ORDERS.flatMap((o) => SIGNALS.map((sig) => nightOut(press(g, `note:${o}`), sig).story))
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: NIGHT }))
+}
+
+// The ski search is skied (skiing.ts): on the slope, each route's note at the prompt puts Wade on skis, and its steady
+// skier (skiBot.ts) skis it to the top of the slope, the spot being the slope itself.
+export const SLOPE = 'slope'
+const SKI = 'theSkiSearch'
+const skiSenders = (stop: Stop, g: Game): readonly Sender[] => {
+  if (mission(stop.state)?.id !== SKI || g.space !== 'search') return []
+  const landed = Object.values(ROUTE_NOTES).map((n) => skiOut(press(g, `note:${n}`)).story)
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: SLOPE }))
+}
+
+// Lucy's dig is dug (owensCamp.ts): at the camp, its steady player (digBot.ts) digs each place first, rereads after a
+// wrong one and digs the right one, then goes home with Jake, the spot being the dig itself.
+export const DIG = 'dig'
+const DIG_MISSION = 'lucysDig'
+const FIRST_DIGS = ['stove', 'cache', 'marker'] as const
+const digSenders = (stop: Stop, g: Game): readonly Sender[] => {
+  if (mission(stop.state)?.id !== DIG_MISSION || g.space !== 'owensCamp') return []
+  const landed = FIRST_DIGS.map((first) => digOut(g, first).story)
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: DIG }))
+}
+
+export const sendersAt = (stop: Stop, without: (space: SpaceId, spot: string) => boolean = () => false): readonly Sender[] => {
+  const r = route(stop.state, 'story')
+  if (openLetter(stop.state)) {
+    const g = resume(stop.state, [0])
+    return without(g.space, LETTER) ? [] : letterSenders(stop, g)
+  }
+  if (r.to !== 'space') return without('story', NIGHT) ? [] : nightSenders(stop)
+  const g = resume(stop.state, [0])
+  // The space Wade is in, which is not always the one the story routes to: the photo lab is asked in Lucy's kitchen.
+  const space = g.space
+  return [...(without(r.space, FIGHT) ? [] : fightSenders(stop, g)), ...(without(space, NIGHT) ? [] : nightSenders(stop)), ...(without(space, SLOPE) ? [] : skiSenders(stop, g)), ...(without(space, DIG) ? [] : digSenders(stop, g)), ...(without(space, TRAIL) ? [] : trailSenders(stop, g)), ...(without('eielson', LAB_SPOT.id) ? [] : labSenders(stop, g)), ...(without('eielson', DIAL_SPOT.id) ? [] : cabinetSenders(stop, g)), ...(without('hotelBar', SET) ? [] : barSenders(stop, g)), ...available(g)
+    .filter((i) => !without(space, i.id))
+    .flatMap((i) => {
+      const at = facing(g, i)
+      if (focus(at)?.id !== i.id) throw new Error(`the probe cannot focus ${space}/${i.id} at ${stop.state.scene}`)
+      const landed = outcomes(interact(at), depthAt(stop.state)).map((o) => o.story).filter((s) => s !== stop.state)
+      return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space, spot: i.id }))
+    })]
+}
+
+export const engineSenders = (stops: readonly Stop[], without?: (space: SpaceId, spot: string) => boolean): readonly Sender[] =>
+  stops.flatMap((s) => sendersAt(s, without))
+
+// One key per line; blank lines and lines from `#` on are ignored.
+export const parseAllowlist = (text: string): readonly string[] =>
+  text
+    .split('\n')
+    .map((l) => l.replace(/#.*/, '').trim())
+    .filter(Boolean)
+
+// `base` is main's allowlist and `baseMenus` the scenes and missions main's story had. A line not on main's list fails,
+// unless its scene or mission is new since main: a new scene the engine has not built yet starts on the list. So may a
+// line whose scene's act main's ACTS did not cover (`baseActs`, read from main's notesRatchet.ts; `actOf` names a key's
+// act): an act joining the ratchet brings its unbuilt notes with it.
+export type Ratchet = Readonly<{
+  story: ReadonlySet<string>
+  sent: ReadonlySet<string>
+  allowed: readonly string[]
+  base?: readonly string[]
+  baseMenus?: ReadonlySet<string>
+  baseActs?: ReadonlySet<string>
+  actOf?: (key: string) => string | undefined
+}>
+
+const menuOf = (key: string): string => key.slice(0, key.indexOf(':'))
+
+// The act of a key's scene, or of its mission's first scene.
+export const keyAct = (key: string): string | undefined => {
+  const menu = menuOf(key)
+  const scene = missions.find((m) => m.id === menu)?.start ?? menu
+  return scenes.find((sc) => sc.id === scene)?.act
+}
+
+// Why the ratchet fails, one line per note; empty when it holds.
+export const failures = ({ story, sent, allowed, base, baseMenus, baseActs, actOf = keyAct }: Ratchet): readonly string[] => {
+  const listed = new Set(allowed)
+  return [
+    ...[...story].filter((k) => !sent.has(k) && !listed.has(k)).map((k) => `${k}: on a story menu, but no engine path sends it`),
+    ...allowed.filter((k) => sent.has(k)).map((k) => `${k}: the engine sends it now; delete it from the allowlist`),
+    ...allowed.filter((k) => !story.has(k)).map((k) => `${k}: no Act 1-4 menu offers it; delete it from the allowlist`),
+    ...allowed.filter((k, i) => allowed.indexOf(k) !== i).map((k) => `${k}: listed twice`),
+    ...(base
+      ? allowed
+          .filter((k) => !base.includes(k) && (baseMenus === undefined || baseMenus.has(menuOf(k))))
+          .filter((k) => baseActs === undefined || baseActs.has(actOf(k) ?? ''))
+          .map((k) => `${k}: not on main's allowlist, which may only shrink`)
+      : []),
+  ]
+}

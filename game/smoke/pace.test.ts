@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { HIDE_TIME } from '../src/camp.ts'
-import { BEATS, LOOK_FROM, beatStart, routine } from '../src/curly.ts'
+import { HIDE_TIME } from '../src/core/camp.ts'
+import { BEATS, LOOK_FROM, beatStart, routine } from '../src/prologue/curly.ts'
 import { CURLY_WINDOW, FRAME_STEP, hiddenBy } from './pace.ts'
 
 // The keyboard smoke run waits for Curly's clock and hides at FAST pace. At one tick a frame that wait cost the run

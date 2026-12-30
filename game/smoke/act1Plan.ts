@@ -1,13 +1,13 @@
 import type { SceneId } from '../../text-game/src/types.ts'
 import { menu } from '../../text-game/src/story.ts'
-import type { Game } from '../src/prologue.ts'
-import { available, focus } from '../src/prologue.ts'
-import { sheet } from '../src/letters.ts'
-import type { SpaceId } from '../src/levels.ts'
-import { spaces } from '../src/levels.ts'
-import type { Points } from '../src/trail.ts'
-import { LEGS } from '../src/trail.ts'
-import type { Interactable, Vec } from '../src/world.ts'
+import type { Game } from '../src/core/prologue.ts'
+import { available, focus } from '../src/core/prologue.ts'
+import { sheet } from '../src/core/letters.ts'
+import type { SpaceId } from '../src/core/levels.ts'
+import { spaces } from '../src/core/levels.ts'
+import type { Points } from '../src/act1/trail.ts'
+import { LEGS } from '../src/act1/trail.ts'
+import type { Interactable, Vec } from '../src/core/world.ts'
 
 // Act 1 played as the smoke test plays it: from the text build's Act 1 path (every choice the first) to Act 2's first
 // scene. nextStep reads the live game and says what a player does next; act1Plan.test.ts proves it headless, and
@@ -108,7 +108,7 @@ export const bands = [
   { suffix: '_night', heat: 4 },
 ] as const
 
-// The probe pose each Act 1 space's frame is taken from (src/probe.ts).
+// The probe pose each Act 1 space's frame is taken from (src/core/probe.ts).
 export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   line: 'line',
   helpTent: 'tent',
@@ -119,7 +119,7 @@ export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
 }
 
 // The barfight mid-fight (#177): at the Pan's beat, besides the Pan before the shove, the run captures the fight at its
-// peak (all ten men in it, src/probe.ts) in each band, and samples it held still against its own row in docs/perf.md.
+// peak (all ten men in it, src/core/probe.ts) in each band, and samples it held still against its own row in docs/perf.md.
 export const PEAK = { scene: 'a1_barfight', frame: 'a1_brawl', pose: 'brawl', moment: 'panPeak' } as const
 
 // What the run must sample: every Act 1 space, and the peak.

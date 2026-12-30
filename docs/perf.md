@@ -7,11 +7,11 @@ below, so a budget changes here and nowhere else.
 
 The smoke test plays the prologue in headless Chromium and, in each space, walks back and forth for 10 s while the
 page records one sample per frame. `story`, the backdrop for scenes with no space yet, is sampled for 40 frames in
-each act's start from a path (`game/smoke/starts.ts`) while its menu is open (see `game/src/probe.ts`). The first 5 frames after recording starts or the player
+each act's start from a path (`game/smoke/starts.ts`) while its menu is open (see `game/src/core/probe.ts`). The first 5 frames after recording starts or the player
 enters a space are dropped, so a space's first build and shader compiles do not count. Every space in
-`game/src/levels.ts` must have a row below, and so must every moment the probe holds (`moments` in `game/src/probe.ts`);
+`game/src/core/levels.ts` must have a row below, and so must every moment the probe holds (`moments` in `game/src/core/probe.ts`);
 a space or moment that was sampled but has no row fails. 1 MB is 10^6 bytes.
-A close-up is a camera in its space, not a space: the knot at the cabin (`game/src/knot.ts`) is props of the cabin,
+A close-up is a camera in its space, not a space: the knot at the cabin (`game/src/act1/knot.ts`) is props of the cabin,
 counted in the `cabin` row, and its close-up frames are captured from the cabin's start in each moral-weather band.
 
 Act 1 has its own run and its own CI job (`make test/game/smoke/act1`, `game/smoke/act1.test.ts`), so a failure names
@@ -26,14 +26,14 @@ its baselines.
 The barfight is the bar at its densest, so it has a row of its own beside the Pan's. At the `a1_barfight` beat the Act 1
 run also captures the fight at its peak, `a1_brawl` in each band, from the probe's `brawl` pose: the fight played on its
 own clock 16 s past the shove with Wade got up and idle, when every patron has come in and none has had enough, so all
-ten men in the Pan are in it (`game/src/probe.ts`, `fightAt`). It then holds that pose still and samples 40 frames of
-it under `panPeak`, a moment and not a space (`moments` in `game/src/probe.ts`), so the peak is held to its own row and
+ten men in the Pan are in it (`game/src/core/probe.ts`, `fightAt`). It then holds that pose still and samples 40 frames of
+it under `panPeak`, a moment and not a space (`moments` in `game/src/core/probe.ts`), so the peak is held to its own row and
 not averaged into the Pan's walk. The run fails with no `panPeak` frames. When the row was added (#428) the peak measured 140 draw calls, 120,572
 triangles and 137.8 MB of texture memory, well under the limits below. There is one quality tier: the engine build
 has no quality-tier switch yet, so the peak is measured on the one renderer there is. When tiers come, the peak is
 sampled once per tier.
 
-The search for Eli, Act 1's opening (`game/src/searchEli.ts`, `trail.ts`), is held by the `line` row: the whole trail
+The search for Eli, Act 1's opening (`game/src/act1/searchEli.ts`, `trail.ts`), is held by the `line` row: the whole trail
 is the flooded town, with the errand's one trip up to `helpTent`, and its start is the `a1_flood` frame in each band.
 Staying on the line instead cuts straight to `cabin`, which has its own row and `a1_body` frames.
 
@@ -50,11 +50,11 @@ Act 2 space with no frames. `make generate/baselines/act2` regenerates only its 
 Act 3 has its own run and CI job the same way (`make test/game/smoke/act3`, `game/smoke/act3.test.ts`). It opens
 `a3_camp` where the Act 2 run reaches it (every choice the first, so the three act runs are one playthrough) and plays
 to Act 4's first scene, every choice the first, with the steps `game/smoke/act3Plan.test.ts` plays headless. Lucy's
-dig has a space, `owensCamp` (the prologue's camp in winter, `game/src/owensCamp.ts`), which the run digs at the stove
+dig has a space, `owensCamp` (the prologue's camp in winter, `game/src/act3/owensCamp.ts`), which the run digs at the stove
 and, where Owen hid his notes elsewhere, at the spot his letter names. The crash
-and the long night have a space, `wreck` (the hillside, `game/src/engineOut.ts`), where the run plays the crash out and
-the night as its live panel (`game/src/survivalPlay.ts`), Lucy walking between its places; the ski search has one,
-`search` (the slope, `game/src/skiing.ts`), which the run skis by the ridge; the rest of the act plays as panels over
+and the long night have a space, `wreck` (the hillside, `game/src/act3/engineOut.ts`), where the run plays the crash out and
+the night as its live panel (`game/src/act3/survivalPlay.ts`), Lucy walking between its places; the ski search has one,
+`search` (the slope, `game/src/act3/skiing.ts`), which the run skis by the ridge; the rest of the act plays as panels over
 `story`, Wade at the wreck and the rash plans as their mission menus. Its beats are the story's places: at the first scene at each
 place it captures the frame of the space it plays in, in each moral-weather band, into `game/smoke/baselines/act3/`.
 It then visits each Act 3 space (`owensCamp`, `wreck`, `search`) from the Act 3 start, samples it and captures its frame in each band, and
@@ -70,7 +70,7 @@ are scenes: `a4_news`, `a4_offer`, `a4_wire`, `a4_curly`, `a4_jake`, `a4_icejam`
 each captured in each band into `game/smoke/baselines/act4/` (27 frames, all the story backdrop, so identical). No Act 4
 space is budgeted until one is built. `make generate/baselines/act4` regenerates only its baselines.
 
-`game/smoke/budget.test.ts` fails, per act, when a space in `game/src/levels.ts` has no row below, so a new space in
+`game/smoke/budget.test.ts` fails, per act, when a space in `game/src/core/levels.ts` has no row below, so a new space in
 any act is budgeted before it is played.
 
 - **Draw calls:** `app.stats.drawCallCount`, every draw call the device issued in the frame, shadow passes included.

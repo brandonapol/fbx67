@@ -1,4 +1,4 @@
-// Rebuilds game/public/audio and game/src/takes.ts from CC0 freesound recordings. Each source is the sound's HQ
+// Rebuilds game/public/audio and game/src/audio/takes.ts from CC0 freesound recordings. Each source is the sound's HQ
 // preview, downloaded once into game/.cache/audio and checked against its pinned MD5. A bed is trimmed, crossfaded
 // end into start so it loops without a seam, and normalized to BED_RMS; a set of takes is cut at hand-picked onsets,
 // each take faded and normalized to SHOT_PEAK, and packed into one file. Everything encodes as Opus in WebM.
@@ -143,7 +143,7 @@ export const bed = (ch: Channels, cut: Pick<BedCut, 'start' | 'length' | 'fade'>
 const here = dirname(fileURLToPath(import.meta.url))
 const cacheDir = join(here, '..', '.cache', 'audio')
 const outDir = join(here, '..', 'public', 'audio')
-const takesPath = join(here, '..', 'src', 'takes.ts')
+const takesPath = join(here, '..', 'src', 'audio', 'takes.ts')
 
 const md5 = (b: Uint8Array): string => createHash('md5').update(b).digest('hex')
 

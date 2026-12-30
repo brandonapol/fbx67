@@ -24,7 +24,7 @@ const morningWalk = (spot: string) => win('floatDock', '1967-07-15T06:00', '1967
 const notYet = (s: State): boolean => !boughtRound(s)
 const morning = (s: State): boolean => s.scene === 'p_dock'
 const night = (s: State): boolean => !morning(s)
-// After the talk with Wade he plays, and the room goes quieter for it (guitar in game/src/barTalk.ts).
+// After the talk with Wade he plays, and the room goes quieter for it (guitar in game/src/prologue/barTalk.ts).
 const guitar = (s: State): boolean => s.scene.startsWith('p_talk_')
 
 const talk = talker('owen')

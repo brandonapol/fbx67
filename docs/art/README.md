@@ -48,7 +48,7 @@ tolerances. Issue #37 can automate all of them.
 Measured on the targets (1st / 50th / 99th percentile luma; mean hue): `silver-pan` 28 / 68 / 193, 27 degrees;
 `second-ave` 32 / 88 / 205, 22 degrees; `survey-camp` 33 / 78 / 196, 32 degrees.
 
-The survey camp's establishing shot (the `camp` pose in `game/src/probe.ts`: over Owen's shoulder up the bar, the
+The survey camp's establishing shot (the `camp` pose in `game/src/core/probe.ts`: over Owen's shoulder up the bar, the
 cache, the cook tent, Curly at the cans by the floatplane) is held to `survey-camp` by the smoke test: the luma
 percentiles and mean hue above are measured on the captured frame (`game/smoke/look.ts`) and the run fails outside
 the tolerances. Its framing is our own, by the Camera rules; only the grade is measured.
@@ -80,7 +80,7 @@ looks down.
   - **Prologue, July at 11 pm:** azimuth **330-350 degrees** (north-northwest), disc **0 to +4 degrees** above the
     horizon. This is a deliberate cheat under "plausible, not archival": the Prologue text says "The midnight sun is
     still up at eleven", so the engine keeps the disc up.
-  - The rest of the Prologue's summer is the real sun at the scene's `clock(state)` (`game/src/sun.ts`, standard
+  - The rest of the Prologue's summer is the real sun at the scene's `clock(state)` (`game/src/core/sun.ts`, standard
     time): the July morning at the camp has it high in the southeast. Only while the real sun is below **+3
     degrees** does the cheat hold the disc at +3, its azimuth clamped into the 330-350 arc.
   - The real sky: at 64.84 N, 147.72 W, 23:00 on July 1 / 15 / 31 puts the sun at **-1.5 / -3.0 / -6.3 degrees** on
@@ -138,12 +138,12 @@ owner's alpenglow photo is not in the repo. They are to be resampled from the ph
 
 At danger, sight lines collapse to one block: nothing past **70 m** is visible, and each sodium lamp reads as a halo
 about **4 m** across. The palettes above are written for winter (Acts 2-3); the flood and breakup rows below reuse
-them for their keys until #54 resamples them. `game/src/lighting.ts` carries the summer rules, the Act 1 flood row,
+them for their keys until #54 resamples them. `game/src/core/lighting.ts` carries the summer rules, the Act 1 flood row,
 the Act 2 fall row and the Act 3 winter row today (with breath fog, snow load and the 4 m ice-fog halo as flags
-render.ts reads), and `game/src/lighting.test.ts` holds it to these tables; the breakup row lands with its layer.
+render.ts reads), and `game/src/core/lighting.test.ts` holds it to these tables; the breakup row lands with its layer.
 Which row applies is the story's `season(state)`, never a space's own.
 
-**Freeze-up on the town** (`game/src/freezeup.ts`). The same downtown data, with a layer for the date: from
+**Freeze-up on the town** (`game/src/core/freezeup.ts`). The same downtown data, with a layer for the date: from
 **1 September** ice in the puddles, chimney smoke and the birches turned; from **21 September** bare birches; from
 **10 October** the first snow that stays, on the lots and roofs (roadways and walks kept bare) and every parked car on
 its plug-in cord; from **25 October** the river skimming over, shelf ice at the bank and pans in the channel. Deep
@@ -228,7 +228,7 @@ thinner haze.
   its owner reaches for most; a sidewalk has the cigarette butts outside the door people smoke at.
 - **What counts as a prop:** an object with its own mesh, at least about **15 cm** in its largest dimension. Decals
   and smaller items add texture but do not count.
-- **Interiors: at least 1.5 props per square meter of floor.** The Silver Pan is 12 x 10 m in `game/src/levels.ts`,
+- **Interiors: at least 1.5 props per square meter of floor.** The Silver Pan is 12 x 10 m in `game/src/core/levels.ts`,
   so it carries at least **180**. No camera-facing 2 x 2 m patch of wall or floor is bare.
 - **Street: at least 0.3 props per square meter** of sidewalk and frontage (a 5 m strip on each side), plus a parked
   vehicle every **15 m** of curb, a power pole every **30 m**, and at least **6 people per 100 m** of block in the
@@ -255,7 +255,7 @@ thinner haze.
 
 ### What we reject
 
-From the current blockout (`game/src/render.ts`):
+From the current blockout (`game/src/core/render.ts`):
 
 - **Capsule figures**: a capsule, a sphere for a head and a sphere for hair (`addFigure`). People are rigged models
   from day one of the art pass, even if their faces are rough.

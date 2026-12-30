@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { spaces } from '../src/levels.ts'
-import type { Sample } from '../src/probe.ts'
-import { moments, poses } from '../src/probe.ts'
+import { spaces } from '../src/core/levels.ts'
+import type { Sample } from '../src/core/probe.ts'
+import { moments, poses } from '../src/core/probe.ts'
 import type { Act } from '../../text-game/src/types.ts'
 import { breaches, parseBudgets, spread, summarize, unbudgeted } from './budget.ts'
 

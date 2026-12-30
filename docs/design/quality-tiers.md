@@ -14,18 +14,18 @@ A grep of `game/src` for a quality setting finds nothing. Every knob a tier woul
 
 | Knob | Where | Today |
 | --- | --- | --- |
-| Pixel ratio | `game/src/render.ts` `createView`: `setCanvasResolution(pc.RESOLUTION_AUTO)` | PlayCanvas 2.23 caps it at `min(1, devicePixelRatio)` by default (`graphicsDevice.maxPixelRatio`), so every device renders at CSS pixels. A phone at 3x already renders at a third of its native resolution. |
+| Pixel ratio | `game/src/core/render.ts` `createView`: `setCanvasResolution(pc.RESOLUTION_AUTO)` | PlayCanvas 2.23 caps it at `min(1, devicePixelRatio)` by default (`graphicsDevice.maxPixelRatio`), so every device renders at CSS pixels. A phone at 3x already renders at a third of its native resolution. |
 | Shadows | `render.ts` `shadowsFor` and the `sun` light | Outdoors 3 cascades in a 4096 px atlas over 90 m; indoors 1 cascade at 2048 px over 40 m; `SHADOW_PCF5_32F`. The lamp casts none. Props and characters cast (`props.ts`, `characters.ts`, `campView.ts`). |
 | Post | `render.ts`, the `CameraFrame` | HDR, ACES tonemapping, bloom (intensity 0.015, blur level 12), then the grade and vignette per moral-weather band (`applyGrade`, `lighting.ts` `grades`). No SSAO, light shafts or film grain exist, though #39 named them. |
 | Draw distance | `render.ts` `farClipFor` | `max(200, fogEnd * 1.2)`: the art rule in `docs/art/README.md`, "Beyond the play area". Fog ranges are per space, season and band (`lighting.ts`). |
-| Crowd LOD | `game/src/crowd.ts` `tierAt`, `UPDATE_EVERY`; `crowdView.ts` | Whole and posed every frame under 15 m, posed 4 times a second to 40 m, a box once a second to 90 m, hidden beyond. Who is present comes from the text build's ambient schedule (`ambient.ts` `poses`). |
+| Crowd LOD | `game/src/core/crowd.ts` `tierAt`, `UPDATE_EVERY`; `crowdView.ts` | Whole and posed every frame under 15 m, posed 4 times a second to 40 m, a box once a second to 90 m, hidden beyond. Who is present comes from the text build's ambient schedule (`ambient.ts` `poses`). |
 | Rain | `render.ts` `build` | 220 separate box entities when the band rains, each its own draw call. |
 | Sky | `render.ts` `SKY_FACE` | A 128 px cubemap built per space. |
 | Camp plants | `campView.ts` | Drawn instanced. |
-| Walla | `game/src/soundscape.ts` `walla` | The bar 7 voices (about 30 Web Audio nodes), the barfight 6, the hotel 5. |
-| Footsteps | `game/src/synth.ts` step, `footsteps.ts` `snowAt` | Gravel fires 7 grains (a literal `7` in `synth.ts`); snow 3 to 7 by temperature. |
-| Prefs | `game/src/frontEnd.ts` `Prefs`, `PREFS_KEY`; `settings.ts` `mountPrefs`; `game/index.html` `#settings` | `{ text, motion, cone }` in `localStorage` under `second-rush.prefs`, edited at the top of the settings panel. Volumes are separate (`mixer.ts`, `second-rush.volumes`). |
-| URL | `game/src/start.ts`, `frontEnd.ts` | `#path=` and `?from=` pick the start; `?test=1` installs the probe (`probe.ts`). |
+| Walla | `game/src/audio/soundscape.ts` `walla` | The bar 7 voices (about 30 Web Audio nodes), the barfight 6, the hotel 5. |
+| Footsteps | `game/src/audio/synth.ts` step, `footsteps.ts` `snowAt` | Gravel fires 7 grains (a literal `7` in `synth.ts`); snow 3 to 7 by temperature. |
+| Prefs | `game/src/core/frontEnd.ts` `Prefs`, `PREFS_KEY`; `settings.ts` `mountPrefs`; `game/index.html` `#settings` | `{ text, motion, cone }` in `localStorage` under `second-rush.prefs`, edited at the top of the settings panel. Volumes are separate (`mixer.ts`, `second-rush.volumes`). |
+| URL | `game/src/core/start.ts`, `frontEnd.ts` | `#path=` and `?from=` pick the start; `?test=1` installs the probe (`probe.ts`). |
 
 The smoke harness and budgets:
 
@@ -33,7 +33,7 @@ The smoke harness and budgets:
   "## Budgets" in `docs/perf.md`. A space row must have exactly 4 cells and the header must match. `summarize` groups
   samples by `Sample.space`; `breaches` fails a peak over a limit, a played space with no frames, and a sampled space
   with no row.
-- `game/src/probe.ts` holds moments: `moments = { panPeak: 'brawl' }`; `sampleMoment` captures the pose, records
+- `game/src/core/probe.ts` holds moments: `moments = { panPeak: 'brawl' }`; `sampleMoment` captures the pose, records
   `WARMUP_FRAMES + 40 + 1` frames under the moment's id, then releases.
 - `game/smoke/browser.ts` launches one headless Chromium under SwiftShader per run, a 960 x 600 viewport at device
   scale 1, one browser context per opened path.

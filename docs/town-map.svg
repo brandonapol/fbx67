@@ -357,7 +357,7 @@
   <rect class="gravel" x="234" y="-65" width="6" height="4" />
   <text class="tl" x="243" y="-61.4">gravel street, lane or alley</text>
   <rect class="interior" x="234" y="-59" width="6" height="4" />
-  <text class="tl" x="243" y="-55.4">interior from game/src/levels.ts</text>
+  <text class="tl" x="243" y="-55.4">interior from game/src/core/levels.ts</text>
   <line class="night" x1="234" y1="-50.6" x2="240" y2="-50.6" />
   <text class="tl" x="243" y="-49.4">night: Silver Pan to boarding house</text>
   <line class="morning" x1="234" y1="-44.6" x2="240" y2="-44.6" />

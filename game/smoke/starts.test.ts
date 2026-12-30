@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { menu } from '../../text-game/src/story.ts'
-import { startFrom } from '../src/start.ts'
-import { poses } from '../src/probe.ts'
+import { startFrom } from '../src/core/start.ts'
+import { poses } from '../src/core/probe.ts'
 import { starts } from './starts.ts'
-import { spaces } from '../src/levels.ts'
+import { spaces } from '../src/core/levels.ts'
 
 test('each smoke start reaches its scene, every act has one, in a space its pose is for', () => {
   starts.forEach((s) => {
