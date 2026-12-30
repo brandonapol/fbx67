@@ -117,6 +117,20 @@ floor calibrated to Rec.709 1st-percentile luma ≥ 16). Reference art only; awa
 | `docs/art/targets/hotel-bar-corner.webp` | Act 2 eavesdropping, hotel bar corner | `silver-pan.webp`, `wade.webp`, `tolliver.webp`, `ashby.webp` | Wade with acoustic guitar in left foreground, Tolliver and Ashby in dim leather corner booth with a fold of crisp bills, gray-haired bush pilot at far bar. |
 | `docs/art/targets/chiefs-meeting.webp` | Act 2 Tanana Chiefs meeting (consultant packet) | `silver-pan.webp`, `eli.webp`, `ashby.webp`, `wade.webp` | Timber community hall, Eli speaking at front table beside elders in everyday fall workwear, Alaska Native delegates in ordinary 1967 fall clothes, Ashby seated quietly by the right wall. |
 
+## Target frames (Act 3, #149)
+
+Generated with Google Nano Banana (Gemini native image generation), seeded from our own Prologue target frames and
+character concept sheets (`docs/art/targets/`, `docs/art/concepts/`), resized to 1344×752 WebP (`quality 88`, Rec.709
+1st-percentile luma ≥ 21 across all five frames). Reference art only; awaiting owner review in #149.
+
+| File | Band / Scene | References | Prompt summary |
+| --- | --- | --- | --- |
+| `docs/art/targets/winter-survey-camp.webp` | Act 3 deep winter (-38°F), Owen's camp | `survey-camp.webp`, `lucy.webp` | Lucy in heavy winter bush gear with breath vapor looking over Owen's ransacked survey camp under snow and frozen river ice in flat cold grey light. |
+| `docs/art/targets/crash-fire-night.webp` | Act 3 survival night (-38°F), crash site | `survey-camp.webp`, `lucy.webp` | Lucy tending a spruce-bough campfire beside injured Jake wrapped in a wool blanket in the lee of their crashed red-and-white ski plane under polar night shadows. |
+| `docs/art/targets/ridge-smoke.webp` | Act 3 search, clean alpenglow (fog 60–240 m) | `survey-camp.webp`, `wade.webp` | Wade on wooden skis in N-3B parka, bunny boots, and pack with signal flares on a snow ridge spotting a thin vertical thread of woodsmoke in the spruce valley below. |
+| `docs/art/targets/ice-fog-second-ave-danger.webp` | Act 3 deep winter (-40°F), danger sodium ice fog (6–70 m) | `second-ave.webp`, `wade.webp` | 2nd Avenue at -40°F in dense sodium ice fog with 4 m amber lamp halos, sightline collapse past one block, Wade in N-3B parka and bunny boots, plugged-in idling sedan. |
+| `docs/art/targets/hospital-parking-lot.webp` | Act 3 deep winter (-40°F), strained blue hour | `second-ave.webp`, `wade.webp` | St. Joseph's Hospital snow-banked parking lot with plugged-in vehicles and pole-lamp halos, Wade with broken arm in a sling facing Eli beside his pickup. |
+
 ## Sound
 
 Every sound is procedural (ours, no third-party recordings) and ships 0 bytes of audio files. The per-sound log, with
