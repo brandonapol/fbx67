@@ -65,6 +65,8 @@ import type { Chimney } from './atmosphere.ts'
 import { SMOKE_PUFFS_PER_CHIMNEY, breathPuff, chimneysFor, smokePuffAt } from './atmosphere.ts'
 import type { Ceiling } from './ceilings.ts'
 import { beamBoxes, ceilingVisible, ceilingsFor, pitchedMeshData } from './ceilings.ts'
+import { WATER_TEX_SIZE, generateRippleNormalData, generateWaterRoughnessData, isFloodwaterProp, waterFlowOffset, waterSurfaceSpec, waterTileCount } from './waterSurface.ts'
+import { snowLoadFor } from './snowLoad.ts'
 
 const FAR_CLIP = 200
 
@@ -85,8 +87,8 @@ export type View = Readonly<{
   ready: () => Promise<void>
   // The accessibility option that keeps Curly's sight cone on the ground at the survey camp (frontEnd.ts, Prefs).
   cone: (on: boolean) => void
-  // Reduced-motion preference (frontEnd.ts, reduced): stills ambient camp motion, wreck fire/embers, softens
-  // idle/gesture clips, and swaps cast clips at once instead of blending (characters.ts).
+  // Reduced-motion preference (frontEnd.ts, reduced): stills ambient camp motion, wreck fire/embers, floodwater
+  // current ripples, softens idle/gesture clips, and swaps cast clips at once instead of blending (characters.ts).
   reduced: (on: boolean) => void
   groundAt: (x: number, y: number) => Readonly<{ x: number; z: number }> | undefined
   screenAt: (x: number, y: number, z: number) => Readonly<{ x: number; y: number }> | undefined
@@ -693,6 +695,9 @@ type Built = Readonly<{
   smoke: readonly (readonly [pc.Entity, Chimney, number])[]
   // The barfight in the Silver Pan: arms, bottles and rack, smoke, the stove's grate, the headlights (fightBodies.ts).
   fight?: FightView
+  // Animated muddy floodwater materials and procedural textures owned by this built space (waterSurface.ts).
+  waterMats: readonly pc.StandardMaterial[]
+  textures: readonly pc.Texture[]
 }>
 
 type FireView = Readonly<{ root: pc.Entity; light: pc.Entity; embers: readonly pc.Entity[] }>
@@ -992,20 +997,93 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     state.built?.winterOptics?.setLighting(l)
   }
 
+  const rgbaTexture = (name: string, data: Uint8Array, size = WATER_TEX_SIZE): pc.Texture => {
+    const tex = new pc.Texture(app.graphicsDevice, {
+      name,
+      width: size,
+      height: size,
+      format: pc.PIXELFORMAT_RGBA8,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      addressU: pc.ADDRESS_REPEAT,
+      addressV: pc.ADDRESS_REPEAT,
+    })
+    const dst = tex.lock() as Uint8Array
+    dst.set(data)
+    tex.unlock()
+    return tex
+  }
+
+  const waterMaterial = (l: Lighting, w: number, d: number, textures: pc.Texture[]): pc.StandardMaterial => {
+    const spec = waterSurfaceSpec(l)
+    const normalTex = rgbaTexture('floodwater-normal', generateRippleNormalData())
+    const roughTex = rgbaTexture('floodwater-roughness', generateWaterRoughnessData(spec.roughness, spec.roughnessVariance))
+    textures.push(normalTex, roughTex)
+    const [tu, tv] = waterTileCount(w, d, spec.tileMeters)
+    const m = new pc.StandardMaterial()
+    m.diffuse = color(spec.albedo)
+    m.useMetalness = true
+    m.metalness = spec.metalness
+    m.gloss = 1
+    m.glossInvert = true
+    m.glossMap = roughTex
+    m.glossMapTiling = new pc.Vec2(tu * 0.5, tv * 0.5)
+    m.normalMap = normalTex
+    m.normalMapTiling = new pc.Vec2(tu, tv)
+    m.bumpiness = spec.bumpiness
+    m.reflectivity = spec.reflectivity
+    m.fresnelModel = pc.FRESNEL_SCHLICK
+    m.update()
+    return m
+  }
+
   const build = (g: Game, t: Time): Built => {
     const space = spaces[g.space]
     const root = new pc.Entity(space.id)
     const c = centerOf(space)
+    const spent = spentIn(g)
+    const l = lightOf(g, t, spent)
+    const textures: pc.Texture[] = []
+    const waterMats: pc.StandardMaterial[] = []
     // The camp, summer or winter, draws its own ground (campView.ts); the search's is the slope's own shape (skiView.ts);
     // the breakup ice jam draws its own silty river channel and painterly ice pans (iceJamView.ts).
     if (space.id === 'search') buildSlope(app, root)
     else if (space.id !== 'camp' && space.id !== 'owensCamp' && space.id !== 'iceJam') primitive(root, 'box', space.ground, [c.x, -0.05, c.z], [space.size.w + 40, 0.1, space.size.d + 40], { shadows: false })
     const spaceProps = propsIn(space, t.season, t.clock)
     const toggles = spaceProps.flatMap((p) => {
+      if (isFloodwaterProp(p)) {
+        const e = new pc.Entity('floodwater')
+        const m = waterMaterial(l, p.box.w, p.box.d, textures)
+        waterMats.push(m)
+        e.addComponent('render', { type: 'box', castShadows: false, receiveShadows: true })
+        if (e.render) e.render.material = m
+        e.setLocalPosition(p.box.x, (p.y ?? 0) + p.h / 2, p.box.z)
+        e.setLocalScale(p.box.w, p.h, p.box.d)
+        root.addChild(e)
+        return p.while ? [[e, p.while] as const] : []
+      }
       const e = addProp(root, p, bindMesh, bindTexture)
       return e && p.while ? [[e, p.while] as const] : []
     })
     const ceilings = ceilingsFor(space.id).map((c) => [addCeiling(app, root, c), c] as const)
+    const snowMats = new Map<string, pc.StandardMaterial>()
+    snowLoadFor(space.id, t.season, t.clock).forEach((o) => {
+      const key = `${o.color}:${o.roughness}`
+      let m = snowMats.get(key)
+      if (!m) {
+        m = material(o.color)
+        m.gloss = 1 - o.roughness
+        m.update()
+        snowMats.set(key, m)
+      }
+      const e = new pc.Entity(o.id)
+      e.addComponent('render', { type: 'box', castShadows: false, receiveShadows: true })
+      if (e.render) e.render.material = m
+      e.setLocalPosition(o.box.x, o.y + o.h / 2, o.box.z)
+      e.setLocalScale(o.box.w, o.h, o.box.d)
+      root.addChild(e)
+    })
     const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, space, f, cast, app.graphicsDevice, t.season)] as const))
     const labMen = new Map(
       space.id === 'eielson'
@@ -1036,8 +1114,6 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     const debris = space.id === 'line' ? DEBRIS.map((d) => [floating(root, d), d] as const) : []
     const fire = space.id === 'wreck' ? buildFire(root) : undefined
     const fight = space.id === 'pan' ? createFightView(root, space, figures, primitive) : undefined
-    const spent = spentIn(g)
-    const l = lightOf(g, t, spent)
     const skyline = space.id === 'search' ? buildSkyline(app, root, skylineLayer, l) : undefined
     const winterOptics = buildWinterOptics(app, root, skylineLayer, space, t, l, spaceProps)
     const rainRoot = new pc.Entity('rain')
@@ -1055,7 +1131,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     )
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, exhaust, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, labMen, custodian, breath: l.breath, smoke, fight }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, exhaust, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, labMen, custodian, breath: l.breath, smoke, fight, waterMats, textures }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -1074,6 +1150,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     b.rain?.dispose()
     b.root.destroy()
     mats.forEach((m) => m.destroy())
+    b.textures.forEach((tex) => tex.destroy())
   }
 
   const syncCeilings = (b: Built | undefined, eye: readonly [number, number, number]): void => {
@@ -1324,6 +1401,16 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
         s.render.material.update()
       }
     })
+    if (b.waterMats.length > 0) {
+      const [u, v] = waterFlowOffset(g.t, state.reduced)
+      b.waterMats.forEach((m) => {
+        if (m.normalMapOffset.x !== u || m.normalMapOffset.y !== v) {
+          m.normalMapOffset.set(u, v)
+          m.glossMapOffset.set(u * 0.5, v * 0.5)
+          m.update()
+        }
+      })
+    }
     // A held shot wins; then a close-up the player is leaning in for (the knot at the cabin, the line match, the page
     // in the sign-out book, or a wreck clue); then the follow camera.
     const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space) ?? lineMatchShot(g.look, g.space) ?? pageShot(g.records, g.pos) ?? wreckShot(g.look, g.space)
