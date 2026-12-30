@@ -74,7 +74,16 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   // A moose rack over the door.
   mooseRack: [hung(0, 4.78, 0.3, 0.2, 2.3, 0.35, '#6b5640'), hung(-0.55, 4.8, 0.7, 0.08, 2.45, 0.35, '#d8c8a4'), hung(0.55, 4.8, 0.7, 0.08, 2.45, 0.35, '#d8c8a4')],
   // Photographs of dredges and riverboats, in dark frames, on the south and west walls.
-  photos: [...[-4.2, -3.3, 3.2, 4.1].map((x) => hung(x, 4.82, 0.55, 0.03, 1.55, 0.42, '#6a5a46')), ...[-3.6, 0.2].map((z) => hung(-5.83, z, 0.03, 0.6, 1.6, 0.45, '#6a5a46'))],
+  photos: [
+    ...[-4.2, -3.3, 3.2, 4.1].map((x, i): Prop => ({
+      ...hung(x, 4.82, 0.55, 0.03, 1.55, 0.42, '#e8e2d8'),
+      texture: i % 2 === 0 ? 'textures/silver-pan-dredge.webp' : 'textures/silver-pan-riverboat.webp',
+    })),
+    ...[-3.6, 0.2].map((z, i): Prop => ({
+      ...hung(-5.83, z, 0.03, 0.6, 1.6, 0.45, '#e8e2d8'),
+      texture: i % 2 === 0 ? 'textures/silver-pan-riverboat.webp' : 'textures/silver-pan-dredge.webp',
+    })),
+  ],
   // The neon over the jukebox's corner, for a beer that never existed, and two tin signs.
   neon: [hung(4.4, -4.82, 1.1, 0.05, 2.2, 0.32, '#e0602a', true)],
   tinSigns: [hung(-5.82, -2.6, 0.03, 0.7, 1.7, 0.5, '#7a3b2a'), hung(5.82, 2.0, 0.03, 0.6, 1.7, 0.45, '#3e5a6b')],
@@ -126,8 +135,11 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     ] as const).map(([x, c]) => hung(x, 4.7, 0.45, 0.18, 0.95, 0.8, c)),
   ],
   payPhone: [hung(1.6, 4.78, 0.3, 0.2, 1.2, 0.55, '#2a2a2a')],
-  // A scuffed wood floor: sawdust along the bar and plank seams.
-  floor: [flat(-1.5, -2.2, 7.0, 0.8, '#8a6a44'), ...Array.from({ length: 9 }, (_, i) => flat(0, -4 + i, 11.6, 0.03, '#46301f'))],
+  // A scuffed painterly wood floor, with sawdust along the bar.
+  floor: [
+    { ...flat(0, 0, 11.8, 9.8, '#d8c8b6'), texture: 'textures/wood-floor-albedo.webp', tile: [5, 4] },
+    flat(-1.5, -2.2, 7.0, 0.8, '#8a6a44'),
+  ],
   // Windows on the west wall, and the low sun they lay on the boards.
   windows: [
     hung(-5.84, -1.0, 0.05, 1.2, 1.0, 1.1, '#ffcf8a', true),

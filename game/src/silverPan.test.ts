@@ -1,9 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import type { State } from '../../text-game/src/types.ts'
 import { initialState } from '../../text-game/src/state.ts'
 import { slots } from './ambient.ts'
 import { spaces } from './levels.ts'
+import { office } from './landoffice.ts'
 import { CARD_TABLE, ORDER_STOOL, dressing, doingAt, patrons, pieces } from './silverPan.ts'
 import { poses } from './ambient.ts'
 import { hits, vec } from './world.ts'
@@ -60,4 +62,13 @@ test('the card game is at the card table, and the patrons look like themselves',
   const figs = patrons(barNight, 1)
   assert.equal(new Set(figs.map((f) => `${f.coat}${f.hair}`)).size, figs.length, 'no two patrons dressed alike')
   assert.deepEqual(patrons(at('p_camp'), 1), [], 'nobody from the bar at the camp')
+})
+
+test('every textured prop in the Silver Pan and land office points to an existing asset in game/public/', () => {
+  const textured = [...dressing, ...office.props].filter((p) => p.texture !== undefined)
+  assert.ok(textured.length >= 9, `expected textured photos, floor, and plats; got ${textured.length}`)
+  for (const p of textured) {
+    const file = new URL(`../public/${p.texture}`, import.meta.url)
+    assert.ok(existsSync(file), `missing texture ${p.texture}`)
+  }
 })

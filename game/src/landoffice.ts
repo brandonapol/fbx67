@@ -149,7 +149,12 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     ...[[1.5, 1.6], [1.8, 1.65], [2.05, 1.5], [1.65, 1.3]].map(([x, y]) => on(x, NORTH + 0.03, 0.2, 0.01, y, 0.26, paper)),
   ],
   clock: [on(0, NORTH + 0.03, 0.32, 0.04, 2.65, 0.32, '#e8e4d8'), on(0, NORTH + 0.06, 0.02, 0.01, 2.76, 0.13, '#1e1e1c')],
-  plats: [on(-3.9, NORTH + 0.01, 1.1, 0.03, 1.35, 0.8, '#3e2f20'), on(-2.6, NORTH + 0.01, 0.8, 0.03, 1.45, 0.6, '#3e2f20'), on(-3.9, NORTH + 0.03, 1.0, 0.01, 1.4, 0.7, '#cfc4a2'), on(-2.6, NORTH + 0.03, 0.7, 0.01, 1.5, 0.5, '#cfc4a2')],
+  plats: [
+    on(-3.9, NORTH + 0.01, 1.1, 0.03, 1.35, 0.8, '#3e2f20'),
+    on(-2.6, NORTH + 0.01, 0.8, 0.03, 1.45, 0.6, '#3e2f20'),
+    { ...on(-3.9, NORTH + 0.03, 1.0, 0.01, 1.4, 0.7, '#f0ebe0'), texture: 'textures/land-office-plat.webp' },
+    { ...on(-2.6, NORTH + 0.03, 0.7, 0.01, 1.5, 0.5, '#f0ebe0'), texture: 'textures/land-office-plat.webp' },
+  ],
   // The northeast corner: the water cooler, the flags on their stands, the fire extinguisher on the east wall.
   cooler: [solid(on(EAST - 0.25, NORTH + 0.3, 0.4, 0.4, 0, 0.9, '#8a8a82')), can(EAST - 0.25, NORTH + 0.3, 0.3, 0.45, '#9db4bc', 0.9)],
   flags: [
@@ -219,7 +224,7 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   // The plat table under the window light from the counter gap, a sheet spread on it, its stool.
   platTable: [
     solid(on(2.6, 2.4, 1.4, 1.0, 0, 0.95, '#6b5a42')),
-    on(2.6, 2.4, 1.1, 0.8, 0.95, 0.01, '#cfc4a2'),
+    { ...on(2.6, 2.4, 1.1, 0.8, 0.95, 0.02, '#f0ebe0'), texture: 'textures/land-office-plat.webp' },
     on(2.3, 2.2, 0.5, 0.04, 0.96, 0.02, '#8a7e66'),
     can(2.6, 3.25, 0.36, 0.65, '#3e2f20'),
   ],
@@ -238,7 +243,7 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   // The township plat and the office's photographs on the south wall, over the cabinets.
   southWall: [
     on(-4.05, SOUTH - 0.01, 2.2, 0.03, 1.9, 1.0, '#3e2f20'),
-    on(-4.05, SOUTH - 0.03, 2.0, 0.01, 1.95, 0.9, '#cfc4a2'),
+    { ...on(-4.05, SOUTH - 0.03, 2.0, 0.02, 1.95, 0.9, '#f0ebe0'), texture: 'textures/land-office-plat.webp' },
     ...[-2.0, -1.2, 0.4, 1.2].map((x) => on(x, SOUTH - 0.01, 0.4, 0.03, 1.7, 0.5, '#2e2a24')),
   ],
   // Boxes of records carried in from the vault, stacked off the floor on the clerk's side.

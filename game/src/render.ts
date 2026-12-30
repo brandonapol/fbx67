@@ -106,10 +106,16 @@ const floating = (root: pc.Entity, d: Debris): pc.Entity => {
   return e
 }
 
-const addProp = (root: pc.Entity, p: Prop): pc.Entity | undefined => {
+const addProp = (
+  root: pc.Entity,
+  p: Prop,
+  bindTexture?: (mat: pc.StandardMaterial, path: string, tile?: readonly [number, number]) => void,
+): pc.Entity | undefined => {
   if (p.h < 0.02 || p.unseen) return undefined
   const y = (p.y ?? 0) + p.h / 2
-  return primitive(root, p.shape ?? 'box', p.color, [p.box.x, y, p.box.z], [p.box.w, p.h, p.box.d], { glow: p.glow, shadows: !p.glow && !p.flat })
+  const e = primitive(root, p.shape ?? 'box', p.color, [p.box.x, y, p.box.z], [p.box.w, p.h, p.box.d], { glow: p.glow, shadows: !p.glow && !p.flat })
+  if (p.texture && bindTexture && e.render?.material instanceof pc.StandardMaterial) bindTexture(e.render.material, p.texture, p.tile)
+  return e
 }
 
 // The lab's people in Air Force blue, the duty sergeant's darker under his parka.
@@ -329,6 +335,31 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   app.root.addChild(lamp)
 
   const cast = await loadCast(app, base)
+  // Cache loaded diffuse textures for textured props (framed photos, survey plats, painterly floor albedos).
+  const textures = new Map<string, Promise<pc.Texture>>()
+  const loadTexture = (path: string): Promise<pc.Texture> => {
+    const had = textures.get(path)
+    if (had) return had
+    const p = new Promise<pc.Texture>((resolve, reject) => {
+      app.assets.loadFromUrl(`${base}${path}`, 'texture', (err, asset) => {
+        if (err || !asset?.resource) reject(err ?? new Error(`failed to load texture ${path}`))
+        else resolve(asset.resource as pc.Texture)
+      })
+    })
+    textures.set(path, p)
+    return p
+  }
+  const bindTexture = (mat: pc.StandardMaterial, path: string, tile?: readonly [number, number]): void => {
+    void loadTexture(path).then((tex) => {
+      if (tile) {
+        tex.addressU = pc.ADDRESS_REPEAT
+        tex.addressV = pc.ADDRESS_REPEAT
+        mat.diffuseMapTiling = new pc.Vec2(tile[0], tile[1])
+      }
+      mat.diffuseMap = tex
+      mat.update()
+    })
+  }
   // One entity per cast member the player has been; only the story's pov is in the world.
   const players = new Map<CastId, pc.Entity>()
   const playerFor = (who: CastId | undefined): pc.Entity | undefined => {
@@ -357,7 +388,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     if (space.id === 'search') buildSlope(app, root)
     else if (space.id !== 'camp' && space.id !== 'owensCamp') primitive(root, 'box', space.ground, [c.x, -0.05, c.z], [space.size.w + 40, 0.1, space.size.d + 40], { shadows: false })
     const toggles = propsIn(space, t.season, t.clock).flatMap((p) => {
-      const e = addProp(root, p)
+      const e = addProp(root, p, bindTexture)
       return e && p.while ? [[e, p.while] as const] : []
     })
     const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, f, cast)] as const))
