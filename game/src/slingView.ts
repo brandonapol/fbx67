@@ -4,7 +4,7 @@ import type { Hurt } from './brokenArm.ts'
 // Wade's hurt arm drawn on whatever clip he is playing (brokenArm.ts says how it is held): the bones turned after the
 // clip has set them, then the aluminum strip along the upper arm and the sling, laid between the bones where they are.
 
-export type SlingView = Readonly<{ sync: (player: pc.Entity, hurt: Hurt | undefined) => void }>
+export type SlingView = Readonly<{ sync: (player: pc.Entity | undefined, hurt: Hurt | undefined) => void }>
 
 const CLOTH = '#b9ab8c'
 export const ALLOY = '#b9bcbc'
@@ -35,14 +35,15 @@ const lay = (e: pc.Entity, a: pc.Vec3, b: pc.Vec3, w: number, d: number): void =
 
 export const createSling = (root: pc.Entity, draw: Draw): SlingView => {
   const holder = new pc.Entity('sling')
+  holder.enabled = false
   root.addChild(holder)
   const box = (hex: string) => draw(holder, 'box', hex, [0, 0, 0], [1, 1, 1])
   const [splint, cloth, front, back] = [box(ALLOY), box(CLOTH), box(CLOTH), box(CLOTH)] as const
 
-  const sync = (player: pc.Entity, hurt: Hurt | undefined): void => {
-    hurt?.limbs.forEach((l) => aim(player, l.bone, l.dir, l.weight))
-    holder.enabled = player.enabled && hurt !== undefined && (hurt.splint || hurt.sling)
-    if (!holder.enabled || !hurt) return
+  const sync = (player: pc.Entity | undefined, hurt: Hurt | undefined): void => {
+    if (player) hurt?.limbs.forEach((l) => aim(player, l.bone, l.dir, l.weight))
+    holder.enabled = Boolean(player?.enabled && hurt !== undefined && (hurt.splint || hurt.sling))
+    if (!holder.enabled || !player || !hurt) return
     splint.enabled = hurt.splint
     ;[cloth, front, back].forEach((e) => {
       e.enabled = hurt.sling

@@ -1297,9 +1297,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
         if (g.arm) player.rotateLocal(0, 0, (stanceOf(g.arm).roll * 180) / Math.PI)
       }
       player.enabled = inWorld(g) && g.records?.page === undefined && (!cam.close || state.held !== undefined || g.arm !== undefined)
-      sling.sync(player, hurtOf(g.story, g.arm))
     }
     b.fight?.sync(g.brawl, g.t, reduced, player && wade.fight && playerBody(g).cast === 'wade' ? { e: player, arms: wade.fight } : undefined)
+    sling.sync(player, hurtOf(g.story, g.arm))
     b.camp?.sync(g, flying(g.flight) ? undefined : b.figures.get('curly'), cast, state.cone, state.reduced)
     b.spotter?.sync(g.story, g.t, state.reduced)
     b.iceJam?.sync(g, dt, state.reduced)
