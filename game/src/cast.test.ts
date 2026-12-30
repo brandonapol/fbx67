@@ -55,10 +55,19 @@ test('the game loads every clip the library ships, and every rig the library shi
   assert.deepEqual([...rigIds].sort(), Object.keys(manifest.characters).sort())
 })
 
-test('Wade wears the parka in freeze-up and deep winter, and his summer clothes the rest of the year', () => {
-  assert.equal(rigFor('wade', 'freezeup'), 'wadeWinter')
-  assert.equal(rigFor('wade', 'winter'), 'wadeWinter')
-  ;(['summer', 'flood', 'breakup'] as const).forEach((s) => assert.equal(rigFor('wade', s), 'wade', s))
+test('Wade, Curly, Lucy and Eli wear winter rigs in freeze-up and deep winter, and swap back the rest of the year', () => {
+  ;(['freezeup', 'winter'] as const).forEach((s) => {
+    assert.equal(rigFor('wade', s), 'wadeWinter', `wade ${s}`)
+    assert.equal(rigFor('curly', s), 'curlyWinter', `curly ${s}`)
+    assert.equal(rigFor('lucy', s), 'lucyWinter', `lucy ${s}`)
+    assert.equal(rigFor('eli', s), 'eliWinter', `eli ${s}`)
+  })
+  ;(['summer', 'flood', 'breakup'] as const).forEach((s) => {
+    assert.equal(rigFor('wade', s), 'wade', `wade ${s}`)
+    assert.equal(rigFor('curly', s), 'curly', `curly ${s}`)
+    assert.equal(rigFor('lucy', s), 'lucy', `lucy ${s}`)
+    assert.equal(rigFor('eli', s), 'eli', `eli ${s}`)
+  })
 })
 
 test('a cast member with no winter rig wears the one they have in every season', () => {
@@ -74,10 +83,17 @@ test('only the cold seasons load winter clothes: the prologue, Act 1 and breakup
 
 // Through season(state), as the renderer reads it (timeOf), on every dated scene Wade is the player in. Act 4 has no
 // clocks yet, so breakup is covered by rigFor above.
-test('season(state) dresses Wade: summer clothes in Act 1, the parka in Acts 2 and 3', () => {
+test('season(state) dresses the winter cast: summer clothes in Act 1, winter rigs in Acts 2 and 3', () => {
   const wades = sceneIds.map((scene) => ({ ...initialState, scene })).filter((s) => clock(s) !== undefined && pov(s) === 'wade')
   assert.deepEqual([...new Set(wades.map((s) => season(s)))].sort(), ['flood', 'freezeup', 'winter'])
-  wades.forEach((s) => assert.equal(rigFor('wade', timeOf(spaces.downtown, s).season), season(s) === 'flood' ? 'wade' : 'wadeWinter', s.scene))
+  wades.forEach((s) => {
+    const lit = timeOf(spaces.downtown, s).season
+    const cold = season(s) !== 'flood'
+    assert.equal(rigFor('wade', lit), cold ? 'wadeWinter' : 'wade', `wade ${s.scene}`)
+    assert.equal(rigFor('curly', lit), cold ? 'curlyWinter' : 'curly', `curly ${s.scene}`)
+    assert.equal(rigFor('lucy', lit), cold ? 'lucyWinter' : 'lucy', `lucy ${s.scene}`)
+    assert.equal(rigFor('eli', lit), cold ? 'eliWinter' : 'eli', `eli ${s.scene}`)
+  })
 })
 
 test('seated people stay seated while talking; standing people gesture', () => {

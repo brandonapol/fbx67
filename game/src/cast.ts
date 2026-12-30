@@ -9,7 +9,12 @@ export type CastId = (typeof castIds)[number]
 
 // Who has a second rig for the cold: the same person, skeleton and clips, dressed for it. Anyone not here wears the one
 // rig they have all year. A new winter rig in game/assets/characters.json is one entry here.
-export const winterRigs = { wade: 'wadeWinter' } as const satisfies Partial<Record<CastId, string>>
+export const winterRigs = {
+  wade: 'wadeWinter',
+  curly: 'curlyWinter',
+  lucy: 'lucyWinter',
+  eli: 'eliWinter',
+} as const satisfies Partial<Record<CastId, string>>
 
 // A model and clip set on disk: a cast member, or one of them in winter clothes.
 export type RigId = CastId | (typeof winterRigs)[keyof typeof winterRigs]
@@ -26,7 +31,7 @@ export const rigFor = (who: CastId, season: Season): RigId => (COLD.includes(sea
 
 // What a season's clothes add to the cast every game loads: nothing until the cold, so the summer acts never pay for it.
 export const extraRigs = (season: Season): readonly RigId[] =>
-  castIds.map((who) => rigFor(who, season)).filter((rig) => !(castIds as readonly RigId[]).includes(rig))
+  COLD.includes(season) ? Object.values(winterRigs) : []
 
 export const clipIds = ['idle', 'walk', 'jog', 'run', 'sneak', 'sit', 'sitDrink', 'drink', 'talk', 'wave'] as const
 

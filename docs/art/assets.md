@@ -72,6 +72,9 @@ under Higgsfield's terms of service for paid plans.
 | `jake` | Jake Bueller | image_to_3d from reference `82c527a9-4223-459b-919d-045231a1ba0b` | `06680270-4d4f-401f-88c2-b5789a096cbb` |
 | `officer` | Officer Tom Peter | image_to_3d from reference `5c6769e9-ebae-40db-9faf-cfb5249fdf87` | `fef3f195-964c-48e4-a7bd-e0a21ee51e0b` |
 | `dekker` | Major Dekker | image_to_3d from reference `49c0516c-88a3-4ae4-9954-aa723b29899d` | `c4e6707a-7e48-4e3c-95b7-30c23f1a43a1` |
+| `lucyWinter` | Lucy (winter parka) | image_to_3d from reference `db080fdd-1633-4ebe-b01c-9b334ece9d3d` | `edd0d46c-605c-468e-93da-7d57eb2789e8` |
+| `eliWinter` | Eli (winter parka) | image_to_3d from reference `e846dead-ad51-4ff4-9547-526d716af785` | `3caec149-a1ce-480b-8cbe-b89fae634cc6` |
+| `curlyWinter` | Curly Boone (winter parka) | image_to_3d from reference `d8f732fa-05ee-4e17-85b4-33f1cf62c8a7` | `25169954-00ea-43ed-969a-97678baf8ac8` |
 
 Eli (`eli`) and Lucy (`lucy`) are flagged for the Lower Tanana consultant review packet alongside their concept sheets in `docs/art/concepts/` (#232). Officer Tom Peter (`officer`) is flagged for consultant review alongside his concept sheet in `docs/art/concepts/` (#560). Major Dekker (`dekker`) omits pilot wings and real insignia per `docs/art/README.md`.
 
@@ -80,6 +83,12 @@ Wade (winter parka), `wadeWinter`: Higgsfield `image_to_3d`, job `a4e25813-90d0-
 shared clips like the rest of the cast. `winterRigs` in
 `game/src/cast.ts` puts him in it when the story's `season(state)` is freeze-up or winter (#214); it loads then, not at
 startup.
+
+Winter cast rigs (`lucyWinter`, `eliWinter`, `curlyWinter`, #214): generated from the approved winter concept sheets
+(`docs/art/concepts/{lucy,eli,curly}-winter.webp`) via `gpt_image_2_6` A-pose turnarounds and Higgsfield `image_to_3d`
+(Meshy, A-pose, PBR, auto-rigged, 30k triangles), retargeted with all 10 shared clips and registered in `winterRigs` in
+`game/src/cast.ts` so they lazy-load only in freeze-up and deep winter. `lucyWinter` and `eliWinter` are included in the
+consultant review packet alongside their concept sheets.
 
 Reference prompt pattern: "Character turnaround reference for 3D modeling, single figure, full body from head to
 boots, straight-on front view, symmetrical A-pose with arms angled about 45 degrees away from the body, hands open

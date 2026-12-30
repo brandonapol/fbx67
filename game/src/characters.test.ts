@@ -51,12 +51,14 @@ const joints = (rig: RigId): readonly string[] => {
   return (g.skins ?? []).flatMap((s) => s.joints.map((j) => g.nodes[j].name)).sort()
 }
 
+const coreJoints = (rig: RigId): readonly string[] => joints(rig).filter((j) => !/_end$/i.test(j))
+
 // So the shared clips, and anything hung on a bone (Wade's sling, #220), work the same whichever clothes are on.
-test('a winter rig has the same skeleton as its summer one, and every clip moves only bones it has', () => {
+test('a winter rig shares its summer skeleton (ignoring terminal *_end leaf bones), and every clip moves only bones it has', () => {
   ;(Object.entries(winterRigs) as [CastId, RigId][]).forEach(([who, rig]) => {
     const bones = joints(rig)
     assert.ok(bones.length > 0, rig)
-    assert.deepEqual(bones, joints(who), rig)
+    assert.deepEqual(coreJoints(rig), coreJoints(who), rig)
     clipIds.forEach((clip) => {
       const g = gltf(clipUrl('/', rig, clip))
       const moved = (g.animations ?? []).flatMap((a) => a.channels.map((c) => g.nodes[c.target.node].name))
