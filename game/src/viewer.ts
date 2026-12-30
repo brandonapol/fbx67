@@ -1,6 +1,7 @@
 // Dev-only asset viewer (`make serve/game`, then /fbx67/play/viewer.html): one procedural building, two CC0 props and
 // one rigged, animated character through the game's loaders. `make test/assets/viewer` reads its numbers.
 import * as pc from 'playcanvas'
+import { castIds, clipIds } from './cast.ts'
 import { loadCast } from './characters.ts'
 import { basisConfig, loadContainer, propUrl, spawnProp } from './props.ts'
 
@@ -59,7 +60,7 @@ const [[storefront, a], [crate, b], [jerrycan, c], [cast, d]] = await Promise.al
   timed('storefront', () => loadContainer(app, propUrl(base, 'storefront'))),
   timed('crate', () => loadContainer(app, propUrl(base, 'crate'))),
   timed('jerrycan', () => loadContainer(app, propUrl(base, 'jerrycan'))),
-  timed('cast (4 characters, 40 clips)', () => loadCast(app, base)),
+  timed(`cast (${castIds.length} characters, ${castIds.length * clipIds.length} clips)`, () => loadCast(app, base, 'summer')),
 ])
 place(spawnProp(storefront, 'storefront'), 0, 0, 0)
 place(spawnProp(crate, 'crate'), 5.3, -1.0, 12)

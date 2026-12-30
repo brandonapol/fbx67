@@ -6,11 +6,11 @@ import { centerOf, present, propsIn, seatAt, spaces, standAt } from './levels.ts
 import { stageOf } from './freezeup.ts'
 import type { Pose } from './camera.ts'
 import { FOV, NEAR } from './camera.ts'
-import type { Lighting, Time } from './lighting.ts'
+import type { Lighting, LitSeason, Time } from './lighting.ts'
 import type { Cast } from './characters.ts'
 import { loadCast } from './characters.ts'
 import { basisConfig, loadContainer, propUrl, spawnProp } from './props.ts'
-import type { CastId } from './cast.ts'
+import type { CastId, RigId } from './cast.ts'
 import { clipFor, playbackRate } from './cast.ts'
 import { armsOf } from './oneHandPose.ts'
 import type { ArmsView } from './slingRig.ts'
@@ -20,7 +20,7 @@ import { createCarry } from './carryRig.ts'
 import { holdsLedger } from './landoffice.ts'
 import type { Stance } from './periodFigure.ts'
 import { STANDING, figureEntity, figureMaterial, partsOf } from './periodFigure.ts'
-import { dusk, grades, lighting, skyColor, sunDirection, timeAt, timeOf } from './lighting.ts'
+import { dusk, grades, lighting, skyColor, storySeason, sunDirection, timeAt, timeOf } from './lighting.ts'
 import type { Game } from './prologue.ts'
 import { footY, hiding, inWorld, playerBody, playerClip, shows } from './prologue.ts'
 import { OFFICER, PLAYER as FIGHTER, placed } from './barfight.ts'
@@ -298,10 +298,17 @@ const settle = (e: pc.Entity, seated: boolean): void => {
   stand.enabled = !seated
 }
 
-export const addFigure = (root: pc.Entity, space: Space, f: Figure, cast: Cast, device: pc.GraphicsDevice): pc.Entity => {
+export const addFigure = (
+  root: pc.Entity,
+  space: Space,
+  f: Figure,
+  cast: Cast,
+  device: pc.GraphicsDevice,
+  season: LitSeason = 'summer',
+): pc.Entity => {
   const e =
     f.cast !== undefined
-      ? cast.spawn(f.cast)
+      ? cast.spawn(cast.worn(f.cast, season))
       : (() => {
           const g = new pc.Entity(f.id)
           const m = figureMaterial()
@@ -745,7 +752,7 @@ const buildRoadside = (root: pc.Entity) => {
   return { truck, cruiser, red: lamp(LIGHT_BAR.red), blue: lamp(LIGHT_BAR.blue) }
 }
 
-export const createView = async (canvas: HTMLCanvasElement, base: string): Promise<View> => {
+export const createView = async (canvas: HTMLCanvasElement, base: string, season: LitSeason): Promise<View> => {
   const app = new pc.Application(canvas, {
     mouse: new pc.Mouse(canvas),
     touch: new pc.TouchDevice(canvas),
@@ -849,7 +856,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     skylineRoot.addChild(card)
   })
   app.root.addChild(skylineRoot)
-  const cast = await loadCast(app, base)
+  const cast = await loadCast(app, base, season)
   // Cache loaded procedural / CC0 prop .glb containers so each kit piece downloads once per session.
   const propAssets = new Map<string, Promise<pc.Asset>>()
   const loadPropAsset = (id: string): Promise<pc.Asset> => {
@@ -905,8 +912,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       await Promise.all([...pendingProps, ...pendingTextures])
     }
   }
-  // One entity per cast member the player has been; only the story's pov is in the world.
-  const players = new Map<CastId, pc.Entity>()
+  // One entity per cast member the player has been; only the story's pov is in the world. When the season changes what
+  // they wear, or its clothes arrive, the entity is spawned again on the other rig.
+  const players = new Map<CastId, Readonly<{ rig: RigId; e: pc.Entity }>>()
   // Wade's one-handed arms, held over his clips every drawn frame: the clips move on under the pause menu, where sync
   // does not run (slingRig.ts). Also his hotel-bar acoustic guitar and Act 3 cross-country skis (#542).
   // In the barfight both his hands are his own, and so are Curly's (fightBodies.ts).
@@ -916,14 +924,16 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     wade.carry?.hold()
     state.built?.fight?.hold()
   })
-  const playerFor = (who: CastId | undefined): pc.Entity | undefined => {
-    players.forEach((e, id) => {
+  const playerFor = (who: CastId | undefined, season: LitSeason): pc.Entity | undefined => {
+    players.forEach(({ e }, id) => {
       if (id !== who) e.enabled = false
     })
     if (!who) return undefined
+    const rig = cast.worn(who, season)
     const had = players.get(who)
-    if (had) return had
-    const e = cast.spawn(who)
+    if (had?.rig === rig) return had.e
+    had?.e.destroy()
+    const e = cast.spawn(rig)
     app.root.addChild(e)
     if (who === 'wade') {
       // The carry first: it reads the rig at rest and leaves it so.
@@ -933,7 +943,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       wade.guitar = attachGuitar(e, primitive)
       wade.skis = attachSkis(e, primitive)
     }
-    players.set(who, e)
+    players.set(who, { rig, e })
     return e
   }
 
@@ -996,9 +1006,14 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       return e && p.while ? [[e, p.while] as const] : []
     })
     const ceilings = ceilingsFor(space.id).map((c) => [addCeiling(app, root, c), c] as const)
-    const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, space, f, cast, app.graphicsDevice)] as const))
+    const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, space, f, cast, app.graphicsDevice, t.season)] as const))
     const labMen = new Map(
-      space.id === 'eielson' ? [...walkers.map((w) => w.id), 'duty'].map((id) => [id, addFigure(root, space, { id: `lab-${id}`, at: { x: 0, z: 0 }, facing: 0, coat: UNIFORM[id], skin: '#c99b7a', hair: '#3a2c22', height: 1.78 }, cast, app.graphicsDevice)] as const) : [],
+      space.id === 'eielson'
+        ? [...walkers.map((w) => w.id), 'duty'].map((id) => [
+            id,
+            addFigure(root, space, { id: `lab-${id}`, at: { x: 0, z: 0 }, facing: 0, coat: UNIFORM[id], skin: '#c99b7a', hair: '#3a2c22', height: 1.78 }, cast, app.graphicsDevice, t.season),
+          ] as const)
+        : [],
     )
     // The land office's custodian in his work coat, his flashlight in front of him (recordsSearch.ts).
     const custodian = space.id === 'records' ? addFigure(root, space, { id: 'custodian', at: { x: 0, z: 0 }, facing: 0, coat: '#4a4a3c', skin: '#c99b7a', hair: '#8a8880', height: 1.74 }, cast, app.graphicsDevice) : undefined
@@ -1139,7 +1154,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     paintNext()
     const b: Built = rebuild ? build(g, t) : { ...here, time: t, gold, spent }
     state.built = b
-    const player = playerFor(playerBody(g).cast)
+    // The clothes start loading as the story turns cold, over the panels before the first cold space.
+    cast.dress(storySeason(g.story))
+    const player = playerFor(playerBody(g).cast, t.season)
     // Hiding the notes at the camp, Owen kneels, climbs or digs (camp.ts, hidePose).
     const hid = hiding(g, state.reduced)
     const pClip = playerClip(g, state.reduced)

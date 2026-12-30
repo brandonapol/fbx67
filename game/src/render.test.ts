@@ -30,6 +30,8 @@ const stubCast: Cast = {
   play: () => {},
   reduceMotion: () => {},
   ready: () => Promise.resolve(),
+  worn: (id) => id,
+  dress: () => {},
 }
 
 const testSpace: Space = {

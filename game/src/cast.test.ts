@@ -1,7 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { INDOOR_PACE, JOG_SPEED, RUN_SPEED, WALK_SPEED, bodies, castFor, castIds, clipFor, clipIds, clipUrl, playbackRate } from './cast.ts'
+import { sceneIds } from '../../text-game/src/sceneIds.ts'
+import { initialState } from '../../text-game/src/state.ts'
+import { clock, pov, season } from '../../text-game/src/story.ts'
+import { spaces } from './levels.ts'
+import { timeOf } from './lighting.ts'
+import { INDOOR_PACE, JOG_SPEED, RUN_SPEED, WALK_SPEED, bodies, castFor, castIds, clipFor, clipIds, clipUrl, extraRigs, playbackRate, rigFor, rigIds, winterRigs } from './cast.ts'
 
 const still = { speed: 0, sneaking: false, activity: 'stand', talking: false } as const
 
@@ -40,9 +45,34 @@ const manifest = JSON.parse(readFileSync(new URL('../assets/characters.json', im
   clips: Record<string, unknown>
 }
 
-test('the game loads every clip the library ships, and every cast member is in the manifest', () => {
+test('the game loads every clip the library ships, and every rig the library ships', () => {
   assert.deepEqual([...clipIds].sort(), Object.keys(manifest.clips).sort())
-  castIds.forEach((who) => assert.ok(who in manifest.characters, who))
+  assert.deepEqual([...rigIds].sort(), Object.keys(manifest.characters).sort())
+})
+
+test('Wade wears the parka in freeze-up and deep winter, and his summer clothes the rest of the year', () => {
+  assert.equal(rigFor('wade', 'freezeup'), 'wadeWinter')
+  assert.equal(rigFor('wade', 'winter'), 'wadeWinter')
+  ;(['summer', 'flood', 'breakup'] as const).forEach((s) => assert.equal(rigFor('wade', s), 'wade', s))
+})
+
+test('a cast member with no winter rig wears the one they have in every season', () => {
+  const without = castIds.filter((who) => !(who in winterRigs))
+  assert.ok(without.length > 0)
+  without.forEach((who) => (['summer', 'flood', 'freezeup', 'winter', 'breakup'] as const).forEach((s) => assert.equal(rigFor(who, s), who, `${who} ${s}`)))
+})
+
+test('only the cold seasons load winter clothes: the prologue, Act 1 and breakup load the cast alone', () => {
+  ;(['summer', 'flood', 'breakup'] as const).forEach((s) => assert.deepEqual(extraRigs(s), [], s))
+  ;(['freezeup', 'winter'] as const).forEach((s) => assert.deepEqual(extraRigs(s), Object.values(winterRigs), s))
+})
+
+// Through season(state), as the renderer reads it (timeOf), on every dated scene Wade is the player in. Act 4 has no
+// clocks yet, so breakup is covered by rigFor above.
+test('season(state) dresses Wade: summer clothes in Act 1, the parka in Acts 2 and 3', () => {
+  const wades = sceneIds.map((scene) => ({ ...initialState, scene })).filter((s) => clock(s) !== undefined && pov(s) === 'wade')
+  assert.deepEqual([...new Set(wades.map((s) => season(s)))].sort(), ['flood', 'freezeup', 'winter'])
+  wades.forEach((s) => assert.equal(rigFor('wade', timeOf(spaces.downtown, s).season), season(s) === 'flood' ? 'wade' : 'wadeWinter', s.scene))
 })
 
 test('seated people stay seated while talking; standing people gesture', () => {
