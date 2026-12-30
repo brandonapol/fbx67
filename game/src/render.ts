@@ -158,6 +158,18 @@ const addProp = (
     rot: p.rot,
   })
   if (p.texture && bindTexture && e.render?.material instanceof pc.StandardMaterial) bindTexture(e.render.material, p.texture, p.tile)
+  if (p.light) {
+    const l = new pc.Entity('practical')
+    l.addComponent('light', {
+      type: 'omni',
+      castShadows: false,
+      color: color(p.light.color),
+      intensity: p.light.intensity,
+      range: p.light.range,
+    })
+    l.setLocalPosition(p.box.x, y, p.box.z)
+    root.addChild(l)
+  }
   return e
 }
 

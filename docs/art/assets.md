@@ -47,8 +47,9 @@ The help tent's dressing is original, ours: the hospital's crates, records boxes
 lettering, names or marks. Its Act 1 target frame (`docs/art/targets/help-tent.webp`, #120) sets the lighting and
 palette; real 3D art waits for the art pass.
 
-The land office's dressing is original, ours: its ledgers, plats, notices, flags and framed photographs are blank
-slabs in flat color with no lettering, seals or marks. It has no target frame; real art waits for the art pass.
+The land office's dressing is original, ours: its ledgers, notices and flags carry no lettering, seals or marks, and
+its framed survey photographs, township plats, silt-tracked linoleum floor, upper wood stair/mezzanine and damp
+foundation trim use Nano Banana textures in `game/public/textures/` (#463, #469).
 
 ## Characters
 

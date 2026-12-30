@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu, place } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
@@ -195,4 +196,35 @@ test('collision: the furniture is solid, and Wade still walks to the ledgers, th
   assert.equal(officeReach(officeReach(office, 'ledgers'), 'lucy').carrying, undefined, 'the ledger still goes up to Lucy')
   // Nothing solid stands on Lucy or Eli.
   for (const f of room.figures) assert.deepEqual(room.props.filter((p) => p.solid && hits(f.at, p.box, RADIUS / 2)).map((p) => p.box), [], f.id)
+})
+
+test('every texture referenced by the land office exists under game/public/ and covers plats, survey photos, floors, and silt trim', () => {
+  const textured = room.props.filter((p) => p.texture !== undefined)
+  const paths = new Set(textured.map((p) => p.texture!))
+  for (const expected of [
+    'textures/land-office-plat.webp',
+    'textures/land-office-survey-photo.webp',
+    'textures/flooded-linoleum-albedo.webp',
+    'textures/wood-floor-albedo.webp',
+    'textures/flood-concrete-albedo.webp',
+  ]) {
+    assert.ok(paths.has(expected), `expected ${expected} to be wired in landoffice.ts`)
+  }
+  for (const p of textured) {
+    const file = new URL(`../public/${p.texture}`, import.meta.url)
+    assert.ok(existsSync(file), `missing texture ${p.texture}`)
+  }
+})
+
+test('practical warm desk lamps illuminate Lucy\'s desk, the plat table, and the counter without adding solid collision', () => {
+  const lamps = room.props.filter((p) => p.light !== undefined)
+  assert.ok(lamps.length >= 3, `expected at least 3 practical lamps (counter, Lucy's desk, plat table); got ${lamps.length}`)
+  for (const l of lamps) {
+    assert.equal(l.solid, undefined, 'practical lamps are non-solid')
+    assert.equal(l.glow, true, 'practical lamps have visible emissive sources')
+    assert.ok(l.light!.intensity > 0 && l.light!.range > 0, 'practical lamp light has positive intensity and range')
+  }
+  assert.ok(pieces.clerkDesk.some((p) => p.light !== undefined), "Lucy's desk has a warm practical lamp")
+  assert.ok(pieces.platTable.some((p) => p.light !== undefined), 'the plat table has a warm practical lamp')
+  assert.ok(pieces.counter.some((p) => p.light !== undefined), 'the counter kerosene lamp casts a warm pool')
 })

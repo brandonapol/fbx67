@@ -66,6 +66,8 @@ export type Prop = Readonly<{
   metalness?: number
   // Optional local Euler rotation in degrees [rx, ry, rz] for non-solid visual silhouette parts.
   rot?: readonly [number, number, number]
+  // Optional warm practical omni light emitted from this prop (e.g. desk lamps, kerosene lanterns).
+  light?: Readonly<{ color: string; intensity: number; range: number }>
   // Drawn only while the letter is in the typewriter, or only once it is folded and left by the door; or only once
   // Lucy has dropped Wade's cigarette in the water; or only while Owen holds the letter in the post box's slot; or
   // only while the plane at the camp is parked, not landing (flight.ts); or only once Wade is pulling everything out of
