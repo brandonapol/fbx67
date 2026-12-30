@@ -244,7 +244,7 @@ export const installProbe = (view: View, live: Live): void => {
     view.pose(pose.shot)
     view.reset()
     await frames(1)
-    await view.ready?.()
+    await view.ready()
     freezeAnims(app.root.findComponents('anim') as unknown as AnimLike[])
     await frames(2)
   }
