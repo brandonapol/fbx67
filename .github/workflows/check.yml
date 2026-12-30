@@ -28,6 +28,7 @@ jobs:
       text: ${{ steps.filter.outputs.text }}
       web: ${{ steps.filter.outputs.web }}
       game: ${{ steps.filter.outputs.game }}
+      game_tools: ${{ steps.filter.outputs.game_tools }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: filter
@@ -102,8 +103,49 @@ jobs:
       - name: Build
         run: make build/web
 
+  check-game-tools:
+    needs: changes
+    if: needs.changes.outputs.game_tools == 'true' && needs.changes.outputs.game != 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: text-game/.nvmrc
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - name: Install
+        run: make setup/game
+      - name: Typecheck and tool unit tests
+        run: |
+          make check/game/typecheck
+          cd game && node --test --test-reporter=dot tools/*.test.ts
+
   check-game:
     needs: changes
+    if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: text-game/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            text-game/package-lock.json
+            game/package-lock.json
+      - name: Install
+        run: |
+          make setup/text
+          make setup/game
+      - name: Typecheck, parity tests and build
+        run: make check/game
+
+  smoke-prologue:
+    name: Prologue smoke
+    needs: [changes, check-game]
     if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
     runs-on: ubuntu-latest
     # The smoke test walks the prologue's two legs downtown and rides the skiff under software rendering, several game
@@ -123,8 +165,6 @@ jobs:
         run: |
           make setup/text
           make setup/game
-      - name: Typecheck, parity tests and build
-        run: make check/game
       - name: Install Chromium
         working-directory: game
         run: npx playwright install --with-deps chromium
@@ -155,7 +195,7 @@ jobs:
   # frames (game/smoke/baselines/act1) and the Act 1 spaces' budgets in docs/perf.md (game/smoke/act1.test.ts).
   smoke-act1:
     name: Act 1 smoke
-    needs: changes
+    needs: [changes, check-game]
     if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -192,7 +232,7 @@ jobs:
   # frames (game/smoke/baselines/act2) and the Act 2 spaces' budgets in docs/perf.md (game/smoke/act2.test.ts).
   smoke-act2:
     name: Act 2 smoke
-    needs: changes
+    needs: [changes, check-game]
     if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -229,7 +269,7 @@ jobs:
   # frames (game/smoke/baselines/act3) and the Act 3 spaces' budgets in docs/perf.md (game/smoke/act3.test.ts).
   smoke-act3:
     name: Act 3 smoke
-    needs: changes
+    needs: [changes, check-game]
     if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
     runs-on: ubuntu-latest
     timeout-minutes: 30
