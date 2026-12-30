@@ -278,8 +278,67 @@ const buildingPiece = (b: Building): Piece => {
   }
 }
 
-// Second Avenue power poles every 30 m (docs/art/README.md#density) and sidewalk curb bays with parking meters & plug-ins.
+// Second Avenue power poles every 30 m (docs/art/README.md#density), sidewalk curb bays, and parked 1950s-60s vehicles.
 export const POLE_XS: readonly number[] = [-20, 10, 40, 70, 100, 130, 160]
+
+export type VehicleId = 'sedan50s' | 'pickup50s' | 'wagon50s'
+
+export type ParkedVehicle = Readonly<{
+  x: number
+  curb: number
+  side: -1 | 1
+  kind: VehicleId
+  color: string
+}>
+
+const VEHICLE_SIZE: Readonly<Record<VehicleId, Readonly<{ l: number; w: number; h: number }>>> = {
+  sedan50s: { l: 4.9, w: 1.84, h: 1.52 },
+  pickup50s: { l: 5.0, w: 1.88, h: 1.7 },
+  wagon50s: { l: 5.05, w: 1.86, h: 1.54 },
+}
+
+export const vehicleSize = (kind: VehicleId): Readonly<{ l: number; w: number; h: number }> => VEHICLE_SIZE[kind]
+
+export const vehicleZ = (v: ParkedVehicle): number => v.curb - v.side * (VEHICLE_SIZE[v.kind].w / 2 + 0.2)
+
+export const vehiclePiece = (v: ParkedVehicle): Piece => {
+  const s = VEHICLE_SIZE[v.kind]
+  return {
+    box: { x: v.x, z: vehicleZ(v), w: s.l, d: s.w },
+    h: s.h,
+    color: v.color,
+    solid: true,
+    mesh: { id: v.kind, yawDeg: v.side === -1 ? 180 : 0 },
+  }
+}
+
+// Parked 1950s-60s curb vehicles every ~15-20 m along Second Avenue (docs/art/README.md#density), kept clear of
+// cross-streets, Blanchfield lane, storefront doors, sidewalks, officerStop's cruiser, Act 1's window crossing,
+// and smoke camera poses.
+export const secondAveVehicles: readonly ParkedVehicle[] = [
+  // North curb (z = 52, facing west)
+  { x: -38, curb: 52, side: -1, kind: 'pickup50s', color: '#855747' },
+  { x: -20, curb: 52, side: -1, kind: 'sedan50s', color: '#617368' },
+  { x: 18, curb: 52, side: -1, kind: 'sedan50s', color: '#617368' },
+  { x: 33, curb: 52, side: -1, kind: 'wagon50s', color: '#57687a' },
+  { x: 50, curb: 52, side: -1, kind: 'pickup50s', color: '#855747' },
+  { x: 66, curb: 52, side: -1, kind: 'sedan50s', color: '#617368' },
+  { x: 96, curb: 52, side: -1, kind: 'wagon50s', color: '#57687a' },
+  { x: 114, curb: 52, side: -1, kind: 'sedan50s', color: '#617368' },
+  { x: 132, curb: 52, side: -1, kind: 'pickup50s', color: '#855747' },
+  { x: 148, curb: 52, side: -1, kind: 'sedan50s', color: '#617368' },
+  { x: 178, curb: 52, side: -1, kind: 'wagon50s', color: '#57687a' },
+  // South curb (z = 60, facing east)
+  { x: -36, curb: 60, side: 1, kind: 'wagon50s', color: '#57687a' },
+  { x: -19, curb: 60, side: 1, kind: 'sedan50s', color: '#617368' },
+  { x: 29, curb: 60, side: 1, kind: 'sedan50s', color: '#617368' },
+  { x: 46, curb: 60, side: 1, kind: 'pickup50s', color: '#855747' },
+  { x: 98, curb: 60, side: 1, kind: 'pickup50s', color: '#855747' },
+  { x: 116, curb: 60, side: 1, kind: 'wagon50s', color: '#57687a' },
+  { x: 134, curb: 60, side: 1, kind: 'sedan50s', color: '#617368' },
+  { x: 148, curb: 60, side: 1, kind: 'pickup50s', color: '#855747' },
+  { x: 178, curb: 60, side: 1, kind: 'sedan50s', color: '#617368' },
+]
 
 const secondAveKit: readonly Piece[] = [
   ...POLE_XS.map((x): Piece => ({
@@ -295,6 +354,7 @@ const secondAveKit: readonly Piece[] = [
     flat: true,
     mesh: { id: 'curbBay', yawDeg: 180, offset: [3.0, 0, 1.3] },
   })),
+  ...secondAveVehicles.map(vehiclePiece),
 ]
 
 const furniture: readonly Piece[] = [

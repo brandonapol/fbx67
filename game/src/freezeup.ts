@@ -1,7 +1,7 @@
 import type { Clock } from '../../text-game/src/types.ts'
 import type { Season } from '../../text-game/src/story.ts'
-import type { Piece, Rect } from './downtown.ts'
-import { FLOAT, PLAY, WATER_EDGE, blocks, buildings } from './downtown.ts'
+import type { ParkedVehicle, Piece, Rect } from './downtown.ts'
+import { FLOAT, PLAY, WATER_EDGE, blocks, buildings, secondAveVehicles, vehiclePiece, vehicleSize, vehicleZ } from './downtown.ts'
 
 // The town's seasonal dressing, as data laid over downtown (docs/town-map.md): what is there in every season (parked
 // cars, the birches on the bank) and what freeze-up adds, September to November, in the order it comes. The season is
@@ -40,34 +40,16 @@ const reached = (stage: Stage | undefined, from: Stage): boolean => stage !== un
 
 const rect = (r: Rect) => ({ x: (r[0] + r[1]) / 2, z: (r[2] + r[3]) / 2, w: r[1] - r[0], d: r[3] - r[2] })
 
-// Cars parked along the curbs, clear of the walks the prologue's legs follow, the doors and the spawns. `curb` is the
-// roadway's edge on the car's walk side; `side` is -1 when that walk is north of the road (smaller z), 1 when south.
-type Car = Readonly<{ x: number; curb: number; side: -1 | 1; color: string }>
-
-const CAR_L = 4.8
-const CAR_W = 1.8
-
-export const cars: readonly Car[] = [
-  { x: 14, curb: 52, side: -1, color: '#6b7a6e' },
-  { x: 46, curb: 52, side: -1, color: '#8a7a5c' },
-  { x: 62, curb: 52, side: -1, color: '#5a6578' },
-  { x: 96, curb: 52, side: -1, color: '#b0a890' },
-  { x: 130, curb: 52, side: -1, color: '#7a4a3a' },
-  { x: -20, curb: 60, side: 1, color: '#5a6578' },
-  { x: 30, curb: 60, side: 1, color: '#9a9488' },
-  { x: 140, curb: 60, side: 1, color: '#6b7a6e' },
-  { x: 22, curb: 107, side: 1, color: '#8a7a5c' },
-  { x: 60, curb: 107, side: 1, color: '#4e5a52' },
-  { x: 104, curb: 107, side: 1, color: '#7a4a3a' },
-  { x: 32, curb: 13, side: 1, color: '#b0a890' },
+// Cars parked along First and Third Avenues (Second Avenue's curb vehicles live in downtown.ts), clear of the walks
+// the prologue's legs follow, the doors and the spawns. Every parked vehicle gets a winter plug-in cord and snow cap.
+const otherCars: readonly ParkedVehicle[] = [
+  { x: 22, curb: 107, side: 1, kind: 'pickup50s', color: '#8a7a5c' },
+  { x: 60, curb: 107, side: 1, kind: 'sedan50s', color: '#4e5a52' },
+  { x: 104, curb: 107, side: 1, kind: 'wagon50s', color: '#7a4a3a' },
+  { x: 32, curb: 13, side: 1, kind: 'sedan50s', color: '#b0a890' },
 ]
 
-const carZ = (c: Car): number => c.curb - c.side * (CAR_W / 2 + 0.2)
-
-const car = (c: Car): readonly Piece[] => [
-  { box: { x: c.x, z: carZ(c), w: CAR_L, d: CAR_W }, h: 0.95, y: 0.2, color: c.color, solid: true },
-  { box: { x: c.x - 0.3, z: carZ(c), w: 2.4, d: CAR_W - 0.2 }, h: 0.5, y: 1.15, color: c.color },
-]
+export const cars: readonly ParkedVehicle[] = [...secondAveVehicles, ...otherCars]
 
 // Paper birches on the riverbank between First Avenue and the water, off the float's approach.
 export const birches: readonly (readonly [number, number])[] = [
@@ -97,8 +79,8 @@ const crown = ([x, z]: readonly [number, number], stage: Stage | undefined): Pie
     ? { box: { x, z, w: 1.5, d: 1.5 }, h: 3.4, y: 2.8, color: '#6e6058', shape: 'cone' }
     : { box: { x, z, w: 3, d: 3 }, h: 3.8, y: 2.6, color: stage === 'frost' ? leaves.turned : leaves.summer, shape: 'cylinder' }
 
-// What every season has: the cars and the birch trunks.
-export const standing: readonly Piece[] = [...cars.flatMap(car), ...birches.map(trunk)]
+// What every season has beyond downtown.ts's Second Ave kit: the First/Third Ave cars and the birch trunks.
+export const standing: readonly Piece[] = [...otherCars.map(vehiclePiece), ...birches.map(trunk)]
 
 // Ice skimming the puddles on the gravel: Noble Street, the alley and the lane by the Silver Pan. It sits above the
 // roadway (0.03) and below the walks (0.06).
@@ -144,14 +126,27 @@ const roofs: readonly Piece[] = [
 const lots: Piece = { box: rect([PLAY[0], PLAY[1], 0, PLAY[3]]), h: 0.02, color: SNOW, flat: true }
 
 // Each car's cord from its grille to a plug-in post at the walk's edge.
-const cord = (c: Car): readonly Piece[] => {
-  const x = c.x + CAR_L / 2 + 0.25
+const cord = (c: ParkedVehicle): readonly Piece[] => {
+  const s = vehicleSize(c.kind)
+  const x = c.x + (c.side === -1 ? -1 : 1) * (s.l / 2 + 0.25)
   const post = c.curb + c.side * 0.4
-  const from = carZ(c)
+  const from = vehicleZ(c)
   return [
     { box: { x, z: post, w: 0.12, d: 0.12 }, h: 1.1, color: '#4a4440' },
     { box: { x, z: (from + post) / 2, w: 0.04, d: Math.abs(post - from) }, h: 0.04, y: 0.45, color: '#1e1e1e', flat: true },
   ]
+}
+
+// Snow dusting on each parked vehicle's roof in freeze-up/winter (non-solid so season never alters collision).
+const snowCap = (c: ParkedVehicle): Piece => {
+  const s = vehicleSize(c.kind)
+  return {
+    box: { x: c.x, z: vehicleZ(c), w: s.l * 0.48, d: s.w * 0.72 },
+    h: 0.06,
+    y: s.h,
+    color: SNOW,
+    flat: true,
+  }
 }
 
 // The river skimming over: shelf ice out from the bank, and pans drifting in the channel.
@@ -181,7 +176,7 @@ export const townLayer = (season: Season, clock?: Clock): readonly Piece[] => {
   return [
     ...birches.map((b) => crown(b, stage)),
     ...(reached(stage, 'frost') ? [...puddles.map(puddle), ...smoky.flatMap(smoke)] : []),
-    ...(reached(stage, 'snow') ? [lots, ...roofs, ...cars.flatMap(cord)] : []),
+    ...(reached(stage, 'snow') ? [lots, ...roofs, ...cars.map(snowCap), ...cars.flatMap(cord)] : []),
     ...(reached(stage, 'skim') ? river : []),
   ]
 }

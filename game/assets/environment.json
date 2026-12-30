@@ -138,6 +138,54 @@
         "trim": { "baseColor": [0.48, 0.43, 0.37], "roughness": 0.85, "metallic": 0 },
         "metal": { "baseColor": [0.36, 0.38, 0.39], "roughness": 0.5, "metallic": 0.7 }
       }
+    },
+    "sedan50s": {
+      "kind": "vehicle",
+      "style": "sedan",
+      "length": 4.9,
+      "width": 1.84,
+      "bodyHeight": 0.72,
+      "cabinHeight": 0.56,
+      "wheelRadius": 0.34,
+      "surfaces": {
+        "body": { "baseColor": [0.38, 0.45, 0.41], "roughness": 0.58, "metallic": 0.15 },
+        "trim": { "baseColor": [0.76, 0.73, 0.66], "roughness": 0.62, "metallic": 0.05 },
+        "metal": { "baseColor": [0.56, 0.57, 0.56], "roughness": 0.48, "metallic": 0.72 },
+        "rubber": { "baseColor": [0.16, 0.16, 0.15], "roughness": 0.9, "metallic": 0 },
+        "glass": { "baseColor": [0.08, 0.1, 0.11], "roughness": 0.15, "metallic": 0 }
+      }
+    },
+    "pickup50s": {
+      "kind": "vehicle",
+      "style": "pickup",
+      "length": 5.0,
+      "width": 1.88,
+      "bodyHeight": 0.78,
+      "cabinHeight": 0.64,
+      "wheelRadius": 0.38,
+      "surfaces": {
+        "body": { "baseColor": [0.52, 0.34, 0.28], "roughness": 0.68, "metallic": 0.12 },
+        "trim": { "baseColor": [0.46, 0.42, 0.35], "roughness": 0.85, "metallic": 0 },
+        "metal": { "baseColor": [0.46, 0.47, 0.46], "roughness": 0.52, "metallic": 0.7 },
+        "rubber": { "baseColor": [0.15, 0.15, 0.14], "roughness": 0.9, "metallic": 0 },
+        "glass": { "baseColor": [0.08, 0.1, 0.11], "roughness": 0.15, "metallic": 0 }
+      }
+    },
+    "wagon50s": {
+      "kind": "vehicle",
+      "style": "wagon",
+      "length": 5.05,
+      "width": 1.86,
+      "bodyHeight": 0.72,
+      "cabinHeight": 0.58,
+      "wheelRadius": 0.34,
+      "surfaces": {
+        "body": { "baseColor": [0.34, 0.41, 0.48], "roughness": 0.6, "metallic": 0.15 },
+        "trim": { "baseColor": [0.68, 0.64, 0.56], "roughness": 0.65, "metallic": 0.05 },
+        "metal": { "baseColor": [0.54, 0.55, 0.54], "roughness": 0.48, "metallic": 0.72 },
+        "rubber": { "baseColor": [0.16, 0.16, 0.15], "roughness": 0.9, "metallic": 0 },
+        "glass": { "baseColor": [0.08, 0.1, 0.11], "roughness": 0.15, "metallic": 0 }
+      }
     }
   }
 }
