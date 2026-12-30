@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import * as pc from 'playcanvas'
 import { MeshoptEncoder } from 'meshoptimizer'
 import type { BufferView } from './props.ts'
-import { decodeView, propUrl, spawnProp } from './props.ts'
+import { decodeView, propUrl, spawnFromAtlas, spawnProp } from './props.ts'
 
 const glbChunks = (path: string): { json: { bufferViews: BufferView[]; buffers: unknown[] }; bin: Uint8Array } => {
   const b = readFileSync(new URL(path, import.meta.url))
@@ -61,4 +61,18 @@ test('placing a prop keeps the dequantization transform on the model root', () =
 
 test('propUrl puts props under the build base', () => {
   assert.equal(propUrl('/fbx67/play/', 'crate'), '/fbx67/play/props/crate.glb')
+})
+
+test('spawnFromAtlas takes one prop out of the kit and refuses one that is not there', () => {
+  const kit = (): pc.Entity => {
+    const root = new pc.Entity('dressing')
+    for (const id of ['can', 'crate']) root.addChild(new pc.Entity(id))
+    return root
+  }
+  const asset = { name: 'atlas-dressing', resource: { instantiateRenderEntity: kit } } as unknown as pc.Asset
+  const crate = spawnFromAtlas(asset, 'crate')
+  assert.equal(crate.name, 'crate')
+  assert.ok(crate.tags.has('prop'))
+  assert.deepEqual(crate.children.map((c) => c.name), ['crate'])
+  assert.throws(() => spawnFromAtlas(asset, 'stove'), /no prop stove in atlas-dressing/)
 })

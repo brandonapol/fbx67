@@ -45,6 +45,14 @@ export const loadContainer = (app: pc.Application, url: string): Promise<pc.Asse
     app.assets.load(asset)
   })
 
+// KTX2 textures are transcoded for the GPU in a worker. lazyInit fetches these files at the first KTX2 texture, so a
+// build that ships WebP only asks for neither. The names are TRANSCODER in tools/textures.ts.
+export const basisConfig = (base: string): Readonly<{ glueUrl: string; wasmUrl: string; lazyInit: true }> => ({
+  glueUrl: `${base}basis/basis.wasm.js`,
+  wasmUrl: `${base}basis/basis.wasm.wasm`,
+  lazyInit: true,
+})
+
 export const propUrl = (base: string, id: string): string => `${base}props/${id}.glb`
 
 // A fresh root per instance: the container's own root may carry the dequantization transform, which placing the
@@ -53,5 +61,17 @@ export const spawnProp = (asset: pc.Asset, name: string): pc.Entity => {
   const root = new pc.Entity(name)
   root.tags.add('prop')
   root.addChild((asset.resource as pc.ContainerResource).instantiateRenderEntity({ castShadows: true, receiveShadows: true }))
+  return root
+}
+
+// One prop out of a shared-atlas .glb (tools/atlas.ts), by the name of its node.
+export const spawnFromAtlas = (asset: pc.Asset, id: string): pc.Entity => {
+  const kit = (asset.resource as pc.ContainerResource).instantiateRenderEntity({ castShadows: true, receiveShadows: true })
+  const piece = kit.findByName(id) as pc.Entity | null
+  if (!piece) throw new Error(`no prop ${id} in ${asset.name}`)
+  const root = new pc.Entity(id)
+  root.tags.add('prop')
+  piece.reparent(root)
+  if (piece !== kit) kit.destroy()
   return root
 }

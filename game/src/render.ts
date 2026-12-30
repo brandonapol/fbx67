@@ -9,6 +9,7 @@ import { FOV, NEAR } from './camera.ts'
 import type { Lighting, Time } from './lighting.ts'
 import type { Cast } from './characters.ts'
 import { loadCast } from './characters.ts'
+import { basisConfig } from './props.ts'
 import type { CastId } from './cast.ts'
 import { clipFor, playbackRate } from './cast.ts'
 import { armsOf } from './oneHandPose.ts'
@@ -364,6 +365,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
 
   const breath = buildBreath(app)
 
+  pc.basisInitialize(basisConfig(base))
   const cast = await loadCast(app, base)
   // One entity per cast member the player has been; only the story's pov is in the world.
   const players = new Map<CastId, pc.Entity>()
