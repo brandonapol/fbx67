@@ -4,8 +4,7 @@ import { EXTENT, GRID, SPECKS, SWARMS, WATER_Y, groundY, hash, heightmap, plants
 import { CACHE_BOX, CAMP_DRESSING, CRATES, DRESSING_KINDS, FIRE_RING, JERRY_CANS, LADDER_FOOT, MARKER_AT, STOVE_AT, TENT } from './camp.ts'
 import type { CampDressing, DressingKind } from './camp.ts'
 import type { Cast } from './characters.ts'
-import { playbackRate } from './cast.ts'
-import { CURLY_HALF_ANGLE, CURLY_RANGE, gaze } from './curly.ts'
+import { CURLY_HALF_ANGLE, CURLY_RANGE, curlyCampAnim, gaze } from './curly.ts'
 import type { Game } from './prologue.ts'
 import { curlyNow, hiding, seen } from './prologue.ts'
 import type { Season } from './owensCamp.ts'
@@ -635,7 +634,7 @@ const loadKit = (app: pc.Application, base: string): Promise<readonly [pc.Asset,
 }
 
 export type CampView = Readonly<{
-  sync: (g: Game, curly: pc.Entity | undefined, cast: Cast, cone: boolean) => void
+  sync: (g: Game, curly: pc.Entity | undefined, cast: Cast, cone: boolean, reduced?: boolean) => void
   dispose: () => void
 }>
 
@@ -757,17 +756,18 @@ export const buildCamp = (app: pc.Application, root: pc.Entity, base: string, wi
   const [m4, q, s, v] = [new pc.Mat4(), new pc.Quat(), new pc.Vec3(), new pc.Vec3()]
   const turn = new pc.Quat()
 
-  const sync = (gm: Game, curly: pc.Entity | undefined, cast: Cast, coneOn: boolean): void => {
+  const sync = (gm: Game, curly: pc.Entity | undefined, cast: Cast, coneOn: boolean, reduced = false): void => {
     const t = gm.t
     groves.forEach((gr) => {
       if (!gr.swaying) return
-      gr.plants.forEach((p, i) => writePlant(gr.data, i, p, sway(p, gr.kind, t), m4, q, s, v))
+      gr.plants.forEach((p, i) => writePlant(gr.data, i, p, reduced ? [0, 0] : sway(p, gr.kind, t), m4, q, s, v))
       gr.vb.setData(gr.data)
     })
     if (haze) {
+      const ht = reduced ? 0 : t
       SWARMS.forEach((_, sw) =>
         Array.from({ length: SPECKS }).forEach((__, i) => {
-          const [x, y, z] = speckAt(sw, i, t)
+          const [x, y, z] = speckAt(sw, i, ht)
           m4.setTranslate(x, y, z)
           haze.data.set(m4.data, (sw * SPECKS + i) * 16)
         }),
@@ -779,7 +779,8 @@ export const buildCamp = (app: pc.Application, root: pc.Entity, base: string, wi
     if (curly) {
       curly.setLocalPosition(pose.at.x, groundY(pose.at.x, pose.at.z), pose.at.z)
       curly.setLocalEulerAngles(0, (pose.heading * 180) / Math.PI, 0)
-      cast.play(curly, pose.clip, playbackRate(pose.clip, pose.speed))
+      const anim = curlyCampAnim(pose, reduced)
+      cast.play(curly, anim.clip, anim.rate)
       // His head turns ahead of his body: applied over the clip's pose, after the animation has run this frame.
       const head = headOf(curly)
       if (head && Math.abs(pose.head) > 1e-3) {

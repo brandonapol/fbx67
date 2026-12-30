@@ -9,10 +9,10 @@ import { add, angleBetween, angleTo, distance, length, move, normalize, pick, sc
 import type { Mark, SpaceId } from './levels.ts'
 import { STAIR_FOOT, flooded, occluders, solids, spaces, standAt } from './levels.ts'
 import type { Watch } from './curly.ts'
-import { CAUGHT_LINE, CAUGHT_TIME, CURLY_HALF_ANGLE, CURLY_RANGE, calm, curlyPose, gaze, listen, notice } from './curly.ts'
+import { CAUGHT_LINE, CAUGHT_TIME, CURLY_HALF_ANGLE, CURLY_RANGE, calm, curlyFirePose, curlyPose, gaze, listen, notice } from './curly.ts'
 import { groundY, surfaceAt } from './campGround.ts'
 import type { HidePose } from './camp.ts'
-import { hidePose } from './camp.ts'
+import { FIRE_RING, FIRE_SEAT, hidePose, isCover } from './camp.ts'
 import { doors, legs, spawnAt, yawOf } from './downtown.ts'
 import { jailSpot, letOut } from './jail.ts'
 import { tentSpot } from './hospital.ts'
@@ -59,8 +59,8 @@ import * as night from './survivalPlay.ts'
 import { burning, pace as footPace } from './survival.ts'
 import { COME_TO, COME_TO_FACING, CRASH_TIME, crashing, gliding, lucySeat, skipSpot as skipCrash, standOf } from './engineOut.ts'
 
-import type { Body, Motion } from './cast.ts'
-import { INDOOR_PACE, JOG_SPEED, WALK_SPEED } from './cast.ts'
+import type { Body, ClipId, Motion } from './cast.ts'
+import { INDOOR_PACE, JOG_SPEED, WALK_SPEED, clipFor, playbackRate } from './cast.ts'
 import { bodyFor } from './pov.ts'
 
 export { ROUND_TIME } from './levels.ts'
@@ -284,8 +284,19 @@ export const label = (g: Game, i: Interactable): string =>
 
 export const watchOf = (g: Game): Watch => g.watch ?? calm
 
-// Curly as the camp's watcher: where he stands and looks, and whether he is looking at all (curly.ts).
-export const curlyNow = (g: Game) => curlyPose(watchOf(g), g.t, g.pos)
+// Curly as the camp's watcher: where he stands and looks, and whether he is looking at all (curly.ts). Once Owen has
+// hidden the notes, Curly takes a coffee break seated by the fire ring.
+export const curlyNow = (g: Game) => {
+  if (g.space === 'camp' && g.hidden !== undefined) {
+    const pose = curlyFirePose(g.t, FIRE_SEAT, angleTo(FIRE_SEAT, FIRE_RING), g.pos)
+    return g.panel && g.panel.kind !== 'busted' && distance(g.pos, FIRE_SEAT) < 3.2 ? { ...pose, clip: 'sit' as const } : pose
+  }
+  const base = curlyPose(watchOf(g), g.t, g.pos)
+  if (g.space === 'camp' && g.panel && g.panel.kind !== 'busted' && distance(g.pos, base.at) < 3.2) {
+    return { ...base, heading: angleTo(base.at, g.pos), head: 0, clip: 'talk' as const, speed: 0 }
+  }
+  return base
+}
 
 export const watcher = (g: Game) => {
   const p = curlyNow(g)
@@ -515,9 +526,9 @@ const busted = (g: Game): Game => ({
 })
 
 // How Owen looks while he hides the notes at a spot (camp.ts): lifting the floorboard, up the ladder, digging.
-export const hiding = (g: Game): HidePose | undefined => {
+export const hiding = (g: Game, reduced = false): HidePose | undefined => {
   const h = g.holding
-  return g.space === 'camp' && h && isSpot(h.id) ? hidePose(h.id, h.progress / h.time) : undefined
+  return g.space === 'camp' && h && isSpot(h.id) ? hidePose(h.id, h.progress / h.time, reduced) : undefined
 }
 
 export const beingCaught = (g: Game): boolean => g.watch?.caught !== undefined
@@ -1013,7 +1024,35 @@ export const inWorld = (g: Game): boolean =>
 
 const sitting = (g: Game): boolean => riding(g.ride) || flying(g.flight) || gliding(g.crash) || g.space === 'highway' || (g.space === 'pan' && (!g.brawl || wade(g.brawl).stance === 'seated')) || (g.space === 'hotelBar' && g.bar?.song !== undefined)
 
-export const playerMotion = (g: Game): Motion => ({ speed: length(g.vel), sneaking: g.space === 'camp', activity: sitting(g) ? 'sit' : 'stand', talking: false })
+// At the survey camp Owen sneaks while moving in cover, closing in on a hide spot, or while Curly is glancing, looking
+// or alarmed; on open gravel with Curly's back turned, or once the notes are hidden, he walks normally.
+const sneakingInCamp = (g: Game): boolean => {
+  if (g.space !== 'camp' || g.hidden !== undefined) return false
+  if (isCover(g.pos)) return true
+  const w = watchOf(g)
+  const p = curlyNow(g)
+  return p.eyes || p.beat === 'glance' || w.alarm !== undefined
+}
+
+const talkingInCamp = (g: Game): boolean =>
+  g.space === 'camp' && g.panel !== undefined && g.panel.kind !== 'busted' && distance(g.pos, curlyNow(g).at) < 3.2
+
+export const playerMotion = (g: Game): Motion => ({
+  speed: length(g.vel),
+  sneaking: sneakingInCamp(g),
+  activity: sitting(g) ? 'sit' : 'stand',
+  talking: talkingInCamp(g),
+})
+
+// The clip and playback rate for the player's body, uniting camp hiding poses with normal locomotion and reduced motion.
+export const playerClip = (g: Game, reduced = false): Readonly<{ clip: ClipId; rate: number }> => {
+  const hid = hiding(g, reduced)
+  if (hid) return { clip: hid.clip, rate: hid.rate }
+  const motion = playerMotion(g)
+  const clip = clipFor(motion)
+  const rate = playbackRate(clip, motion.speed)
+  return { clip, rate: reduced && motion.speed <= 0.15 ? 0.6 : rate }
+}
 
 // How high Owen's feet are: on the plane's cabin floor in the air, on the skiff's floor while riding, else on whatever deck he stands on (the flood's porch
 // and walkway), else the ground.

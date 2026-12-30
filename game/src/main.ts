@@ -202,11 +202,13 @@ const live: {
 const applyPrefs = (): void => {
   document.body.dataset.text = live.prefs.text
   view.cone(live.prefs.cone)
+  view.reduced(reduced(live.prefs, reducedMotion.matches))
 }
 const syncStealth = mountStealth()
 const syncCold = mountCold()
 const access = (): Access => ({ reduced: reduced(live.prefs, reducedMotion.matches), contrast: live.prefs.contrast })
 applyPrefs()
+reducedMotion.addEventListener('change', applyPrefs)
 mountPrefs(
   () => live.prefs,
   (p) => {
