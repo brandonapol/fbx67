@@ -17,12 +17,13 @@ import { PORCH, WALKWAY } from './highwater.ts'
 import { LINE_Z } from './searchEli.ts'
 import type { Rect } from './downtown.ts'
 import type { Bed } from './recordings.ts'
-import { LAB } from './eielson.ts'
+import { DORM, LAB } from './eielson.ts'
 import { CRUISER } from './officerStop.ts'
 import { FIRE_AT, SPRUCE_AT, crashCues } from './engineOut.ts'
 import { cracked } from './brokenArm.ts'
 import { PLANE } from './owensCamp.ts'
 import { CHARGES_AT } from './iceJam.ts'
+import { LAMP_AT } from './rashNight.ts'
 import type { AudioKnobs } from './audioTier.ts'
 
 export type Color = 'white' | 'pink' | 'brown'
@@ -594,8 +595,25 @@ const courthouse: Soundscape = {
   ],
 }
 
+// The rash plans' nights (rashNight.ts): the bunker's bulb humming over concrete; the base in deep snow; and Cushman at
+// eleven, snow underfoot and the wind, the lamp by the alley buzzing.
+const igloo: Soundscape = {
+  ground: { surface: 'concrete', regions: [] },
+  layers: [{ kind: 'hum', bus: 'ambience', gain: 0.05, buzz: 0.2 }],
+  events: [],
+}
+const rashBarracks: Soundscape = {
+  ...airbase,
+  ground: { surface: 'snow', regions: [{ box: boxOf(DORM), surface: 'concrete' }], tempF: deepWinter },
+}
+const cushman: Soundscape = {
+  ground: { surface: 'snow', regions: [], tempF: deepWinter },
+  layers: [...wind(0.14), { kind: 'hum', bus: 'ambience', gain: 0.03, at: LAMP_AT, buzz: 0.3 }],
+  events: [],
+}
+
 // The spaces built so far. An Act 1, 2 or 3 bed joins here when its space is added to levels.ts.
-export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, records, search: slope, wreck: crash, owensCamp, curlysHangar, iceJam, hall, tollivers: icefog, winterKitchen: kitchen, barracks, post, hospital, hospitalLot: icefog, breakupTown, hotelLunch, courthouse, story }
+export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, records, search: slope, wreck: crash, owensCamp, curlysHangar, iceJam, hall, tollivers: icefog, winterKitchen: kitchen, barracks, post, hospital, hospitalLot: icefog, breakupTown, hotelLunch, courthouse, igloo, rashBarracks, cushman, story }
 
 // Curly's routine clock at the camp (curly.ts): refueling is its first beat.
 export const refueling = (t: number): boolean => beatOf(t) === 'refuel'

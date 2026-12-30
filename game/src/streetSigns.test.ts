@@ -95,7 +95,7 @@ test('the posts are solid and stand in all four downtown spaces; the blades sit 
     assert.ok(!b.solid && (b.y ?? 0) + b.h <= POST_H)
     assert.ok(BLADE_Y[i]! > WATER_Y && BLADE_Y[i]! > FLOOD_LEVEL, 'blades sit above flood water')
   })
-  assert.deepEqual([...SIGN_SPACES], ['downtown', 'flood', 'line', 'street'])
+  assert.deepEqual([...SIGN_SPACES], ['downtown', 'flood', 'line', 'street', 'cushman'])
   SIGN_SPACES.forEach((id) => {
     assert.ok(hasStreetSigns(id), `${id} hasStreetSigns`)
     streetSigns.forEach((p) => assert.ok(spaces[id].props.includes(p), `${id} includes street sign prop`))

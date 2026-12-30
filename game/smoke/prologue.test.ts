@@ -529,7 +529,7 @@ starts.forEach((s) =>
       const g = await game(page)
       assert.equal(g.story.scene, s.scene)
       assert.equal(g.space, poses[s.pose].space)
-      if (g.space === 'story') {
+      if (g.space === 'story' || s.menu) {
         assert.equal(g.panel?.kind, 'story')
         assert.equal(await page.locator('#panel-title').textContent(), g.panel.title)
         // In a space the player is on their feet, or reads the scene and closes it (Lucy's search, the Chiefs meeting).
@@ -579,6 +579,24 @@ test('the hotel bar renders inside its budget', { timeout: 300000 }, async () =>
     await frames(page, START_FRAMES)
     await page.evaluate(() => (window as any).__prologue.record(false))
     await capture(page, 'hotelBar')
+    assert.deepEqual(errors, [])
+  } finally {
+    await collect(page)
+    await opened.close()
+  }
+})
+
+// Cushman Street (rashNight.ts) is reached mid-scene during the safe plan: the probe puts Wade on the walk to sample it,
+// so the prologue run's budget covers it.
+test('Cushman Street renders inside its budget', { timeout: 300000 }, async () => {
+  const opened = await open()
+  const { page, errors } = opened
+  try {
+    await page.evaluate(() => (window as any).__prologue.visit('cushman'))
+    assert.equal((await game(page)).space, 'cushman')
+    await page.evaluate(() => (window as any).__prologue.record(true))
+    await frames(page, START_FRAMES)
+    await page.evaluate(() => (window as any).__prologue.record(false))
     assert.deepEqual(errors, [])
   } finally {
     await collect(page)

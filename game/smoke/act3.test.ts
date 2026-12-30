@@ -10,7 +10,8 @@ import { stallContext, stallMessage } from './stall.ts'
 // Act 3's smoke run, its own job beside Act 2's (make test/game/smoke/act3): from where the Act 2 run reaches Act 3 to
 // Act 4's first scene, in headless Chromium, every choice the first. At the start of each beat (each place the story
 // moves to) it captures the frame of the space it plays in, in each moral-weather band, into
-// game/smoke/baselines/act3. The search plays on its slope (`search`), Wade on skis; the long night plays as its panel
+// game/smoke/baselines/act3. The search plays on its slope (`search`), Wade on skis, and
+// the safe down Cushman Street (`cushman`), out of the patrol car's headlights; the long night plays as its panel
 // over the story backdrop. The run also visits each Act 3 space from the Act 3 start and samples it against
 // docs/perf.md. act3Plan.test.ts proves the same steps headless.
 
@@ -29,7 +30,7 @@ const VISIT_FRAMES = 40
 const where = (p: Page): Promise<string> =>
   p.evaluate(() => {
     const g = (window as any).__prologue.game()
-    return JSON.stringify([g.story.scene, g.space, g.panel?.title, g.panel?.buttons.length, g.home?.writing !== undefined, g.home?.page?.length, g.holding?.id, g.look, g.path.length, g.night?.doing?.verb, g.night?.run.carried.signal, g.arm?.beat])
+    return JSON.stringify([g.story.scene, g.space, g.panel?.title, g.panel?.buttons.length, g.home?.writing !== undefined, g.home?.page?.length, g.holding?.id, g.look, g.path.length, g.night?.doing?.verb, g.night?.run.carried.signal, g.arm?.beat, g.rashNight?.phase, g.rashNight?.made, g.rashNight?.cased.length])
   })
 
 const changed = async (p: Page, from: string, what: string): Promise<void> => {

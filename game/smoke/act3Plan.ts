@@ -8,6 +8,7 @@ import { REACH, REACH_AT, playing, timeOf } from '../src/brokenArm.ts'
 import { skiTarget } from '../src/skiBot.ts'
 import { nextSpot, wayTo } from '../src/digBot.ts'
 import { nextWreckSpot, wayToWreck } from '../src/wreckBot.ts'
+import { rashNext } from '../src/rashBot.ts'
 import { available, focus } from '../src/prologue.ts'
 import { yawTo } from './act1Plan.ts'
 import type { Step } from './act2Plan.ts'
@@ -24,7 +25,7 @@ export const NIGHT_WAIT = 1
 // next (survivalPlay.ts, nextPress) as that button's key, or a wait while it lets the night run (to the end of the task
 // under way); and on skis, steering for the next point along the route (skiBot.ts). The run still takes every first
 // choice: fire first, smoke, and the ridge. The crash before the night plays out: a wait to its end, nothing in it is
-// played (engineOut.ts). So do Wade's fall at the wreck and the splint (brokenArm.ts).
+// played (engineOut.ts). So do Wade's fall at the wreck and the splint (brokenArm.ts). On a rash plan it is the plan's own player (rashBot.ts).
 export const nextStep = (g: Game): Step => {
   if (g.crash !== undefined) return { kind: 'wait', seconds: Math.max(CRASH_TIME - g.crash, 1 / 30) }
   if (playing(g.arm)) return { kind: 'wait', seconds: Math.max(timeOf(g.arm.beat) - g.arm.t, 1 / 30) }
@@ -37,6 +38,7 @@ export const nextStep = (g: Game): Step => {
     const to = skiTarget(g.ski.route, g.pos)
     return { kind: 'steer', x: to.x, z: to.z, getUp: false }
   }
+  if (g.rashNight && !g.panel) return rashNext(g)
   // At Owen's camp Lucy walks the camp's ways (digBot.ts) to the first choice's spot, the stove; after a wrong dig to
   // the spot the letter names; then back to Jake.
   if (g.space === 'owensCamp' && !g.panel && !g.holding) {
@@ -84,7 +86,8 @@ export const slungPoses = ['sling', 'sling_smoke'] as const
 export const ACT4_FIRST: SceneId = 'a4_news'
 
 // The Act 3 spaces are levels.ts's spaces of that act. The crash and the long night play on the wreck's hillside
-// (`wreck`, engineOut.ts), the search's ridge on its slope (`search`, skiing.ts); the rest of the act plays as panels
+// (`wreck`, engineOut.ts), the search's ridge on its slope (`search`, skiing.ts), and the safe in the
+// munitions bunker, the barracks and on Cushman Street (rashNight.ts); the rest of the act plays as panels
 // over the story backdrop, and its beats are its places
 // (act2Plan.ts, isBeat). A space built for an Act 3 place joins this list, the run visits it, and docs/perf.md budgets
 // it.
@@ -105,10 +108,13 @@ export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   post: 'post',
   hospital: 'hospital',
   hospitalLot: 'hospitalLot',
+  igloo: 'igloo',
+  rashBarracks: 'rashBarracks',
+  cushman: 'cushman',
 }
 
-// The beats of the run, in order: the first scene at each place on the path, and a3_hangar again in Curly's hangar
-// once Mama's letter at the desk finishes writing.
+// The beats of the run, in order: the first scene at each place on the path, by its beat's name (act2Plan.ts, beatName),
+// including a3_hangar in Curly's hangar and the safe's spaces.
 export const act3Beats: readonly string[] = [
   'a3_camp',
   'a3_crash',
@@ -120,6 +126,8 @@ export const act3Beats: readonly string[] = [
   'a3_eli',
   'a3_rash',
   'a3_rash_safe',
+  'a3_rash_safe_rashBarracks',
+  'a3_rash_safe_cushman',
   'a3_confession_safe',
   'a3_joan',
 ]

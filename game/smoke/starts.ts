@@ -4,9 +4,10 @@ import type { SceneId } from '../../text-game/src/types.ts'
 // samples and captures frame `<scene>.png` from the probe pose named `pose`. A later act ticket adds its scene here.
 // A start whose scene has a space puts the player in it with no panel, or with only its scene's text to put away (the
 // Chiefs meeting's hall); one without shows its menu over `story`.
+// `menu` marks one whose scene's menu comes up in its space (Lucy on Cushman Street, at the end of a rash plan).
 // `also` names more poses captured from the same start, each as frame `<pose>.png` (the knot close-up at the cabin, in
 // each moral-weather band).
-export type Start = Readonly<{ scene: SceneId; path: string; pose: string; also?: readonly string[] }>
+export type Start = Readonly<{ scene: SceneId; path: string; pose: string; menu?: true; also?: readonly string[] }>
 
 export const starts: readonly Start[] = [
   { scene: 'a1_flood', path: '1,1,1,1,1,1', pose: 'line' },
@@ -50,8 +51,10 @@ export const starts: readonly Start[] = [
     pose: 'curlysHangar',
     also: ['lineMatch', 'lineMatch_dusk', 'lineMatch_night'],
   },
-  // The same path to the rash plans, and on to Lucy's confession outside Tolliver's office, in her kitchen, and to
-  // walking away and turning on her: the starts the prologue run samples the confession's spaces from (confession.ts).
+  // The same path to the rash plans (rashNight.ts), and on to Lucy's confession outside Tolliver's office, in her kitchen,
+  // and to walking away and turning on her (confession.ts).
+  { scene: 'a3_rash_safe', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'igloo' },
+  { scene: 'a3_rash_none', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,4', pose: 'bunk' },
   { scene: 'a3_confession_safe', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'tollivers' },
   { scene: 'a3_confession_none', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1', pose: 'winterKitchen' },
   { scene: 'a3_walk', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2', pose: 'barracks' },

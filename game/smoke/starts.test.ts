@@ -12,6 +12,8 @@ test('each smoke start reaches its scene, every act has one, in a space its pose
     assert.equal(g.story.scene, s.scene, s.path)
     assert.equal(g.panel?.kind === 'error', false, s.scene)
     assert.equal(poses[s.pose]?.space, g.space, `${s.scene} starts in ${g.space}, pose ${s.pose} is not for it`)
+    if (g.space === 'story' || s.menu) assert.equal(g.panel?.kind, 'story', `${s.scene}: a menu only over the story backdrop, or where the start says so`)
+    else if (g.panel) assert.deepEqual(g.panel.buttons.map((b) => b.id), ['close'], `${s.scene}: a panel in a space only shows its scene text`)
     ;(s.also ?? []).forEach((p) => assert.equal(poses[p]?.space, g.space, `${s.scene}: pose ${p} is not for ${g.space}`))
   })
   assert.deepEqual(
@@ -30,11 +32,13 @@ test('every Act 1 space has a smoke start that opens in it', () => {
 })
 
 // Regression: the wreck (engineOut.ts) had no start, and the prologue run failed with "wreck: no frames recorded". Each
-// Act 3 space needs a start that opens in it.
+// Act 3 space needs a start that opens in it, except Cushman (rashNight.ts), which is reached mid-scene during the safe
+// plan and visited by the probe in prologue.test.ts.
+const ACT3_VISITED: readonly string[] = ['cushman']
 test('every Act 3 space has a smoke start that opens in it', () => {
   const opened = new Set(starts.map((s) => startFrom(`#path=${s.path}`, '').space))
   Object.values(spaces)
-    .filter((sp) => sp.act === 'Act 3: Deep Winter')
+    .filter((sp) => sp.act === 'Act 3: Deep Winter' && !ACT3_VISITED.includes(sp.id))
     .forEach((sp) => assert.ok(opened.has(sp.id), `${sp.id} has no start`))
 })
 

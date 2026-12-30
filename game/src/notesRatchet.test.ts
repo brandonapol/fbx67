@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { missions } from '../../text-game/src/missions.ts'
-import { ACTS, LETTER, NIGHT, RASH, TRAIL, WRECK, engineSenders, failures, keyAct, parseAllowlist, storyNotes, walk } from './notesRatchet.ts'
+import { ACTS, LETTER, NIGHT, PLAN, RASH, TRAIL, WRECK, engineSenders, failures, keyAct, parseAllowlist, storyNotes, walk } from './notesRatchet.ts'
 
 const ALLOWLIST = 'game/notes-allowlist.txt'
 
@@ -182,4 +182,13 @@ test('the engine sends both theWreck notes on the wreck’s hillside, and withou
   assert.ok(viaWreck.every((s) => s.space === 'wreck'), 'on the wreck’s hillside')
   const lost = new Set(engineSenders(stops, (_space, spot) => spot === WRECK).map((s) => s.key))
   assert.deepEqual([...failures({ story, sent: lost, allowed })].sort(), wreck.map((k) => `${k}: on a story menu, but no engine path sends it`))
+})
+
+test('the engine sends the rash plans it plays, staying out of it and the safe, and without the plans each one fails', () => {
+  const plans = ['theRashPlan:safe', 'theRashPlan:stayedOut']
+  const prompt = stops.filter((s) => s.state.scene === 'a3_rash')
+  assert.deepEqual([...new Set(engineSenders(prompt).filter((s) => s.spot === PLAN).map((s) => s.key))].sort(), plans)
+  const without = new Set(engineSenders(prompt, (_space, spot) => spot === PLAN).map((s) => s.key))
+  const lost = new Set([...sent].filter((k) => !k.startsWith('theRashPlan:') || without.has(k)))
+  assert.deepEqual([...failures({ story, sent: lost, allowed })].sort(), plans.map((k) => `${k}: on a story menu, but no engine path sends it`))
 })
