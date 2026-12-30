@@ -222,7 +222,8 @@ near the last known heading. Playing Wade, two-handed.
   rules count as wet), and the space's props (`searchSpace`). `game/src/skiView.ts` draws the slope. The headless
   test skis both routes and checks the story lands where `sendMission` and the `--choices` path do.
 - **Wired.** The search has its own space, `search` (`levels.ts`, `searchSpace`), its bed is `slope`
-  (`soundscape.ts`) and `render.ts` draws its ground with `buildSlope`. The `a3_search` prompt plays as its menu on the
+  (`soundscape.ts`) and `render.ts` draws its ground with `buildSlope` and its distant horizon with `buildSkyline`
+  (`skyline.ts`, `skiView.ts`, two-pass layer order per `docs/art/README.md` "Beyond the play area"). The `a3_search` prompt plays as its menu on the
   slope; picking a route puts Wade on skis where the team split (`Game.ski`, `setOff`), and a link straight to a route
   scene starts him there (`routeOf`). Each frame `skiFrame` moves him by the walk's input against the space's solids,
   `footY` is the slope's height, and the top of the slope sends `ARRIVE_NOTE`; the wreck then plays over the story

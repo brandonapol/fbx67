@@ -21,7 +21,8 @@ import { OFFICER, placed } from './barfight.ts'
 import type { CampView } from './campView.ts'
 import { buildCamp } from './campView.ts'
 import { SEASON as CAMP_WINTER } from './owensCamp.ts'
-import { buildSlope } from './skiView.ts'
+import type { SkylineView } from './skiView.ts'
+import { buildSkyline, buildSlope } from './skiView.ts'
 import { boatIn } from './cabinRide.ts'
 import { CRUISER_HULL, LIGHT_BAR, TRUCK_HULL, barnetteAt, cruiserAt, lightColor, truckAt } from './roadsideStop.ts'
 import { closeUp } from './knot.ts'
@@ -288,6 +289,8 @@ type Built = Readonly<{
   figures: ReadonlyMap<string, pc.Entity>
   // The survey camp's terrain, plants, structures and Curly at work (campView.ts).
   camp?: CampView
+  // The distant skyline shell rendered on its own background layer before the world (skyline.ts, skiView.ts).
+  skyline?: SkylineView
   rain: readonly pc.Entity[]
   // The rain falls in a box that goes where the player goes, so it is overhead anywhere in a town-sized space.
   rainRoot: pc.Entity
@@ -337,8 +340,22 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   app.setCanvasResolution(pc.RESOLUTION_AUTO)
   window.addEventListener('resize', () => app.resizeCanvas())
 
+  // Two-pass layer order (docs/art/README.md, "Beyond the play area"): skybox, then the distant skyline shell (drawn
+  // back-to-front without writing depth), then the world pass so playable geometry always draws cleanly in front.
+  const layers = app.scene.layers
+  const skyboxLayer = layers.getLayerById(pc.LAYERID_SKYBOX)!
+  const skylineLayer = new pc.Layer({ name: 'Skyline', opaqueSortMode: pc.SORTMODE_MANUAL })
+  layers.removeOpaque(skyboxLayer)
+  layers.insertOpaque(skyboxLayer, 0)
+  layers.insertOpaque(skylineLayer, 1)
+
   const camera = new pc.Entity('camera')
-  camera.addComponent('camera', { fov: FOV, nearClip: NEAR, farClip: FAR_CLIP })
+  camera.addComponent('camera', {
+    fov: FOV,
+    nearClip: NEAR,
+    farClip: FAR_CLIP,
+    layers: [pc.LAYERID_WORLD, pc.LAYERID_DEPTH, pc.LAYERID_SKYBOX, skylineLayer.id, pc.LAYERID_UI, pc.LAYERID_IMMEDIATE],
+  })
   app.root.addChild(camera)
 
   // HDR scene, ACES tonemapping, a little bloom on emissives and the sun, then the grade and vignette per band.
@@ -388,6 +405,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   const light = (l: Lighting, space: Space): void => {
     applyLighting(app, sun, lamp, frame, l, !space.interior)
     if (camera.camera) camera.camera.farClip = farClipFor(l)
+    state.built?.skyline?.setLighting(l)
   }
 
   const build = (g: Game, t: Time): Built => {
@@ -420,6 +438,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const roadside = space.id === 'highway' ? buildRoadside(root) : undefined
     const debris = space.id === 'line' ? DEBRIS.map((d) => [floating(root, d), d] as const) : []
     const l = flightLight(lighting(space.id, t.season, weather(g.story), t.clock), g.flight)
+    const skyline = space.id === 'search' ? buildSkyline(app, root, skylineLayer, l) : undefined
     const rainRoot = new pc.Entity('rain')
     root.addChild(rainRoot)
     const rain = l.rain
@@ -432,7 +451,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       : []
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, rain, rainRoot, boat, plane, roadside, debris, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen }
+    return { id: space.id, root, figures, camp, skyline, rain, rainRoot, boat, plane, roadside, debris, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -452,6 +471,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   const place = (shot: Shot): void => {
     camera.setPosition(shot.eye[0], shot.eye[1], shot.eye[2])
     camera.lookAt(shot.at[0], shot.at[1], shot.at[2])
+    state.built?.skyline?.sync(shot.eye)
   }
 
   // The breath leaves the player's mouth: at the model's head, which leans and crouches with its clip, or under the eyes
@@ -626,6 +646,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     else {
       camera.setPosition(cam.eye[0], cam.eye[1], cam.eye[2])
       camera.lookAt(cam.target[0], cam.target[1], cam.target[2])
+      b.skyline?.sync(cam.eye)
     }
     breathe(g, cold, player)
   }
