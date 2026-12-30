@@ -137,10 +137,10 @@ capture/cutscene: build/game ## Capture a storyboard contact sheet PNG for a cut
 generate/routes: ## Regenerate golden transcripts and the matrix summary
 	cd $(TEXT) && npm run -s golden
 
-generate/characters: ## Rebuild game/public/characters from game/assets/characters.json (TEXTURES=ktx2 for KTX2)
+generate/characters: ## Rebuild game/public/characters from game/assets/characters.json (TEXTURES=webp for WebP)
 	cd $(GAME) && NODE_USE_ENV_PROXY=1 node tools/characters.ts
 
-generate/assets: ## Rebuild game/public/props (CC0 props, procedural buildings) from game/assets/environment.json (TEXTURES=ktx2 for KTX2)
+generate/assets: ## Rebuild game/public/props (CC0 props, procedural buildings) from game/assets/environment.json (TEXTURES=webp for WebP)
 	cd $(GAME) && NODE_USE_ENV_PROXY=1 node tools/assets.ts
 
 generate/audio: ## Rebuild game/public/audio and game/src/takes.ts from the CC0 freesound recordings in game/tools/audio.ts (needs ffmpeg)

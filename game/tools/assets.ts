@@ -43,9 +43,10 @@ const cacheDir = join(here, '..', '.cache', 'assets')
 const outDir = join(here, '..', 'public', 'props')
 const API = 'https://api.polyhaven.com/files/'
 
-// Prop textures stay at their 1k source size (hero-prop density, 512 px/m or more on a 1 m prop); tiling
-// architecture materials drop to 512 px, about 330 px/m on the 1.57 m siding tile (target 256 px/m).
-const PROP_TEXTURE = MAX_EDGE.prop
+// Hero prop albedo stays at 1k (512 px/m or more on a 1 m prop); normal and ARM maps drop to 512 px UASTC+zstd so
+// each prop stays under its 1 MB ceiling. Tiling architecture materials stay at 512 px (~330 px/m on 1.57 m siding).
+const PROP_COLOR = MAX_EDGE.propColor
+const PROP_DATA = MAX_EDGE.propData
 const TILING_TEXTURE = MAX_EDGE.tiling
 
 const format = formatFromEnv()
@@ -127,7 +128,10 @@ const prop = async (id: string, p: Prop): Promise<Row> => {
   const started = performance.now()
   const src = await fetchModel(p)
   const doc = await io.read(src.path)
-  await doc.transform(textureCompress({ encoder: sharp, targetFormat: stillFormat(format), resize: [PROP_TEXTURE, PROP_TEXTURE] }))
+  await doc.transform(
+    textureCompress({ encoder: sharp, targetFormat: stillFormat(format), resize: [PROP_DATA, PROP_DATA], slots: /^(?!(baseColor|emissive))/ }),
+    textureCompress({ encoder: sharp, targetFormat: stillFormat(format), resize: [PROP_COLOR, PROP_COLOR], slots: /^(baseColor|emissive)/ }),
+  )
   return finish(id, `CC0 ${p.asset}`, doc, src.bytes, started)
 }
 
