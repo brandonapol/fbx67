@@ -322,6 +322,23 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   boots: [on(STAIR_X + 0.35, STAIR_FOOT_Z + TREAD * 1.5, 0.14, 0.3, RISE * 2, 0.32, '#1e1e1c'), on(STAIR_X + 0.15, STAIR_FOOT_Z + TREAD * 1.5, 0.14, 0.3, RISE * 2, 0.32, '#1e1e1c')],
 }
 
+// The room itself, wet or dry: the walls, Second Avenue through the door, the big furniture and the window.
+export const room: readonly Prop[] = [
+  wall(-(W / 2 + DOOR / 2) / 2, -D / 2, W / 2 - DOOR / 2, 0.3, plaster),
+  wall((W / 2 + DOOR / 2) / 2, -D / 2, W / 2 - DOOR / 2, 0.3, plaster),
+  wall(0, D / 2, W, 0.3, plaster),
+  wall(-W / 2, 0, 0.3, D, plaster),
+  wall(W / 2, 0, 0.3, D, plaster),
+  // Second Avenue through the open door, so the room does not end in black.
+  { box: { x: 0, z: -D / 2 - 0.6, w: DOOR + 0.6, d: 0.6 }, h: 0.02, color: '#6c665a', flat: true },
+  // The public counter, the shelves the ledgers came off, a file cabinet, the clerk's desk behind the counter.
+  { box: { x: -2.1, z: 0.6, w: 7.2, d: 0.7 }, h: 1.05, color: oak, solid: true, occludes: true },
+  { box: { x: -5.6, z: 1.5, w: 0.5, d: 5.4 }, h: 2.4, color: '#4e3f2c', solid: true, occludes: true },
+  { box: { x: 1.0, z: 3.9, w: 0.9, d: 0.7 }, h: 1.4, color: '#6e706a', solid: true },
+  { box: { x: -2.5, z: 2.8, w: 1.6, d: 0.8 }, h: 0.76, color: '#4e3826', solid: true },
+  ...stair,
+]
+
 const figures: readonly Figure[] = [
   { id: 'lucy', at: LUCY_AT, facing: -1.3, coat: '#6a3b33', skin: '#a8754f', hair: '#16130f', height: 1.62 },
   { id: 'eli', at: vec(-1.8, -3.6), facing: 1.37, coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76 },

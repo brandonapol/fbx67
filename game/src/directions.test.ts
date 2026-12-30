@@ -90,7 +90,7 @@ test('at the Major\'s office the way to the photo lab is given on the base chart
   const v = visit(startFrom('#path=1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1', ''))
   assert.equal(place(v.game.story), 'majorsOffice')
   assert.equal(asked(v.game.story), 'photoLab')
-  assert.equal(directions(v, vec(0, 0)), 'Photo lab? Off the gate road, between Dorm Street and Flight Line Road. Head south.')
+  assert.equal(directions(v, v.game.pos), 'Photo lab? Off the gate road, between Dorm Street and Flight Line Road. Head south.')
 })
 
 test('indoors the speaker gives the way from the door of the building they are in', () => {

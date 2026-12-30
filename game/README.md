@@ -23,8 +23,8 @@ figure leaves the world with the prologue.
 
 `src/router.ts` decides where each scene plays from the story's `place(state)` and the act it belongs to: a place with
 a space puts the player in it. A scene with no space in the act the player is in (the float dock) shows its menu as a
-panel over the current space, each option a note button. A scene with no space in another act (Act 2's first scene,
-reached from an Act 1 space) hands off to the text build at the path, so a later act never plays as panels over an
+panel over the current space, each option a note button. A scene with no space in another act
+(reached from a space of the act before) hands off to the text build at the path, so a later act never plays as panels over an
 earlier act's space. A new space
 declares its `act` and `place` in `src/levels.ts` and takes over its scenes.
 

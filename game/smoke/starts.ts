@@ -16,7 +16,7 @@ export const starts: readonly Start[] = [
   { scene: 'a1_lucy', path: '1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'office' },
   { scene: 'a1_barfight', path: '1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'pan' },
   { scene: 'a1_tank', path: '1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'cell' },
-  { scene: 'a2_major', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1', pose: 'story' },
+  { scene: 'a2_major', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1', pose: 'major' },
   // The photo lab refused, straight on to Lucy's kitchen: the start the prologue run samples the kitchen from.
   { scene: 'a2_hotel', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3', pose: 'kitchen' },
   // On from the kitchen to the Chiefs meeting: the start the prologue run samples the hall from (chiefsMeeting.ts).
@@ -51,6 +51,9 @@ export const starts: readonly Start[] = [
     pose: 'curlysHangar',
     also: ['lineMatch', 'lineMatch_dusk', 'lineMatch_night'],
   },
+  // Lucy let go from the land office (the Major's cabinet refused, so she went herself; actTransitions.ts): the start the
+  // prologue run samples that room from.
+  { scene: 'a2_let_go', path: '1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,2,1,1,2,1,2,1', pose: 'letGo' },
   // The same path to the rash plans (rashNight.ts), and on to Lucy's confession outside Tolliver's office, in her kitchen,
   // and to walking away and turning on her (confession.ts).
   { scene: 'a3_rash_safe', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'igloo' },

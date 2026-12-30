@@ -43,8 +43,8 @@ export const ACT2_PATH = '1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1'
 
 export const ACT3_FIRST: SceneId = 'a3_camp'
 
-// The Act 2 spaces are levels.ts's spaces of that act. The photo lab and its records room route to the Eielson blockout
-// (photoLab.ts), Lucy's kitchen to its room (kitchen.ts), the bush strip, the Pan's booth and the base hangar's door
+// The Act 2 spaces are levels.ts's spaces of that act. The Major's office, the photo lab and its records room route to the Eielson
+// blockout (eielson.ts, photoLab.ts), Lucy's kitchen to its room (kitchen.ts), the bush strip, the Pan's booth and the base hangar's door
 // to theirs (bushStrip.ts), the café's gossip visits to the café (dottiesCafe.ts), the officer's stop to Second
 // Avenue outside it (officerStop.ts), Lucy's after-hours search to the land office (recordsSearch.ts), and a2_heat to the highway (roadsideStop.ts); the rest of the act plays as panels over the story
 // backdrop, and the run also visits each space from the Act 2 start to sample it.
@@ -79,6 +79,7 @@ export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   street: 'street',
   hall: 'hall',
   records: 'records',
+  letGo: 'letGo',
 }
 
 // The beats of the run, in order: the first scene at each place on the path, the photo lab again on the base, and

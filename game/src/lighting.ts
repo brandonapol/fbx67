@@ -212,6 +212,8 @@ const indoorLamp: Readonly<Partial<Record<SpaceId, Lamp>>> = {
   office: { color: '#cfd6dc', intensity: 1.5, range: 13, at: [0.5, 2.6, -3.5] },
   // The land office after hours (recordsSearch.ts): the lights off, the streetlight through the front window.
   records: { color: '#ffb066', intensity: 0.8, range: 8, at: [2.6, 1.9, -3.2] },
+  // The land office in November, the power back (actTransitions.ts).
+  letGo: { color: '#ffd9a0', intensity: 1.9, range: 13, at: [0, 2.6, 2.0] },
   // Lucy's kitchen: the bulb over her table.
   kitchen: { color: '#ffb877', intensity: 1.8, range: 9, at: [0.6, 2.3, 0.6] },
   // The same bulb the night she brings Wade in out of the cold, and the light over Barnette's desk (confession.ts).
