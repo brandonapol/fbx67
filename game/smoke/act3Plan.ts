@@ -58,6 +58,12 @@ export const ACT3_FIRST: SceneId = 'a3_camp'
 
 export const ACT3_PATH = Array.from({ length: 47 }, () => 1).join(',')
 
+// The same path on past the fall at the wreck, where the story has Wade one-handed (oneHandPose.ts), and the poses that
+// show it.
+export const SLUNG_PATH = Array.from({ length: 55 }, () => 1).join(',')
+
+export const slungPoses = ['sling', 'sling_smoke'] as const
+
 export const ACT4_FIRST: SceneId = 'a4_news'
 
 // The Act 3 spaces are levels.ts's spaces of that act. The crash and the long night play on the wreck's hillside

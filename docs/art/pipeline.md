@@ -229,6 +229,8 @@ The core cast and the first nine clips cost about 215 credits.
 - Seats are placed by hand in each space. The seated hips sit 0.25–0.36 m behind the figure's root (Hank 0.27,
   Curly and Owen 0.31, Wade 0.36), with the `Hips` joint at 0.58–0.66 m (Hank lowest), so one chair height does not
   fit every rig. Placing chairs from these offsets is a follow-up (#62).
+- Wade one-handed (Act 3 on) is not a set of clips: `game/src/slingRig.ts` holds his right arm in the sling over every
+  clip, and poses his left hand for a door and a cigarette.
 - Clips are generic library motion. Character-specific gestures (Curly's bowline, Wade's guitar) need new clips.
 - Locomotion picks one clip per speed band (`clipFor` in `game/src/cast.ts`), not a blend tree: walk (or sneak)
   up to 2.45 m/s, jog to 4.4 m/s, run above. Owen walks at 1.4 m/s, walks briskly indoors at 1.8 and jogs
