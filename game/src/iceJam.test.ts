@@ -5,9 +5,13 @@ import { iceJam as iceJamOutcome } from '../../text-game/src/logic.ts'
 import type { SceneId, State } from '../../text-game/src/types.ts'
 import {
   AFTERMATH_SPOT,
+  BANK_FLORA,
   BLUFF_SPOT,
   CHARGES_SPOT,
+  CUTBANK_SNAGS,
   CUTBANK_SPOT,
+  FUSE_TIP,
+  ICE_JAM_MATERIALS,
   ICE_JAM_SCENES,
   JAM_SPOT,
   JUMP_LAND,
@@ -15,8 +19,13 @@ import {
   LOGS_LAND,
   LOGS_SPOT,
   MAJOR_SPOT,
+  MELTWATER_PUDDLES,
   SATCHEL_SPOT,
+  TILTED_SLABS,
+  fuseEmber,
   iceJam,
+  pieces,
+  riverDrift,
 } from './iceJam.ts'
 import { present, spaces, standAt } from './levels.ts'
 import { lightingFor, timeOf } from './lighting.ts'
@@ -236,4 +245,97 @@ test('notesRatchet discovers all 17 breakup ice-jam note senders in the iceJam s
   const iceStops = walkRatchet().filter((s) => ICE_JAM_SCENES.includes(s.state.scene))
   const senders = engineSenders(iceStops).filter((s) => s.space === 'iceJam')
   assert.deepEqual([...new Set(senders.map((s) => s.key))].sort(), expected)
+})
+
+const luma = (hex: string): number => {
+  const n = parseInt(hex.slice(1), 16)
+  return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
+}
+
+const saturation = (hex: string): number => {
+  const n = parseInt(hex.slice(1), 16)
+  const r = ((n >> 16) & 255) / 255
+  const g = ((n >> 8) & 255) / 255
+  const b = (n & 255) / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  return max === 0 ? 0 : (max - min) / max
+}
+
+test('breakup ice-jam materials obey matte roughness, zero plastic sheen, shadow floor >= 16, and desaturated palette', () => {
+  const entries = Object.entries(ICE_JAM_MATERIALS)
+  for (const [name, spec] of entries) {
+    assert.ok(spec.roughness >= 0.3, `${name} roughness ${spec.roughness} avoids plastic sheen (>= 0.3)`)
+    if (name !== 'brassCap') {
+      assert.equal(spec.metalness, 0, `${name} is dielectric (metalness 0)`)
+      assert.ok(spec.roughness >= 0.45, `${name} matte/weathered roughness ${spec.roughness} >= 0.45`)
+    } else {
+      assert.ok(spec.metalness > 0.5, 'bare brass blasting cap carries metallic sheen')
+    }
+    assert.ok(luma(spec.color) >= 16, `${name} color ${spec.color} respects shadow floor >= 16`)
+    assert.ok(saturation(spec.color) <= 0.7, `${name} color ${spec.color} stays grounded (<= 70% HSV saturation)`)
+  }
+  assert.ok(luma(iceJam.ground) >= 16, 'river ground respects shadow floor >= 16')
+  for (const p of MELTWATER_PUDDLES) {
+    assert.ok(luma(p.color) >= 16, `puddle ${p.color} respects shadow floor >= 16`)
+  }
+})
+
+test('breakup ice-jam dressing includes tilted pressure slabs, meltwater puddles, cutbank snags, flora, and enriched charges', () => {
+  assert.ok(TILTED_SLABS.length >= 10, 'tilted pressure slabs frame the jam')
+  assert.ok(
+    TILTED_SLABS.every((s) => Math.abs(s.pitch) > 0.05 || Math.abs(s.roll) > 0.05),
+    'every tilted pressure slab carries visible breakup tilt',
+  )
+  assert.ok(MELTWATER_PUDDLES.length >= 6, 'dark meltwater puddles break up the ice pans')
+  assert.ok(
+    MELTWATER_PUDDLES.every((p) => standAt(spaces.iceJam, vec(p.x, p.z)) > 0),
+    'every meltwater puddle sits over a walkable ice pan deck',
+  )
+  assert.ok(CUTBANK_SNAGS.length >= 4, 'weathered driftwood snags dress the cutbank and lead')
+  assert.ok(
+    BANK_FLORA.some((f) => f.kind === 'spruce') && BANK_FLORA.some((f) => f.kind === 'willow'),
+    'north bank carries both frost-heaved spruce and willow silhouettes',
+  )
+  assert.ok(
+    BANK_FLORA.every((f) => Math.abs(f.lean) > 0.02),
+    'north bank trees carry frost-heaved lean',
+  )
+  // Dynamite crate, cleats, 3 bundled sticks, twine, brass cap, safety fuse segments, and lit ember/smoke.
+  assert.ok(pieces.charges.length >= 12, 'dynamite crate, bundled sticks, cap, safety fuse, and ember are modeled')
+  assert.ok(
+    pieces.charges.some((p) => p.shape === 'cylinder' && p.color === ICE_JAM_MATERIALS.brassCap.color),
+    'brass blasting cap is visible',
+  )
+  assert.ok(
+    pieces.charges.some((p) => p.while === 'fuseLit' && p.glow),
+    'lit fuse ember prop is gated by fuseLit',
+  )
+  assert.ok(FUSE_TIP[1] > 0.25, 'fuse tip sits above the north-west ice pan')
+})
+
+test('fuseEmber and riverDrift animate smoothly and hold steady under reduced motion', () => {
+  const off = fuseEmber(1.5, false, false)
+  assert.equal(off.active, false)
+  assert.equal(off.intensity, 0)
+  assert.equal(off.scale, 0)
+
+  const a = fuseEmber(0.2, true, false)
+  const b = fuseEmber(0.5, true, false)
+  assert.equal(a.active, true)
+  assert.ok(a.intensity > 0 && b.intensity > 0)
+  assert.notEqual(a.intensity, b.intensity, 'lit fuse ember flickers in normal motion')
+  assert.notEqual(a.smokeOffset, b.smokeOffset, 'fuse smoke drifts in normal motion')
+
+  const r1 = fuseEmber(0.2, true, true)
+  const r2 = fuseEmber(2.7, true, true)
+  assert.equal(r1.active, true)
+  assert.ok(r1.intensity > 0)
+  assert.deepEqual(r1, r2, 'reduced motion holds the lit fuse ember steady')
+
+  const d1 = riverDrift(0.4, false)
+  const d2 = riverDrift(1.8, false)
+  assert.notEqual(d1.u, d2.u, 'breakup lead water drifts downstream in normal motion')
+  assert.deepEqual(riverDrift(0.4, true), { u: 0, v: 0, ripple: 0 }, 'reduced motion holds breakup water still')
+  assert.deepEqual(riverDrift(4.9, true), { u: 0, v: 0, ripple: 0 })
 })
