@@ -5,24 +5,36 @@ import { doubleAgentWorks, iceJam } from '../../text-game/src/logic.ts'
 import { replayPath, startFrom } from '../src/start.ts'
 import type { Game } from '../src/prologue.ts'
 import { interact, press, still, tick } from '../src/prologue.ts'
+import type { Vec } from '../src/world.ts'
 import { poses } from '../src/probe.ts'
-import { distance, normalize, sub, vec } from '../src/world.ts'
+import { distance, sub, vec } from '../src/world.ts'
 import { ACT3_PATH, ACT4_FIRST as ACT3_END } from './act3Plan.ts'
-import { ACT4_FIRST, ACT4_LAST, ACT4_PATH, act4Beats, bands, isBeat, nextStep, poseFor } from './act4Plan.ts'
+import type { Step } from './act4Plan.ts'
+import { ACT4_FIRST, ACT4_LAST, ACT4_PATH, act4Beats, act4Spaces, bands, isBeat, nextStep, poseFor } from './act4Plan.ts'
 
 const DT = 1 / 30
 
-// Walks through waypoints in the space, then aims at the target yaw.
-const walk = (g: Game, points: readonly (readonly [number, number])[], yaw: number): Game => {
-  let at = g
-  for (const [x, z] of points) {
-    const to = vec(x, z)
-    for (let i = 0; i < 600 && distance(at.pos, to) > 0.2; i++) {
-      const d = distance(at.pos, to)
-      at = tick(at, { dir: normalize(sub(to, at.pos)), hold: false, run: true, limit: d }, DT)
-    }
+const walkTo = (g: Game, to: Vec): Game => {
+  let cur = g
+  for (let n = 0; distance(cur.pos, to) >= 0.15 && !cur.panel && cur.space === g.space; n++) {
+    if (n > 30 * 300) throw new Error(`stuck at ${cur.pos.x.toFixed(2)},${cur.pos.z.toFixed(2)} walking to ${to.x},${to.z} in ${cur.space}`)
+    cur = tick(cur, { dir: sub(to, cur.pos), hold: false, limit: distance(to, cur.pos) }, DT)
   }
-  return { ...at, facing: yaw, view: yaw, vel: vec(0, 0) }
+  return cur
+}
+
+const act = (g: Game, s: Step): Game => {
+  if (s.kind === 'key') return press(g, g.panel!.buttons[Number(s.key) - 1]!.id)
+  if (s.kind === 'interact') {
+    const started = interact(g)
+    const fill = (cur: Game, n: number): Game => (cur.holding && n < 600 ? fill(tick(cur, { dir: vec(0, 0), hold: true }, DT), n + 1) : cur)
+    return s.hold ? fill(started, 0) : started
+  }
+  if (s.kind === 'walk') {
+    const there = s.points.reduce((cur, [x, z]) => (cur.space === g.space ? walkTo(cur, vec(x, z)) : cur), g)
+    return there.panel || there.space !== g.space ? there : tick(there, { ...still, view: s.yaw }, DT)
+  }
+  return tick(g, still, DT)
 }
 
 const play = (): { end: Game; beats: readonly Game[]; seen: readonly Game[] } => {
@@ -31,15 +43,11 @@ const play = (): { end: Game; beats: readonly Game[]; seen: readonly Game[] } =>
   let g = startFrom(`#path=${ACT4_PATH}`, '')
   let before: Game | undefined
   for (let n = 0; g.story.scene !== ACT4_LAST; n++) {
-    if (n > 200) throw new Error(`stuck at ${g.story.scene}`)
+    if (n > 400) throw new Error(`stuck at ${g.story.scene} in ${g.space}`)
     if (isBeat(before, g)) beats.push(g)
     seen.push(g)
     before = g
-    const s = nextStep(g)
-    if (s.kind === 'key') g = press(g, g.panel!.buttons[Number(s.key) - 1]!.id)
-    else if (s.kind === 'walk') g = walk(g, s.points, s.yaw)
-    else if (s.kind === 'interact') g = interact(g)
-    else g = tick(g, still, DT)
+    g = act(g, nextStep(g))
   }
   return { end: g, beats, seen }
 }
@@ -78,10 +86,15 @@ test('Act 4 plays to the end, every choice the first but the offer, as the text 
   assert.equal(offer.find((n) => n !== 1), 3, 'and it is the third')
 })
 
-test('each Act 4 beat is a scene on the path, in order, in a space its pose matches', () => {
+test('each Act 4 beat is a scene on the path, in order, and each has a pose in the space it plays in', () => {
   const { beats } = play()
   assert.deepEqual(beats.map((b) => b.story.scene), act4Beats)
   beats.forEach((b) => assert.equal(poses[poseFor[b.space]!]?.space, b.space, `${b.story.scene} in ${b.space}`))
+})
+
+test('every Act 4 space has a pose, so the run can sample it and take its frame', () => {
+  assert.ok(act4Spaces.length > 0)
+  act4Spaces.forEach((s) => assert.equal(poses[poseFor[s]!]?.space, s, s))
 })
 
 test('every beat’s frame in each band is in that band, the heat the probe sets taking it there', () => {

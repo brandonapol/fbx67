@@ -56,8 +56,14 @@ const take = async (p: Page, s: Step): Promise<void> => {
     return changed(p, from, label(s))
   }
   if (s.kind === 'interact') {
-    await p.keyboard.press('e')
-    return changed(p, from, label(s))
+    if (!s.hold) {
+      await p.keyboard.press('e')
+      return changed(p, from, label(s))
+    }
+    await p.keyboard.down('e')
+    await p.waitForFunction(() => (window as any).__prologue.game().holding === undefined, null, { timeout: STEP_MS })
+    await p.keyboard.up('e')
+    return
   }
   if (s.kind === 'walk') {
     const space = await p.evaluate(() => (window as any).__prologue.game().space as string)
@@ -72,7 +78,7 @@ const take = async (p: Page, s: Step): Promise<void> => {
   await frames(p, 10)
 }
 
-const MAX_STEPS = 200
+const MAX_STEPS = 400
 
 test('Act 4 plays from its start to the end, a frame per beat in each band', { timeout: 900000 }, async () => {
   const { page, errors, close } = await run.open(ACT4_PATH)

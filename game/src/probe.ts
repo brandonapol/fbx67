@@ -140,6 +140,10 @@ export const poses: Readonly<Record<string, Pose>> = {
   winterKitchen: { space: 'winterKitchen', pos: vec(-0.7, -0.1), facing: 1.1, t: 0, shot: { eye: [-2.4, 2.2, -1.9], at: [0.8, 0.8, 0.9] } },
   barracks: { space: 'barracks', pos: vec(85, -49.6), facing: -Math.PI / 2, t: 0, shot: { eye: [88.6, 2.6, -52.6], at: [83.4, 0.9, -48.4] } },
   post: { space: 'post', pos: vec(0.5, 0.9), facing: Math.PI, t: 0, shot: { eye: [2.2, 2.2, 2.3], at: [-0.3, 0.9, -1.4] } },
+  // Act 4 breakup town, hotel dining room for Ashby's lunches, and the Fairbanks courthouse steps (act4Town.ts).
+  breakupTown: { space: 'breakupTown', pos: vec(0, 6.5), facing: Math.PI, t: 0, shot: { eye: [-3.0, 2.4, 8.2], at: [0.4, 1.1, -3.4] } },
+  hotelLunch: { space: 'hotelLunch', pos: vec(0, 3.8), facing: Math.PI, t: 0, shot: { eye: [-2.4, 2.1, 4.4], at: [3.2, 0.9, -1.6] } },
+  courthouse: { space: 'courthouse', pos: vec(0, 6.2), facing: Math.PI, t: 0, shot: { eye: [-3.2, 2.3, 8.0], at: [0.4, 1.6, -2.5] } },
   story: { space: 'story', pos: vec(0, 0), facing: Math.PI, t: 0, shot: { eye: [0, 5, 6], at: [0, 0, 0] } },
 }
 

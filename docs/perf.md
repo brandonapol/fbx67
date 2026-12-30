@@ -126,6 +126,9 @@ job summary. The smoke test reads only the two tables under this heading, and ch
 | `winterKitchen` | 1,500 | 1,500,000 |              512 |
 | `barracks` |   1,500 | 1,500,000 |                 512 |
 | `post`  |      1,500 | 1,500,000 |                 512 |
+| `breakupTown` | 1,500 | 1,500,000 |                512 |
+| `hotelLunch` | 1,500 | 1,500,000 |                 512 |
+| `courthouse` | 1,500 | 1,500,000 |                 512 |
 | `story` |      1,500 | 1,500,000 |                 512 |
 | `panPeak` |    1,500 | 1,500,000 |                 512 |
 
