@@ -48,6 +48,8 @@ import { figuresOf, walkers } from './photoLab.ts'
 import { poseAt as dutyPose } from './majorsCabinet.ts'
 import { SKYLINE_FAR, SKYLINE_NEAR, haloSpec, horizonRidgeCards, skylineColor, skylineMode } from './skyline.ts'
 import { custodianAt, pageShot } from './recordsSearch.ts'
+import type { Chimney } from './atmosphere.ts'
+import { SMOKE_PUFFS_PER_CHIMNEY, breathPuff, chimneysFor, smokePuffAt } from './atmosphere.ts'
 
 const FAR_CLIP = 200
 
@@ -368,6 +370,10 @@ type Built = Readonly<{
   // The photo lab's people on the base, drawn where their rounds have them while the run is on (photoLab.ts).
   labMen: ReadonlyMap<string, pc.Entity>
   custodian: pc.Entity | undefined
+  // Whether deep-winter breath vapor is active in this space (lighting.ts, l.breath).
+  breath: boolean
+  // Chimney smoke puffs rising above downtown roofs from freeze-up through deep winter (atmosphere.ts).
+  smoke: readonly (readonly [pc.Entity, Chimney, number])[]
 }>
 
 type FireView = Readonly<{ root: pc.Entity; light: pc.Entity; embers: readonly pc.Entity[] }>
@@ -490,6 +496,14 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   if (lampHalo.render) lampHalo.render.material = haloMat
   lampHalo.enabled = false
   app.root.addChild(lampHalo)
+
+  // Deep-winter player breath vapor puff (l.breath === true, #471).
+  const breathMat = material('#dce4ee', { opacity: 0.3, unlit: true })
+  const breathEntity = new pc.Entity('breath')
+  breathEntity.addComponent('render', { type: 'sphere', castShadows: false, receiveShadows: false })
+  if (breathEntity.render) breathEntity.render.material = breathMat
+  breathEntity.enabled = false
+  app.root.addChild(breathEntity)
 
   // Two-pass distant skyline & terrain shell beyond the play area (docs/art/README.md, #471): drawn on its own layer
   // by a child camera with near=50 m and far=6000 m so 3+ km ridges never z-fight against the world camera's 0.05 m near plane.
@@ -694,9 +708,18 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
           return r
         })
       : []
+    const smoke = chimneysFor(space.id, t.season).flatMap((ch) =>
+      Array.from({ length: SMOKE_PUFFS_PER_CHIMNEY }, (_, idx) => {
+        const s = new pc.Entity(`smoke-${ch.id}-${idx}`)
+        s.addComponent('render', { type: 'sphere', castShadows: false, receiveShadows: false })
+        if (s.render) s.render.material = material('#d6dce4', { opacity: 0.22, unlit: true })
+        root.addChild(s)
+        return [s, ch, idx] as const
+      }),
+    )
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen, custodian }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen, custodian, breath: l.breath, smoke }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -906,6 +929,23 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       const p = r.getLocalPosition()
       const y = p.y - dt * 11
       r.setLocalPosition(p.x, y < 0 ? 9 : y, p.z)
+    })
+    const bp = b.breath && inWorld(g) ? breathPuff(g.t, g.pos, g.facing, footY(g) + playerBody(g).eye) : undefined
+    breathEntity.enabled = bp !== undefined
+    if (bp) {
+      breathEntity.setLocalPosition(bp.x, bp.y, bp.z)
+      breathEntity.setLocalScale(bp.scale, bp.scale, bp.scale)
+      breathMat.opacity = bp.opacity
+      breathMat.update()
+    }
+    b.smoke.forEach(([s, ch, idx]) => {
+      const sp = smokePuffAt(ch, idx, g.t)
+      s.setLocalPosition(sp.x, sp.y, sp.z)
+      s.setLocalScale(sp.scale, sp.scale, sp.scale)
+      if (s.render?.material instanceof pc.StandardMaterial) {
+        s.render.material.opacity = sp.opacity
+        s.render.material.update()
+      }
     })
     // A held shot wins; then a close-up the player is leaning in for (the knot at the cabin, the line match, the page
     // in the sign-out book); then the follow camera.
