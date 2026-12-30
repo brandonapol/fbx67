@@ -10,8 +10,9 @@ is in [`text-game/src/scenes/act3.ts`](../../text-game/src/scenes/act3.ts); all 
 `lucysDig`, section 2's, `theLongNight`, sections 3 and 4's, `theSkiSearch` and `theWreck`, and section 5's,
 `theRashPlan`, are in `missions.ts`, and Act 3 plays through them as panels over `story` in its own smoke run
 (`make test/game/smoke/act3`, `game/smoke/act3.test.ts`). Lucy's dig (section 1), the long night (section 2) and
-the ski search (section 3) are played in the engine, and the crash and the night play in the `wreck` space (section 2);
-Wade's morning at the wreck (section 4) and the rash plans (section 5) are still their menus.
+the ski search (section 3) are played in the engine, and the crash and the night play in the `wreck` space (section 2),
+as do Wade's fall and the splint (section 4). The choice at the engine (section 4) and the rash plans (section 5) are
+still their menus.
 
 **Ground rules for all five.** The ones in [`act1-missions.md`](act1-missions.md) and
 [`act2-missions.md`](act2-missions.md) hold, plus:
@@ -127,12 +128,11 @@ hillside of black spruce forty minutes out from the camp. Playing Lucy.
   The coughs and the impact are the crash's sound beats (`soundscape.ts`, `cues`). Interact skips it. A path start at
   `a3_crash` plays it; the story hears nothing of it.
 - **The space.** `wreck` (`levels.ts`, from `engineOut.ts`): the hillside of black spruce, the fuselage on its side
-  with its wing torn off across the slope, the fire ring in its lee, and the open slope below. It routes Lucy's scenes
-  there (`a3_crash`, `a3_survive_*`); Wade's morning at the wreck (`a3_arm`, `theWreck`) is not built and still plays
-  over the story backdrop. During the night Lucy stands at the night's place (the cabin door, a meter from the fire, the
-  edge of the spruce, out on the slope) and walks between them as its walks run; the fire's glow, its
-  flickering light and its embers (`game/src/fireGlow.ts`, still under reduced motion) show while it burns, and the X
-  once it is stamped.
+  with its wing torn off across the slope, the fire ring in its lee, and the open slope below. It routes every scene at
+  the crash site there: Lucy's (`a3_crash`, `a3_survive_*`) and Wade's morning after (section 4). During the night Lucy
+  stands at the night's place (the cabin door, a meter from the fire, the edge of the spruce, out on the slope) and
+  walks between them as its walks run; the fire's glow, its flickering light and its embers (`game/src/fireGlow.ts`,
+  still under reduced motion) show while it burns, and the X once it is stamped.
 - **Way in.** When Lucy comes to, Jake is pinned and bleeding, the cabin is on its side, and the light is going. The
   prompt is *Build a fire first* or *Get Jake free first* (`fire`, `jake`). It is a deliberate two-way prompt with no
   timer (Rule 3): neither choice can kill Jake, and neither is read off where the player walks.
@@ -229,9 +229,9 @@ near the last known heading. Playing Wade, two-handed.
   (`skyline.ts`, `skiView.ts`, two-pass layer order per `docs/art/README.md` "Beyond the play area"). The `a3_search` prompt plays as its menu on the
   slope; picking a route puts Wade on skis where the team split (`Game.ski`, `setOff`), and a link straight to a route
   scene starts him there (`routeOf`). Each frame `skiFrame` moves him by the walk's input against the space's solids,
-  `footY` is the slope's height, and the top of the slope sends `ARRIVE_NOTE`; the wreck then plays over the story
-  backdrop (`wreck` is Lucy's space; Wade's morning there is not built). Freezing puts him back where the team split, which the story never hears. The Act 3 smoke run skis the
-  ridge (`skiBot.ts`), `act3Play.test.ts` skis both routes through the wired game, and the parity ratchet sends both
+  `footY` is the slope's height, and the top of the slope sends `ARRIVE_NOTE`; the story then puts him on
+  foot in the `wreck` space (section 4). Freezing puts him back where the team split, which the story never hears. The
+  Act 3 smoke run skis the ridge (`skiBot.ts`), `act3Play.test.ts` skis both routes through the wired game, and the parity ratchet sends both
   notes. When Lucy stamped an X (`nightSignal === 'stampX'`), `spotterPlane.ts` and `skiView.ts` draw a high-wing bush
   spotter plane banking in a slow circle high above the wreck clearing (holding a steady glide pose under reduced
   motion), and hide it on `smoke` and `saveFire`. Still to do: the smoke at the follow-the-smoke signal.
@@ -270,6 +270,14 @@ stand of black spruce, late morning. Playing Wade, one-handed from the fall on.
   `a3_home`.
 - **What shades heat or trust.** Only the choice.
 - **New state.** None.
+- **Built.** The fall and Lucy's turn (`game/src/brokenArm.ts`, issue #221). A path start at `a3_arm`, or the top of the
+  ski slope, puts Wade on foot below the wreck with Lucy at the hatch, and *Reach* is the only verb. The screen is black
+  before he lands: the break is a sound, never a picture. `a3_arm`'s menu comes up over him sitting against the
+  fuselage; `yell` starts the splint, and `a3_wreck`'s menu follows it. Interact skips either beat. The sling
+  (`slingView.ts`) stays on Wade wherever `oneHanded(state)` holds; the rest of the one-handed animations are #220. The
+  looks at the engine are #144: until then the choice is `a3_wreck`'s menu.
+
+  ![The reach, the snow giving, the menu after the black, Lucy at the wing, the splint and the sling](img/a3-arm.jpg)
 
 ## 5. The rash plans
 

@@ -6,6 +6,7 @@ import { fade } from './skiff.ts'
 import { sweepFade } from './hazards.ts'
 import { flightFade } from './flight.ts'
 import { crashFade } from './engineOut.ts'
+import { armFade } from './brokenArm.ts'
 import { sleepCard, sleepFade } from './boardingHouseSleep.ts'
 import { mapSheet, mapsPanel } from './room.ts'
 import { folderSheet } from './folder.ts'
@@ -514,7 +515,7 @@ const renderHud = (g: Game, reducedMotionOn = false): void => {
   }
   renderSubtitle(g)
   renderPanel(g)
-  fadeEl.style.opacity = String(Math.max(fade(g.space === 'flood' ? g.ride : undefined), sweepFade(g.swept), flightFade(g.flight), crashFade(g.crash), sleepFade(g)))
+  fadeEl.style.opacity = String(Math.max(fade(g.space === 'flood' ? g.ride : undefined), sweepFade(g.swept), flightFade(g.flight), crashFade(g.crash), armFade(g.arm), sleepFade(g)))
   const card = sleepCard(g) ?? ''
   if (cardEl.textContent !== card) cardEl.textContent = card
 }

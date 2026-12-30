@@ -73,9 +73,9 @@ test('the fire’s crackle is where the fire is drawn, and the wreck has the cra
   assert.equal(soundscapes.wreck, act3Soundscapes.crash)
 })
 
-test('every scene at the crash site routes to the wreck: Lucy’s crash and night, and Wade’s morning', () => {
+test('the crash, the night and Wade’s morning after route to the wreck', () => {
   assert.deepEqual(WRECK_SCENES, ['a3_crash', 'a3_survive_fire', 'a3_survive_jake', 'a3_arm', 'a3_wreck'])
-  for (const scene of ['a3_crash', 'a3_survive_fire', 'a3_survive_jake', 'a3_arm', 'a3_wreck'] as const) assert.deepEqual(route(at(scene), 'story'), { to: 'space', space: 'wreck' })
+  for (const scene of WRECK_SCENES) assert.deepEqual(route(at(scene), 'story'), { to: 'space', space: 'wreck' })
   assert.equal(spaces.wreck.act, wreckSpace.act)
 })
 

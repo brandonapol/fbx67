@@ -4,6 +4,7 @@ import { spaces } from '../src/levels.ts'
 import type { Game } from '../src/prologue.ts'
 import { nextPress } from '../src/survivalPlay.ts'
 import { CRASH_TIME } from '../src/engineOut.ts'
+import { REACH, REACH_AT, playing, timeOf } from '../src/brokenArm.ts'
 import { skiTarget } from '../src/skiBot.ts'
 import { nextSpot, wayTo } from '../src/digBot.ts'
 import { nextWreckSpot, wayToWreck } from '../src/wreckBot.ts'
@@ -23,9 +24,10 @@ export const NIGHT_WAIT = 1
 // next (survivalPlay.ts, nextPress) as that button's key, or a wait while it lets the night run (to the end of the task
 // under way); and on skis, steering for the next point along the route (skiBot.ts). The run still takes every first
 // choice: fire first, smoke, and the ridge. The crash before the night plays out: a wait to its end, nothing in it is
-// played (engineOut.ts).
+// played (engineOut.ts). So do Wade's fall at the wreck and the splint (brokenArm.ts).
 export const nextStep = (g: Game): Step => {
   if (g.crash !== undefined) return { kind: 'wait', seconds: Math.max(CRASH_TIME - g.crash, 1 / 30) }
+  if (playing(g.arm)) return { kind: 'wait', seconds: Math.max(timeOf(g.arm.beat) - g.arm.t, 1 / 30) }
   if (g.night) {
     const id = nextPress(g.night)
     const i = id === undefined ? -1 : (g.panel?.buttons.findIndex((b) => b.id === id) ?? -1)
@@ -47,7 +49,10 @@ export const nextStep = (g: Game): Step => {
       return { kind: 'walk', spot: spot.id, points, yaw: yawTo({ x: end[0], z: end[1] }, spot) }
     }
   }
-  // At the wreck Wade examines all three engine clues one-handed, then walks back to Jake (wreckBot.ts).
+  // At the wreck Wade walks in to the hatch and reaches (brokenArm.ts); the fall and the splint are waits, above.
+  const reach = g.space === 'wreck' && !g.panel ? available(g).find((i) => i.id === REACH) : undefined
+  if (reach) return focus(g)?.id === REACH ? { kind: 'interact', spot: REACH, hold: false } : { kind: 'walk', spot: REACH, points: [[REACH_AT.x, REACH_AT.z]], yaw: yawTo(REACH_AT, reach) }
+  // After the splint, Wade examines all three engine clues one-handed, then walks back to Jake (wreckBot.ts).
   if (g.space === 'wreck' && g.wreck && !g.panel && !g.holding) {
     const id = nextWreckSpot(g)
     const spot = available(g).find((i) => i.id === id)

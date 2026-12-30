@@ -13,9 +13,9 @@ street), the help tent, the flooded cabin (the boat ride and the knot), the land
 the Silver Pan, and the scenes between spaces play as menus. Act 2 has spaces for the base (the photo lab and the Major's cabinet), Lucy's kitchen, the hotel bar, the bush strip, the
 steak at the Pan, the hangar door, Dottie's café at the gossip visits, the officer's stop on Second and Barnette's
 roadside stop; its other scenes play as menus over the `story` backdrop. Act 3 has the camp in winter (`owensCamp`,
-Lucy's dig), the wreck (`wreck`, the crash and the long night), the ski slope (`search`), and Lucy's confession
-(`tollivers`, `winterKitchen`) with what comes of it (`barracks`, `post`); Wade at the wreck and the rash
-plans are each one menu of notes (`theWreck`, `theRashPlan`). The text build is where the rest of each act is read in full.
+Lucy's dig), the wreck (`wreck`, the crash, the long night, and Wade's broken arm), the ski slope (`search`), and Lucy's confession
+(`tollivers`, `winterKitchen`) with what comes of it (`barracks`, `post`); the choice at the
+wreck's engine and the rash plans are each still a menu (`theWreck`, `theRashPlan`). The text build is where the rest of each act is read in full.
 Act 2's engine spaces and what is not built: [`docs/acts/act2-engine.md`](../docs/acts/act2-engine.md).
 
 The player is whoever the story's `pov(state)` says, never a scene id: `bodies` in `src/cast.ts` gives each point of
@@ -119,6 +119,7 @@ src/roadsideStop.ts Act 2's Barnette on the Richardson Highway: a staged drive
 src/owensCamp.ts  Act 3's camp in winter: Lucy's dig at the stove, the cache or the marker (digBot.ts)
 src/engineOut.ts  Act 3's crash and the `wreck` hillside
 src/fireGlow.ts   the wreck fire's flicker and embers, steady under reduced motion; pure
+src/brokenArm.ts  Act 3's fall at the wreck and the splint (slingView.ts draws the arm and the sling)
 src/survivalPlay.ts Act 3's long night as a live panel over the wreck: tasks, the fire, the order, the signal
 src/skiing.ts     Act 3's ski search: the slope, downhill, the flats and the climb (skiView.ts draws it, skiBot.ts plays it)
 src/downtown.ts   downtown Fairbanks as data (docs/town-map.md)

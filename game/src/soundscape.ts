@@ -20,6 +20,7 @@ import type { Bed } from './recordings.ts'
 import { LAB } from './eielson.ts'
 import { CRUISER } from './officerStop.ts'
 import { FIRE_AT, SPRUCE_AT, crashCues } from './engineOut.ts'
+import { cracked } from './brokenArm.ts'
 import { PLANE } from './owensCamp.ts'
 import { CHARGES_AT } from './iceJam.ts'
 import type { AudioKnobs } from './audioTier.ts'
@@ -608,10 +609,12 @@ export const holds = (when: Condition | undefined, g: Game): boolean => {
 }
 
 // Curly's lighter as he finishes a task, just before he looks over the camp: the stealth cue (curly.ts). The crash's
-// beats, the engine's coughs and the impact, as the plane comes down onto the wreck's hillside (engineOut.ts).
+// beats, the engine's coughs and the impact, as the plane comes down onto the wreck's hillside (engineOut.ts). And there
+// Wade's arm, a crack like the spruce's in the cold (brokenArm.ts).
 export const cues = (prev: Game | undefined, next: Game): readonly Spot[] => [
   ...(prev && prev.space === 'camp' && next.space === 'camp' && !next.panel && cueBetween(curlyClock(prev), curlyClock(next)) ? (['snap'] as const) : []),
   ...(next.space === 'wreck' ? crashCues(prev?.space === 'wreck' ? prev.crash : undefined, next.crash) : []),
+  ...(next.space === 'wreck' && cracked(prev?.arm, next.arm) ? (['snap'] as const) : []),
 ]
 
 // What the game has the music layers play this frame: the style of the record on the jukebox, if one was picked, and
