@@ -88,7 +88,7 @@ export const mapSheet = (): string =>
     '</svg>',
   ].join('')
 
-const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+export const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 // The card over the fade when Owen sleeps: the morning's date and hour, from the story's clock for the scene he wakes

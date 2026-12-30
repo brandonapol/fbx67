@@ -9,6 +9,7 @@ import type { Space, SpaceId } from './levels.ts'
 import { sunAt } from './sun.ts'
 import { LAMP_AT, LAMP_HEAD } from './highwater.ts'
 import { LAMP_HEAD as LINE_HEAD, LINE_LAMP } from './searchEli.ts'
+import { LAMP_AT as OFFICE_LAMP, LAMP_HEAD as OFFICE_HEAD } from './confession.ts'
 import { LAMP_AT as STOP_LAMP, LAMP_HEAD as STOP_HEAD } from './officerStop.ts'
 
 // Light, sky, fog and grade per space, season and moral weather, from docs/art/README.md ("Light", "Summer, the
@@ -180,7 +181,12 @@ const streetlight: Readonly<Partial<Record<SpaceId, Lamp['at']>>> = {
   flood: [LAMP_AT.x, LAMP_HEAD - 0.15, LAMP_AT.z],
   line: [LINE_LAMP.x, LINE_HEAD - 0.15, LINE_LAMP.z],
   street: [STOP_LAMP.x, STOP_HEAD - 0.15, STOP_LAMP.z - 0.5],
+  tollivers: [OFFICE_LAMP.x, OFFICE_HEAD - 0.15, OFFICE_LAMP.z],
 }
+
+// The spaces played only in the middle of a December night (confession.ts): the clean band has no sun to give them, so
+// it is the blue hour there.
+const afterDark: readonly SpaceId[] = ['tollivers', 'barracks']
 
 // Interiors are lit by their practicals: bulbs at about 2700 K (#ffb877) and the window, with warm bounce in the shade.
 const indoorLamp: Readonly<Partial<Record<SpaceId, Lamp>>> = {
@@ -199,6 +205,9 @@ const indoorLamp: Readonly<Partial<Record<SpaceId, Lamp>>> = {
   records: { color: '#ffb066', intensity: 0.8, range: 8, at: [2.6, 1.9, -3.2] },
   // Lucy's kitchen: the bulb over her table.
   kitchen: { color: '#ffb877', intensity: 1.8, range: 9, at: [0.6, 2.3, 0.6] },
+  // The same bulb the night she brings Wade in out of the cold, and the light over Barnette's desk (confession.ts).
+  winterKitchen: { color: '#ffb877', intensity: 1.8, range: 9, at: [0.6, 2.3, 0.6] },
+  post: { color: '#e8e4d2', intensity: 1.7, range: 10, at: [0, 2.5, -0.4] },
   // The Silver Pan in November: the same bulbs, over Curly's booth (bushStrip.ts).
   steak: { color: '#ffb877', intensity: 2.2, range: 14, at: [0, 2.6, 0] },
   // The café: the lamps over Dottie's counter.
@@ -288,7 +297,7 @@ const outdoors = (space: SpaceId, season: LitSeason, weather: Weather, when?: Cl
     const sun = summerSun(when)
     return { ...summer, ...sun, exposure: summerExposure(sun.sunElevation) }
   }
-  const band = bandOf[weather]
+  const band = weather === 'clear' && afterDark.includes(space) ? 'blueHour' : bandOf[weather]
   const base = banded(season, band, when)
   const key = streetKey[band]
   const at = streetlight[space]

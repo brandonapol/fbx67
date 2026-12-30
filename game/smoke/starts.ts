@@ -50,6 +50,12 @@ export const starts: readonly Start[] = [
     pose: 'curlysHangar',
     also: ['lineMatch', 'lineMatch_dusk', 'lineMatch_night'],
   },
+  // The same path to the rash plans, and on to Lucy's confession outside Tolliver's office, in her kitchen, and to
+  // walking away and turning on her: the starts the prologue run samples the confession's spaces from (confession.ts).
+  { scene: 'a3_confession_safe', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'tollivers' },
+  { scene: 'a3_confession_none', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1', pose: 'winterKitchen' },
+  { scene: 'a3_walk', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2', pose: 'barracks' },
+  { scene: 'a3_turn', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3', pose: 'post' },
   {
     scene: 'a4_news',
     path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1',

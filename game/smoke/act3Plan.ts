@@ -82,6 +82,10 @@ export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   search: 'search',
   owensCamp: 'owensCamp',
   curlysHangar: 'curlysHangar',
+  tollivers: 'tollivers',
+  winterKitchen: 'winterKitchen',
+  barracks: 'barracks',
+  post: 'post',
 }
 
 // The beats of the run, in order: the first scene at each place on the path, and a3_hangar again in Curly's hangar
@@ -97,5 +101,6 @@ export const act3Beats: readonly string[] = [
   'a3_eli',
   'a3_rash',
   'a3_rash_safe',
+  'a3_confession_safe',
   'a3_joan',
 ]

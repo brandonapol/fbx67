@@ -8,6 +8,7 @@ import { flightFade } from './flight.ts'
 import { crashFade } from './engineOut.ts'
 import { sleepCard, sleepFade } from './boardingHouseSleep.ts'
 import { mapSheet, mapsPanel } from './room.ts'
+import { folderSheet } from './folder.ts'
 import { startFrom } from './start.ts'
 import type { Letter } from './letters.ts'
 import { sheet } from './letters.ts'
@@ -343,11 +344,13 @@ const setDevice = (d: Device): void => {
 }
 
 const renderText = (g: Game): void => {
-  const text = g.panel === mapsPanel ? 'maps' : panelText(g)
+  const { folder } = g
+  const drawn = g.panel === mapsPanel ? { key: 'maps', html: mapSheet } : folder !== undefined ? { key: `folder:${folder}`, html: () => folderSheet(folder, g.path) } : undefined
+  const text = drawn?.key ?? panelText(g)
   if (live.shownText === text) return
   live.shownText = text
-  if (g.panel === mapsPanel) {
-    textEl.innerHTML = mapSheet()
+  if (drawn) {
+    textEl.innerHTML = drawn.html()
     return
   }
   textEl.replaceChildren(...text.split(/\n\s*\n/).map((para) => Object.assign(document.createElement('p'), { textContent: para.trim() })))

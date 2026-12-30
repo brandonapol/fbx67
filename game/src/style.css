@@ -279,6 +279,49 @@ body #sound {
   line-height: 1.55;
 }
 
+/* The Major's folder (folder.ts): forms and carbon copies, and the one signature on every line of the sign-outs. */
+.folder-leaf {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: #f4eedd;
+  color: #26231e;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 15px;
+}
+
+.folder-leaf table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.folder-leaf th,
+.folder-leaf td {
+  padding: 5px 8px;
+  border: 1px solid #8d8672;
+  text-align: left;
+}
+
+.folder-leaf .forged {
+  font-family: 'Snell Roundhand', 'Brush Script MT', 'Segoe Script', cursive;
+  font-style: italic;
+  font-size: 22px;
+  color: #1c2f57;
+  white-space: nowrap;
+}
+
+.folder-leaf .initials {
+  width: 40px;
+  height: 16px;
+  color: #1c2f57;
+}
+
+.folder-leaf .typed + .typed {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #8d8672;
+}
+
 #panel-buttons {
   display: flex;
   flex-direction: column;
