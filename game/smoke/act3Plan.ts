@@ -13,7 +13,7 @@ import { nextStep as act2Step } from './act2Plan.ts'
 
 export { bands, label } from './act1Plan.ts'
 export type { Step } from './act2Plan.ts'
-export { isBeat } from './act2Plan.ts'
+export { beatName, isBeat } from './act2Plan.ts'
 
 // How long a wait on the night lasts when nothing is under way: the fire burns and the night counts on meanwhile.
 export const NIGHT_WAIT = 1
@@ -81,16 +81,19 @@ export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   wreck: 'wreck',
   search: 'search',
   owensCamp: 'owensCamp',
+  curlysHangar: 'curlysHangar',
 }
 
-// The beats of the run, in order: the first scene at each place on the path.
-export const act3Beats: readonly SceneId[] = [
+// The beats of the run, in order: the first scene at each place on the path, and a3_hangar again in Curly's hangar
+// once the letter at a3_curly is written.
+export const act3Beats: readonly string[] = [
   'a3_camp',
   'a3_crash',
   'a3_search',
   'a3_arm',
   'a3_home',
   'a3_hangar',
+  'a3_hangar_curlysHangar',
   'a3_eli',
   'a3_rash',
   'a3_rash_safe',

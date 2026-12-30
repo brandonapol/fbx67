@@ -10,6 +10,7 @@ import type { Shot, View } from './render.ts'
 import type { Vec } from './world.ts'
 import { vec } from './world.ts'
 import { KNOT_SHOT } from './knot.ts'
+import { LINE_MATCH_SHOT } from './curlysHangar.ts'
 import { OWEN_SEAT, planeAt, seatAt } from './flight.ts'
 
 const FLIGHT_SHOT = 22
@@ -115,6 +116,12 @@ export const poses: Readonly<Record<string, Pose>> = {
   // Owen's camp in winter (owensCamp.ts): Lucy up the snowed-over bar from Jake's plane, the slashed cook tent and its
   // kicked-over stove ahead, the cache on its stilts to the left, the plane on the creek ice behind her.
   owensCamp: { space: 'owensCamp', pos: vec(0.5, 4.0), facing: 2.6, t: 0, shot: { eye: [-2.5, 2.4, 6.5], at: [6.5, 0.9, -1.8] } },
+  // Curly's hangar in December (curlysHangar.ts): Wade inside the door facing the workbench, the officer beside the
+  // coil of yellow line, and the close-up of the two braids laid side by side in each moral-weather band.
+  curlysHangar: { space: 'curlysHangar', pos: vec(0, 2.2), facing: Math.PI, t: 0, shot: { eye: [-1.8, 2.2, 2.6], at: [0.3, 1.0, -3.0] } },
+  lineMatch: { space: 'curlysHangar', pos: vec(0.1, -1.6), facing: Math.PI, t: 0, shot: LINE_MATCH_SHOT },
+  lineMatch_dusk: { space: 'curlysHangar', pos: vec(0.1, -1.6), facing: Math.PI, t: 0, shot: LINE_MATCH_SHOT, heat: 2 },
+  lineMatch_night: { space: 'curlysHangar', pos: vec(0.1, -1.6), facing: Math.PI, t: 0, shot: LINE_MATCH_SHOT, heat: 4 },
   street: { space: 'street', pos: vec(12, 61.6), facing: Math.PI / 2, t: 0, shot: { eye: [9.5, 2.0, 63.2], at: [17.5, 1.1, 59.6] } },
   story: { space: 'story', pos: vec(0, 0), facing: Math.PI, t: 0, shot: { eye: [0, 5, 6], at: [0, 0, 0] } },
 }

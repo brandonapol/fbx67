@@ -26,6 +26,7 @@ import { boatIn } from './cabinRide.ts'
 import { CRUISER_HULL, LIGHT_BAR, TRUCK_HULL, barnetteAt, cruiserAt, lightColor, truckAt } from './roadsideStop.ts'
 import { closeUp } from './knot.ts'
 import { tieShot } from './bushStrip.ts'
+import { lineMatchShot } from './curlysHangar.ts'
 import type { Debris } from './hazards.ts'
 import { DEBRIS, afloat, debrisAt } from './hazards.ts'
 import { WATER_Y } from './highwater.ts'
@@ -621,7 +622,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       r.setLocalPosition(p.x, y < 0 ? 9 : y, p.z)
     })
     // A held shot wins; then a close-up Wade is leaning in for (the knot at the cabin); then the follow camera.
-    const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space)
+    const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space) ?? lineMatchShot(g.look, g.space)
     if (shot) place(shot)
     else {
       camera.setPosition(cam.eye[0], cam.eye[1], cam.eye[2])

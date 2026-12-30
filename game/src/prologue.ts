@@ -46,6 +46,8 @@ import type { Bar } from './hotelBar.ts'
 import { SPAWN as BAR_DOOR, SPAWN_FACING as BAR_FACING, arrival as barArrival, barSpot, finished as setDone, isSeat, restart as restartBar, seatOf, setNote, sit, stared, step as barStep, strum } from './hotelBar.ts'
 import type { TieLook } from './bushStrip.ts'
 import { isStripSpace, rollOut, stripSpot, useSpot } from './bushStrip.ts'
+import type { HangarLook } from './curlysHangar.ts'
+import { BENCH_SPOT as HANGAR_BENCH_SPOT, hangarSpot } from './curlysHangar.ts'
 import { COUNTER_SPOT, counterSpot } from './dottiesCafe.ts'
 import { OFFICER_SPOT, SPAWN_FACING as STREET_FACING } from './officerStop.ts'
 import { WHEEL, seatAt as wheelSeat, skipAt, stageTime, staged } from './roadsideStop.ts'
@@ -108,8 +110,9 @@ export type Game = Readonly<{
   lit?: true
   carrying?: 'ledger'
   doused?: true
-  // What Wade is leaning over to look at close: the knot at the cabin (knot.ts), while its menu is open.
-  look?: Look | TieLook
+  // What Wade is leaning over to look at close: the knot at the cabin (knot.ts), Curly's hands (bushStrip.ts), or the
+  // line match on the workbench in Curly's hangar (curlysHangar.ts), while its menu is open.
+  look?: Look | TieLook | HangarLook
   // Seconds since the current took Wade's feet on the search for Eli, while the screen fades (hazards.ts).
   swept?: number
   // The letter to Lucy is out of Owen's jacket and in the post box on Cushman; the dock's note says so (floatDock.ts).
@@ -274,6 +277,7 @@ export const available = (g: Game): readonly Interactable[] =>
     if (isStripSpace(g.space)) return stripSpot(g.story, g.space, i.id)
     if (g.space === 'cafe') return counterSpot(g.story, i.id)
     if (g.space === 'owensCamp') return campSpot(g.story, g.dig, i.id)
+    if (g.space === 'curlysHangar') return hangarSpot(g.story, i.id)
     return true
   })
 
@@ -354,7 +358,7 @@ const arrive = (g: Game): Game => {
   // The Major's cabinet plays on the base: in the hall outside his office, or at the cabinet already open.
   const cab = cabinetArrival(g.story)
   if (cab) return { ...enter(g, 'eielson', cab.at, cab.facing), cabinet: cab.cabinet }
-  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp')) return arrive(enter(g, 'story'))
+  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar')) return arrive(enter(g, 'story'))
   if (r.to === 'text') return { ...g, panel: undefined, holding: undefined, handoff: true }
   if (r.to === 'menu') return menuPanel(g, allNotes(g.story).length ? [] : [restart])
   // The flood is reached through the house: from anywhere else Owen starts in his room, rain on the window, and comes
@@ -793,6 +797,9 @@ export const interact = (g: Game): Game => {
   // At the officer the scene's own text is his read of Wade's heat, and its menu is walking on. He has his say whatever
   // Wade does: there is no stepping back from it.
   if (g.space === 'street' && id === OFFICER_SPOT.id) return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story)) }
+  // In Curly's hangar the officer lays Wade's cut line beside the coil: the camera goes close on the two braids and
+  // the scene's own text and its one note (`goInside`) come up (curlysHangar.ts).
+  if (g.space === 'curlysHangar' && id === HANGAR_BENCH_SPOT.id) return { ...g, vel: zero, look: 'lineMatch', panel: storyPanel(g.story, allNotes(g.story)) }
   // At the wheel the scene's menu asks what Wade does now; during the stage, interact skips to its end first.
   if (g.space === 'highway' && id === WHEEL.id) return { ...atWheel(g, stageTime(g.story)), panel: storyPanel(g.story, allNotes(g.story), [close('Sit a minute.')]) }
   if (g.space === 'flood' && id === 'skiff') return { ...g, panel: storyPanel(g.story, ['continue']) }

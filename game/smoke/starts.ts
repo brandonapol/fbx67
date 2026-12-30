@@ -36,6 +36,14 @@ export const starts: readonly Start[] = [
   // Every choice the first from there on to the search and down the ridge: Wade on skis on the slope, the start the
   // prologue run samples the search from (skiing.ts).
   { scene: 'a3_ski_down', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1', pose: 'search' },
+  // Curly's hangar on the warn path (curlysHangar.ts): the officer lays Wade's cut line beside the coil, and its
+  // close-up in each moral-weather band.
+  {
+    scene: 'a3_hangar',
+    path: '1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1',
+    pose: 'curlysHangar',
+    also: ['lineMatch', 'lineMatch_dusk', 'lineMatch_night'],
+  },
   {
     scene: 'a4_news',
     path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1',

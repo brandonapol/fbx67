@@ -520,8 +520,16 @@ const owensCamp: Soundscape = {
   events: [{ spot: 'snap', bus: 'ambience', every: [15, 40], spread: 12 }],
 }
 
+// Curly's hangar at Phillips Field in deep winter (curlysHangar.ts): concrete underfoot, the cold wind outside the
+// shut doors and the building snapping in the freeze.
+const curlysHangar: Soundscape = {
+  ground: { surface: 'concrete', regions: [], tempF: deepWinter },
+  layers: [...wind(0.09)],
+  events: [{ spot: 'snap', bus: 'ambience', every: [18, 45], spread: 8 }],
+}
+
 // The spaces built so far. An Act 1, 2 or 3 bed joins here when its space is added to levels.ts.
-export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, search: slope, wreck: crash, owensCamp, story }
+export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, search: slope, wreck: crash, owensCamp, curlysHangar, story }
 
 // Curly's routine clock at the camp (curly.ts): refueling is its first beat.
 export const refueling = (t: number): boolean => beatOf(t) === 'refuel'
