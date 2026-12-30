@@ -237,6 +237,14 @@ The core cast and the first nine clips cost about 215 credits.
   speed while it is on the ground): `jog` (Run_02) about 4.0 m/s, `run` (RunFast) about 5.3 m/s. These are
   estimates from a handful of frames. The walk keeps the 1.4 m/s it was tuned to by eye in #60.
 
+## Interactive world prototypes (Genie 4)
+
+Before committing PlayCanvas level geometry or lighting passes for Acts 1–4, spatial feel, traversal pacing, and
+moral-weather fog sightlines are prototyped interactively in Google DeepMind's **Genie 4**, seeded strictly from our
+committed target frames (`docs/art/targets/*.webp`, zero third-party imagery). See
+[`docs/design/genie4-prototypes.md`](../design/genie4-prototypes.md) for the full seed matrix, camera/luma evaluation
+checklist, and handoff tables for #113, #188, and #222 (tracked in #462).
+
 ## Follow-ups
 
 - Switch `game/tools/characters.ts` to meshopt (measured above: about 26% off each character, 30% off each clip).
