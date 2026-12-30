@@ -116,6 +116,7 @@ src/officerStop.ts Act 2's officer on Second Avenue
 src/roadsideStop.ts Act 2's Barnette on the Richardson Highway: a staged drive
 src/owensCamp.ts  Act 3's camp in winter: Lucy's dig at the stove, the cache or the marker (digBot.ts)
 src/engineOut.ts  Act 3's crash and the `wreck` hillside
+src/fireGlow.ts   the wreck fire's flicker and embers, steady under reduced motion; pure
 src/survivalPlay.ts Act 3's long night as a live panel over the wreck: tasks, the fire, the order, the signal
 src/skiing.ts     Act 3's ski search: the slope, downhill, the flats and the climb (skiView.ts draws it, skiBot.ts plays it)
 src/downtown.ts   downtown Fairbanks as data (docs/town-map.md)

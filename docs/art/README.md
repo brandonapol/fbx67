@@ -187,6 +187,9 @@ rules above.
 | **Act 3, winter** (Dec-Feb) | alpenglow; sun **0 to +12 degrees**, azimuth **160-220**; fog **60-240 m** | blue hour, streetlights; sun none; fog **30-160 m** | sodium lamps in ice fog, forty below; sun none; fog **6-70 m** |
 | **Act 4, breakup** (spring 1968) | clear spring sun; sun **15 to 40 degrees**, azimuth **150-250**; fog **80-240 m** | blue hour after sunset, streetlights; sun none; fog **30-160 m** | night, sodium lamps in river mist; sun none; fog **10-80 m** |
 
+At Owen's camp in Act 3 the daylight runs out while Lucy digs: from the cell's own light at the start, sky, key, fill and
+haze go down to a deep blue last light (`dusk` in `game/src/lighting.ts`), with the shadow floor still held at the end.
+
 Ice fog at forty below belongs to deep winter only; the fall and breakup danger cells use the same sodium key with
 thinner haze.
 

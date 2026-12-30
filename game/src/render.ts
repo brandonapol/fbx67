@@ -15,13 +15,14 @@ import { clipFor, playbackRate } from './cast.ts'
 import { armsOf } from './oneHandPose.ts'
 import type { ArmsView } from './slingRig.ts'
 import { createArms } from './slingRig.ts'
-import { grades, lighting, skyColor, sunDirection, timeAt, timeOf } from './lighting.ts'
+import { dusk, grades, lighting, skyColor, sunDirection, timeAt, timeOf } from './lighting.ts'
 import type { Game } from './prologue.ts'
 import { footY, hiding, inWorld, playerBody, playerClip, shows } from './prologue.ts'
 import { OFFICER, placed } from './barfight.ts'
 import type { CampView } from './campView.ts'
 import { buildCamp } from './campView.ts'
-import { SEASON as CAMP_WINTER } from './owensCamp.ts'
+import { DUSK_STEPS, SEASON as CAMP_WINTER, lightSpent } from './owensCamp.ts'
+import { EMBERS, EMBER_SIZE, GLOW_HEIGHT, GLOW_RANGE, emberAt, firelight } from './fireGlow.ts'
 import type { SkylineView, SpotterPlaneView } from './skiView.ts'
 import { buildSkyline, buildSlope, buildSpotterPlane } from './skiView.ts'
 import { boatIn } from './cabinRide.ts'
@@ -33,7 +34,7 @@ import type { Debris } from './hazards.ts'
 import { DEBRIS, afloat, debrisAt } from './hazards.ts'
 import { WATER_Y } from './highwater.ts'
 import { flightLight, flying, litGold, planeAt, planeHull, restingIn } from './flight.ts'
-import { CRASH_TIME, JAKE_ID, gliding, planeIn } from './engineOut.ts'
+import { CRASH_TIME, FIRE_AT, JAKE_ID, gliding, planeIn } from './engineOut.ts'
 import { curlyAt } from './floatDock.ts'
 import { PUFFS, breathAt } from './coldView.ts'
 import type { Tells } from './survivalPlay.ts'
@@ -61,8 +62,8 @@ export type View = Readonly<{
   ready: () => Promise<void>
   // The accessibility option that keeps Curly's sight cone on the ground at the survey camp (frontEnd.ts, Prefs).
   cone: (on: boolean) => void
-  // Reduced-motion preference (frontEnd.ts, reduced): stills ambient camp motion, softens idle/gesture clips, and swaps
-  // cast clips at once instead of blending (characters.ts).
+  // Reduced-motion preference (frontEnd.ts, reduced): stills ambient camp motion, wreck fire/embers, softens
+  // idle/gesture clips, and swaps cast clips at once instead of blending (characters.ts).
   reduced: (on: boolean) => void
   groundAt: (x: number, y: number) => Readonly<{ x: number; z: number }> | undefined
   screenAt: (x: number, y: number, z: number) => Readonly<{ x: number; y: number }> | undefined
@@ -210,24 +211,27 @@ const faceDir = [
   (u: number, v: number) => [-u, -v, -1],
 ] as const
 
+const paintSky = (px: Uint8Array, face: number, l: Lighting): Uint8Array => {
+  const n = SKY_FACE
+  const dir = faceDir[face]!
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const d = dir(((x + 0.5) / n) * 2 - 1, ((y + 0.5) / n) * 2 - 1)
+      const len = Math.hypot(d[0], d[1], d[2])
+      const c = skyColor(l, [d[0] / len, d[1] / len, d[2] / len])
+      const i = (y * n + x) * 4
+      px[i] = Math.round(c[0] * 255)
+      px[i + 1] = Math.round(c[1] * 255)
+      px[i + 2] = Math.round(c[2] * 255)
+      px[i + 3] = 255
+    }
+  }
+  return px
+}
+
 const skyCubemap = (device: pc.GraphicsDevice, l: Lighting): pc.Texture => {
   const n = SKY_FACE
-  const levels = faceDir.map((dir) => {
-    const px = new Uint8Array(n * n * 4)
-    for (let y = 0; y < n; y++) {
-      for (let x = 0; x < n; x++) {
-        const d = dir(((x + 0.5) / n) * 2 - 1, ((y + 0.5) / n) * 2 - 1)
-        const len = Math.hypot(d[0], d[1], d[2])
-        const c = skyColor(l, [d[0] / len, d[1] / len, d[2] / len])
-        const i = (y * n + x) * 4
-        px[i] = Math.round(c[0] * 255)
-        px[i + 1] = Math.round(c[1] * 255)
-        px[i + 2] = Math.round(c[2] * 255)
-        px[i + 3] = 255
-      }
-    }
-    return px
-  })
+  const levels = faceDir.map((_, face) => paintSky(new Uint8Array(n * n * 4), face, l))
   return new pc.Texture(device, {
     name: 'sky',
     cubemap: true,
@@ -274,24 +278,29 @@ const applyGrade = (frame: pc.CameraFrame, l: Lighting): void => {
   frame.update()
 }
 
-const applyLighting = (app: pc.Application, sun: pc.Entity, lamp: pc.Entity, frame: pc.CameraFrame, l: Lighting, outdoor: boolean): void => {
-  const old = app.scene.skybox
-  app.scene.skybox = skyCubemap(app.graphicsDevice, l)
-  old?.destroy()
+// The light's colors and strength alone, which the dig's dusk moves while the space stays as it is.
+const applyTones = (app: pc.Application, sun: pc.Entity, l: Lighting): void => {
   // The sky's fill is exposed down less than the sun (to the power 0.37): under a high sun the open sky
   // lights the shade more, and shade under spruce is not black.
   const fill = color(l.ambient)
   const lift = (l.exposure ?? 1) ** -0.63
   app.scene.ambientLight = new pc.Color(fill.r * lift, fill.g * lift, fill.b * lift)
-  app.scene.fog.type = pc.FOG_LINEAR
   app.scene.fog.color = color(l.fog)
-  app.scene.fog.start = l.fogStart
-  app.scene.fog.end = l.fogEnd
   if (sun.light) {
     sun.light.color = color(l.sun)
     sun.light.intensity = l.sunIntensity
-    Object.assign(sun.light, shadowsFor(outdoor, l))
   }
+}
+
+const applyLighting = (app: pc.Application, sun: pc.Entity, lamp: pc.Entity, frame: pc.CameraFrame, l: Lighting, outdoor: boolean): void => {
+  const old = app.scene.skybox
+  app.scene.skybox = skyCubemap(app.graphicsDevice, l)
+  old?.destroy()
+  applyTones(app, sun, l)
+  app.scene.fog.type = pc.FOG_LINEAR
+  app.scene.fog.start = l.fogStart
+  app.scene.fog.end = l.fogEnd
+  if (sun.light) Object.assign(sun.light, shadowsFor(outdoor, l))
   aimSun(sun, l)
   lamp.enabled = l.lamp !== undefined
   if (l.lamp && lamp.light) {
@@ -325,6 +334,10 @@ type Built = Readonly<{
   plane?: pc.Entity
   // Barnette's roadside stop on the highway: the borrowed truck, the cruiser and its two lamps (roadsideStop.ts).
   roadside?: Readonly<{ truck: pc.Entity; cruiser: pc.Entity; red: pc.Entity; blue: pc.Entity }>
+  // The long night's fire at the wreck: its light and its embers (fireGlow.ts).
+  fire?: FireView
+  // How much of the dig's daylight is spent (owensCamp.ts, lightSpent), as it is lit now.
+  spent: number
   // Whether it is lit by the flight's gold over town (flight.ts, flightLight).
   gold: boolean
   // What comes down the flooded town's streets on the water (hazards.ts).
@@ -335,6 +348,44 @@ type Built = Readonly<{
   // The photo lab's people on the base, drawn where their rounds have them while the run is on (photoLab.ts).
   labMen: ReadonlyMap<string, pc.Entity>
 }>
+
+type FireView = Readonly<{ root: pc.Entity; light: pc.Entity; embers: readonly pc.Entity[] }>
+
+// The light and the embers of the wreck's fire, under one root that is on only while it burns. The embers share one
+// material, each with its own opacity; all of it goes with the space's root (dispose).
+const buildFire = (parent: pc.Entity): FireView => {
+  const root = new pc.Entity('fire')
+  root.setLocalPosition(FIRE_AT.x, 0, FIRE_AT.z)
+  const light = new pc.Entity('firelight')
+  light.addComponent('light', { type: 'omni', castShadows: false, range: GLOW_RANGE })
+  light.setLocalPosition(0, GLOW_HEIGHT, 0)
+  root.addChild(light)
+  const glow = material('#ff9a3a', { glow: true, opacity: 1 })
+  const embers = Array.from({ length: EMBERS }, () => {
+    const e = new pc.Entity('ember')
+    e.addComponent('render', { type: 'box', castShadows: false, receiveShadows: false, material: glow })
+    e.setLocalScale(EMBER_SIZE, EMBER_SIZE, EMBER_SIZE)
+    root.addChild(e)
+    return e
+  })
+  parent.addChild(root)
+  return { root, light, embers }
+}
+
+const syncFire = (f: FireView, burning: boolean, t: number, calm: boolean): void => {
+  f.root.enabled = burning
+  if (!burning) return
+  const l = firelight(t, calm)
+  if (f.light.light) {
+    f.light.light.color = color(l.color)
+    f.light.light.intensity = l.intensity
+  }
+  f.embers.forEach((e, i) => {
+    const m = emberAt(i, t, calm)
+    e.setLocalPosition(m.x, m.y, m.z)
+    e.render?.meshInstances.forEach((mi) => mi.setParameter('material_opacity', m.alpha))
+  })
+}
 
 // The roadside stop's vehicles, each in its own frame like the boats (boat.ts), placed every frame by sync.
 const buildRoadside = (root: pc.Entity) => {
@@ -516,7 +567,25 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     return e
   }
 
+  // A sky being repainted in place, a face a frame, as the dig's light goes: a whole one at once would drop a frame.
+  const sky: { painting?: Readonly<{ l: Lighting; face: number }> } = {}
+
+  const paintNext = (): void => {
+    const p = sky.painting
+    const tex = app.scene.skybox
+    if (!p || !tex) return
+    paintSky(tex.lock({ face: p.face }) as Uint8Array, p.face, p.l)
+    tex.unlock()
+    sky.painting = p.face + 1 < faceDir.length ? { l: p.l, face: p.face + 1 } : undefined
+  }
+
+  const lightOf = (g: Game, t: Time, spent: number): Lighting =>
+    flightLight(dusk(lighting(g.space, t.season, weather(g.story), t.clock), spent), g.flight)
+
+  const spentIn = (g: Game): number => (g.space === 'owensCamp' && g.dig ? lightSpent(g.dig) : 0)
+
   const light = (l: Lighting, space: Space): void => {
+    sky.painting = undefined
     applyLighting(app, sun, lamp, frame, l, !space.interior)
     if (camera.camera) camera.camera.farClip = farClipFor(l)
     state.built?.skyline?.setLighting(l)
@@ -572,7 +641,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     }
     const roadside = space.id === 'highway' ? buildRoadside(root) : undefined
     const debris = space.id === 'line' ? DEBRIS.map((d) => [floating(root, d), d] as const) : []
-    const l = flightLight(lighting(space.id, t.season, weather(g.story), t.clock), g.flight)
+    const fire = space.id === 'wreck' ? buildFire(root) : undefined
+    const spent = spentIn(g)
+    const l = lightOf(g, t, spent)
     const skyline = space.id === 'search' ? buildSkyline(app, root, skylineLayer, l) : undefined
     const rainRoot = new pc.Entity('rain')
     root.addChild(rainRoot)
@@ -586,7 +657,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       : []
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, rain, rainRoot, boat, plane, roadside, debris, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen }
+    return { id: space.id, root, figures, camp, skyline, spotter, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -643,9 +714,16 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     if (rebuild) dispose(state.built)
     // The light snaps to the story's clock at each scene, and to the flight's gold over town; the space stays as it is.
     const gold = litGold(g.flight)
-    if (!rebuild && (here.time.clock !== t.clock || here.gold !== gold))
-      light(flightLight(lighting(space.id, t.season, weather(g.story), t.clock), g.flight), space)
-    const b: Built = rebuild ? build(g, t) : { ...here, time: t, gold }
+    // Between scenes the dig's light goes a step at a time; back at a checkpoint it jumps, and the light snaps with it.
+    const spent = spentIn(g)
+    if (!rebuild && (here.time.clock !== t.clock || here.gold !== gold || Math.abs(spent - here.spent) > 1.5 / DUSK_STEPS)) light(lightOf(g, t, spent), space)
+    else if (!rebuild && here.spent !== spent) {
+      const l = lightOf(g, t, spent)
+      applyTones(app, sun, l)
+      sky.painting = { l, face: 0 }
+    }
+    paintNext()
+    const b: Built = rebuild ? build(g, t) : { ...here, time: t, gold, spent }
     state.built = b
     const player = playerFor(playerBody(g).cast)
     // Hiding the notes at the camp, Owen kneels, climbs or digs (camp.ts, hidePose).
@@ -747,6 +825,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
         curly.setLocalEulerAngles(0, (f.facing * 180) / Math.PI, 0)
       }
     }
+    if (b.fire) syncFire(b.fire, shows(g, 'burning'), g.t, state.reduced)
     b.debris.forEach(([e, d]) => {
       const at = debrisAt(d, g.t)
       e.setLocalPosition(at.x, WATER_Y - d.h * 0.1 - (1 - afloat(d, g.t)) * (d.h + 0.1), at.z)

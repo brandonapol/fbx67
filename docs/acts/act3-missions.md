@@ -108,7 +108,9 @@ From Jake's landing at `a3_camp` until Lucy has the bundle inside her parka and 
   `a3_found` or `a3_wrong_spot`; the wrong spot's own text comes up with the letter's line, and costs twenty minutes and
   white hands. After that only the spot `cacheIsAt` names (in `logic.ts`, over `owenCache`) sends the scene's `dig`;
   other spots cost light. Holding interact with nothing in front reads the letter. Jake's panel is `a3_found`'s, and
-  `home` leaves for the crash. The light and the cold are `survival.ts`'s with the two checkpoints above. Its headless
+  `home` leaves for the crash. The light and the cold are `survival.ts`'s with the two checkpoints above. The
+  sky, the sun and the haze darken as the daylight is spent (`lightSpent`, drawn by `dusk` in `lighting.ts`): the only
+  sign of the time left, and it goes back with a retry to its checkpoint's light. Its headless
   test is `owensCampPlay.test.ts`, its steady player `digBot.ts`.
 
 ## 2. The crash and the long night
@@ -128,8 +130,9 @@ hillside of black spruce forty minutes out from the camp. Playing Lucy.
   with its wing torn off across the slope, the fire ring in its lee, and the open slope below. It routes Lucy's scenes
   there (`a3_crash`, `a3_survive_*`); Wade's morning at the wreck (`a3_arm`, `theWreck`) is not built and still plays
   over the story backdrop. During the night Lucy stands at the night's place (the cabin door, a meter from the fire, the
-  edge of the spruce, out on the slope) and walks between them as its walks run; the fire's glow shows while it burns
-  and the X once it is stamped.
+  edge of the spruce, out on the slope) and walks between them as its walks run; the fire's glow, its
+  flickering light and its embers (`game/src/fireGlow.ts`, still under reduced motion) show while it burns, and the X
+  once it is stamped.
 - **Way in.** When Lucy comes to, Jake is pinned and bleeding, the cabin is on its side, and the light is going. The
   prompt is *Build a fire first* or *Get Jake free first* (`fire`, `jake`). It is a deliberate two-way prompt with no
   timer (Rule 3): neither choice can kill Jake, and neither is read off where the player walks.

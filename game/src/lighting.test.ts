@@ -9,7 +9,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import type { Clock, SceneId, State } from '../../text-game/src/types.ts'
 import { spaces } from './levels.ts'
 import type { Band, BandedSeason, Cell, LitSeason, Lighting } from './lighting.ts'
-import { MIDNIGHT_SUN, summerExposure, bandBySeason, bandOf, grades, lighting, lightingFor, skyColor, summerSun, sunDirection, timeAt, timeOf } from './lighting.ts'
+import { MIDNIGHT_SUN, summerExposure, bandBySeason, bandOf, grades, lighting, lightingFor, dusk, skyColor, summerSun, sunDirection, timeAt, timeOf } from './lighting.ts'
 import { sunAt } from './sun.ts'
 
 const weathers: readonly Weather[] = ['clear', 'dusk', 'night']
@@ -368,4 +368,52 @@ test('breakup air is the thaw: no rain, no breath fog, no snow load, no ice-fog 
 test('the story lights a breakup date and a breakup scene from the breakup row, not winter', () => {
   assert.equal(timeAt('1968-04-15T09:00').season, 'breakup')
   assert.deepEqual(timeAt('1968-04-15T09:00'), { season: 'breakup', clock: '1968-04-15T09:00' })
+})
+
+// Lucy's dig clock at Owen's camp: the light goes as the daylight does, and there is no meter (docs/acts/act3-missions.md).
+const rec709 = (c: readonly number[]): number => 255 * (0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!)
+const hexLuma = (hex: string): number => rec709([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255))
+const tonesOf = (l: Lighting): readonly number[] => [l.sky.zenith, l.sky.horizon, l.sky.sunward, l.ambient, l.sun, l.fog].map(hexLuma)
+
+test('with none of the daylight spent the winter camp is lit exactly as before', () => {
+  weathers.forEach((w) => {
+    const l = of('owensCamp', w, '1967-12-12T11:00', 'winter')
+    assert.equal(dusk(l, 0), l)
+    assert.equal(dusk(l, -1), l)
+  })
+})
+
+test('the camp darkens smoothly as the daylight goes, and never brightens', () => {
+  weathers.forEach((w) => {
+    const l = of('owensCamp', w, '1967-12-12T11:00', 'winter')
+    const steps = Array.from({ length: 97 }, (_, i) => dusk(l, i / 96))
+    steps.slice(1).forEach((x, i) => {
+      const was = steps[i]!
+      assert.ok(x.sunIntensity < was.sunIntensity, `${w} ${i}: the key goes down`)
+      tonesOf(x).forEach((v, n) => {
+        const fell = tonesOf(was)[n]! - v
+        // Rounding to a hex channel may wobble a tone by a fraction of a level.
+        assert.ok(fell > -0.75 && fell < 4, `${w} step ${i}, tone ${n}: ${fell}`)
+      })
+    })
+    const dark = steps.at(-1)!
+    assert.ok(hexLuma(dark.ambient) < hexLuma(l.ambient) * 0.9, `${w}: the fill is plainly darker at the end`)
+    assert.deepEqual(dusk(l, 2), dark, 'and it stops at dark')
+    const same = ({ sky: _s, ambient: _a, sun: _u, sunIntensity: _i, fog: _f, ...rest }: Lighting) => rest
+    assert.deepEqual(same(dark), same(l), 'the grade, the haze range and the sun stay where they are')
+  })
+  const clear = of('owensCamp', 'clear', '1967-12-12T11:00', 'winter')
+  assert.ok(hexLuma(dusk(clear, 1).sky.horizon) < hexLuma(clear.sky.horizon) / 2, 'the clean sky loses more than half its light')
+})
+
+test('every tone of the last light keeps the 16 shadow floor through its grade', () => {
+  weathers.forEach((w) => {
+    const dark = dusk(of('owensCamp', w, '1967-12-12T11:00', 'winter'), 1)
+    const exposed = grades[dark.grade].brightness
+    tonesOf(dark).forEach((v) => assert.ok(v * exposed >= 16, `${w}: ${v * exposed}`))
+    ;[[0, 1, 0], [0, 0.3, 0.954], [0, 0, 1], [-0.6, 0.1, 0.794]].forEach((d) => {
+      const c = skyColor(dark, d as unknown as readonly [number, number, number])
+      assert.ok(rec709(c) * exposed >= 16, `${w} sky ${d}`)
+    })
+  })
 })

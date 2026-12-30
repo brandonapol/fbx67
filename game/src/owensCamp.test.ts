@@ -6,9 +6,9 @@ import { clock, menu, place } from '../../text-game/src/story.ts'
 import type { CacheSpot, SceneId, State } from '../../text-game/src/types.ts'
 import { camp, campProps } from './camp.ts'
 import type { Exposure } from './survival.ts'
-import { clockOf, lightOf } from './survival.ts'
+import { clockOf, lightLeft, lightOf } from './survival.ts'
 import type { Dig } from './owensCamp.ts'
-import { DIG_SPOTS, DIG_TIME, FAILED, HUB, JAKE, JAKE_AT, REREAD, WAYS, SPAWN, arrival, campSpot, digTime, dug, exposure, owensCamp, reread, step, winter, winterCamp } from './owensCamp.ts'
+import { DIG_SPOTS, DIG_TIME, DUSK_STEPS, FAILED, HUB, JAKE, JAKE_AT, REREAD, WAYS, SPAWN, arrival, campSpot, digTime, dug, exposure, lightSpent, owensCamp, reread, step, winter, winterCamp } from './owensCamp.ts'
 import { blocked, vec } from './world.ts'
 import type { Box, Vec } from './world.ts'
 
@@ -126,4 +126,23 @@ test('the light running out fades back to the first spot dug, with the spot stil
   assert.equal(r.failed, 'dark')
   assert.ok(FAILED.dark)
   assert.deepEqual(r.dig.carried, { at: HUB, facing: 0, dug: ['marker'] })
+})
+
+test('the light spent runs from none, stepping off the plane, to all of it when the dark fails the dig', () => {
+  const d = arrival(at('a3_camp', 'stove'))
+  const left = lightLeft(d.start)
+  const spent = (played: number): number => lightSpent({ ...d, played })
+  assert.equal(spent(0), 0)
+  assert.equal(spent(3), 0, 'the first seconds are lit as the first frame is')
+  const seconds = Array.from({ length: Math.ceil(left) + 1 }, (_, i) => spent(i))
+  seconds.slice(1).forEach((v, i) => {
+    assert.ok(v >= seconds[i]!, `it never comes back, at ${i + 1}`)
+    assert.ok(v - seconds[i]! < 1.5 / DUSK_STEPS, `one step at a time, at ${i + 1}`)
+  })
+  assert.equal(spent(left), 1)
+  assert.equal(lightOf(clockOf({ ...d, played: left })), 'dark')
+  assert.equal(spent(left + 100), 1)
+  // A dig that starts in the dark, and one that starts later in the day: each by its own light.
+  assert.equal(lightSpent({ ...d, start: '1967-12-12T20:00' }), 1)
+  assert.ok(lightSpent({ ...d, start: '1967-12-12T13:30', played: 100 }) > spent(100))
 })

@@ -367,6 +367,45 @@ const mix = (a: readonly number[], b: readonly number[], t: number): readonly [n
   a[2]! + (b[2]! - a[2]!) * t,
 ]
 
+const luma = (hex: string): number => {
+  const [r, g, b] = rgb(hex)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+const toHex = (c: readonly number[]): string => `#${c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`
+
+// The end of civil twilight at Owen's camp in December, the tones the daylight goes down to: deep blue, a last mauve in
+// the southwest, and enough fill off the snow to keep the shadow floor (docs/art/README.md, Light).
+const LAST_LIGHT = {
+  sky: { zenith: '#1c2440', horizon: '#3d4763', sunward: '#6a5560' },
+  ambient: '#727ea8',
+  sun: '#6a5f78',
+  fog: '#343d57',
+  sunShare: 0.2,
+} as const
+
+// The light with `gone` of the day's light spent, from 0 (the light as it is, untouched) to 1 (dark): the sky, the key,
+// the fill and the haze go down together, slowly at first and slowly at the end. A tone already darker than the last
+// light's stays: nothing gets brighter as the day goes.
+export const dusk = (l: Lighting, gone: number): Lighting => {
+  const u = clamp(gone, 0, 1)
+  if (u === 0) return l
+  const k = u * u * (3 - 2 * u)
+  const down = (from: string, to: string): string => (luma(to) < luma(from) ? toHex(mix(rgb(from), rgb(to), k)) : from)
+  return {
+    ...l,
+    sky: {
+      zenith: down(l.sky.zenith, LAST_LIGHT.sky.zenith),
+      horizon: down(l.sky.horizon, LAST_LIGHT.sky.horizon),
+      sunward: down(l.sky.sunward, LAST_LIGHT.sky.sunward),
+    },
+    ambient: down(l.ambient, LAST_LIGHT.ambient),
+    sun: down(l.sun, LAST_LIGHT.sun),
+    sunIntensity: l.sunIntensity * (1 - (1 - LAST_LIGHT.sunShare) * k),
+    fog: down(l.fog, LAST_LIGHT.fog),
+  }
+}
+
 // The analytic sky in sRGB for a unit view direction: horizon to zenith by height, warming toward the sun near the
 // horizon, and the sun's disc and halo when it is up. Below the horizon it is the fog color, so the ground's far edge
 // meets it without a seam; the first few degrees above blend fog into sky.
