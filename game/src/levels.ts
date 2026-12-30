@@ -44,6 +44,13 @@ import { cushman, igloo, rashBarracks } from './rashNight.ts'
 
 export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'records' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | ConfessionSpace | 'hospital' | 'hospitalLot' | 'breakupTown' | 'hotelLunch' | 'courthouse' | 'igloo' | 'rashBarracks' | 'cushman' | 'story'
 
+export type PropLight = Readonly<{
+  color: string
+  intensity: number
+  range: number
+  offsetY?: number
+}>
+
 export type Prop = Readonly<{
   box: Box
   h: number
@@ -66,13 +73,17 @@ export type Prop = Readonly<{
   // Optional diffuse texture path relative to game/public/ (e.g. 'textures/silver-pan-dredge.webp'), with optional UV tiling.
   texture?: string
   tile?: readonly [number, number]
-  // Optional PBR material roughness (0..1; matte props stay >= 0.45) and metalness (0..1).
+  // PBR surface parameters (docs/art/README.md#materials): roughness >= 0.35 floor for matte/satin surfaces;
+  // metalness > 0 only on bare metal.
   roughness?: number
   metalness?: number
   // Optional local Euler rotation in degrees [rx, ry, rz] for non-solid visual silhouette parts.
   rot?: readonly [number, number, number]
-  // Optional warm practical omni light emitted from this prop (e.g. desk lamps, kerosene lanterns).
-  light?: Readonly<{ color: string; intensity: number; range: number }>
+  // Translucent/additive volume (e.g. low-opacity dust/cigarette smoke shafts descending from pendant lamps).
+  opacity?: number
+  additive?: boolean
+  // Practical point light attached to a fixture (e.g. warm 2700 K pendant lamp, desk lamp, kerosene lantern, or jukebox glow).
+  light?: PropLight
   // Drawn only while the letter is in the typewriter, or only once it is folded and left by the door; or only once
   // Lucy has dropped Wade's cigarette in the water; or only while Owen holds the letter in the post box's slot; or
   // only while the plane at the camp is parked, not landing (flight.ts); or only once Wade is pulling everything out of
