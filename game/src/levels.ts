@@ -32,8 +32,9 @@ import { searchSpace } from './skiing.ts'
 import { wreckSpace } from './engineOut.ts'
 import { owensCamp as owensCampSpace } from './owensCamp.ts'
 import { curlysHangar } from './curlysHangar.ts'
+import { iceJam } from './iceJam.ts'
 
-export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'story'
+export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'story'
 
 export type Prop = Readonly<{
   box: Box
@@ -69,7 +70,7 @@ export type Prop = Readonly<{
 
 export type Letter = 'unfolded' | 'folded'
 
-export type Mark = Letter | 'doused' | 'posting' | 'parked' | 'mess' | 'pried' | 'roll' | 'wrecked' | 'burning' | 'stamped'
+export type Mark = Letter | 'doused' | 'posting' | 'parked' | 'mess' | 'pried' | 'roll' | 'wrecked' | 'burning' | 'stamped' | 'fuseLit'
 
 // A figure either wears a cast model (cast.ts), which it names even when its id is one, or is a gray box in a look.
 type Wears = Readonly<{ cast: CastId; coat?: never; skin?: never; hair?: never; hood?: never }>
@@ -411,7 +412,7 @@ const owensCamp: Space = { id: 'owensCamp', ...owensCampSpace }
 // comes down onto it, and the long night plays over it.
 const wreck: Space = { id: 'wreck', ...wreckSpace }
 
-export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, search, wreck, owensCamp, curlysHangar, story }
+export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, search, wreck, owensCamp, curlysHangar, iceJam, story }
 
 // What a space shows in a season: its own props, the town's seasonal layer (freezeup.ts) on downtown and on the
 // flooded streets and the officer's stop on Second (officerStop.ts) that are built from it, the help tent's dressing

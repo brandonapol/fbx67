@@ -85,3 +85,47 @@ export const notebook = (s: State): readonly NotebookEntry[] => {
 
 // Owen bought the table a round. State doesn't record it; the scene it leads to does, so this holds only there.
 export const boughtRound = (s: State): boolean => s.scene === 'p_talk_round'
+
+// Act 4 breakup ice-jam sequence: read-only scene list and stage query for the engine build.
+export const ICE_JAM_SCENES: readonly SceneId[] = [
+  'a4_icejam',
+  'a4_chase',
+  'a4_chase_jump',
+  'a4_chase_logs',
+  'a4_struggle',
+  'a4_struggle_shoulder',
+  'a4_struggle_talk',
+  'a4_defuse',
+  'a4_defuse_cap',
+  'a4_defuse_cut',
+  'a4_defuse_freeze',
+  'a4_aftermath',
+]
+
+export type IceJamStage =
+  | 'arrival'
+  | 'chase'
+  | 'chaseJump'
+  | 'chaseLogs'
+  | 'struggle'
+  | 'struggleDone'
+  | 'defuse'
+  | 'defuseDone'
+  | 'aftermath'
+
+const iceJamStages: Readonly<Partial<Record<SceneId, IceJamStage>>> = {
+  a4_icejam: 'arrival',
+  a4_chase: 'chase',
+  a4_chase_jump: 'chaseJump',
+  a4_chase_logs: 'chaseLogs',
+  a4_struggle: 'struggle',
+  a4_struggle_shoulder: 'struggleDone',
+  a4_struggle_talk: 'struggleDone',
+  a4_defuse: 'defuse',
+  a4_defuse_cap: 'defuseDone',
+  a4_defuse_cut: 'defuseDone',
+  a4_defuse_freeze: 'defuseDone',
+  a4_aftermath: 'aftermath',
+}
+
+export const iceJamStage = (s: State): IceJamStage | undefined => iceJamStages[s.scene]

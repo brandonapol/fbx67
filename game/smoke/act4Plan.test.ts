@@ -4,12 +4,27 @@ import { menu, weather } from '../../text-game/src/story.ts'
 import { doubleAgentWorks, iceJam } from '../../text-game/src/logic.ts'
 import { replayPath, startFrom } from '../src/start.ts'
 import type { Game } from '../src/prologue.ts'
-import { press } from '../src/prologue.ts'
+import { interact, press, still, tick } from '../src/prologue.ts'
 import { poses } from '../src/probe.ts'
+import { distance, normalize, sub, vec } from '../src/world.ts'
 import { ACT3_PATH, ACT4_FIRST as ACT3_END } from './act3Plan.ts'
 import { ACT4_FIRST, ACT4_LAST, ACT4_PATH, act4Beats, bands, isBeat, nextStep, poseFor } from './act4Plan.ts'
 
-// Everything Act 4 plays is a panel over the story, so a step is a key press: the same press main.ts makes.
+const DT = 1 / 30
+
+// Walks through waypoints in the space, then aims at the target yaw.
+const walk = (g: Game, points: readonly (readonly [number, number])[], yaw: number): Game => {
+  let at = g
+  for (const [x, z] of points) {
+    const to = vec(x, z)
+    for (let i = 0; i < 600 && distance(at.pos, to) > 0.2; i++) {
+      const d = distance(at.pos, to)
+      at = tick(at, { dir: normalize(sub(to, at.pos)), hold: false, run: true, limit: d }, DT)
+    }
+  }
+  return { ...at, facing: yaw, view: yaw, vel: vec(0, 0) }
+}
+
 const play = (): { end: Game; beats: readonly Game[]; seen: readonly Game[] } => {
   const beats: Game[] = []
   const seen: Game[] = []
@@ -21,8 +36,10 @@ const play = (): { end: Game; beats: readonly Game[]; seen: readonly Game[] } =>
     seen.push(g)
     before = g
     const s = nextStep(g)
-    if (s.kind !== 'key') throw new Error(`${g.story.scene}: not a key press: ${s.kind}`)
-    g = press(g, g.panel!.buttons[Number(s.key) - 1]!.id)
+    if (s.kind === 'key') g = press(g, g.panel!.buttons[Number(s.key) - 1]!.id)
+    else if (s.kind === 'walk') g = walk(g, s.points, s.yaw)
+    else if (s.kind === 'interact') g = interact(g)
+    else g = tick(g, still, DT)
   }
   return { end: g, beats, seen }
 }
@@ -61,7 +78,7 @@ test('Act 4 plays to the end, every choice the first but the offer, as the text 
   assert.equal(offer.find((n) => n !== 1), 3, 'and it is the third')
 })
 
-test('each Act 4 beat is a scene on the path, in order, played over the story', () => {
+test('each Act 4 beat is a scene on the path, in order, in a space its pose matches', () => {
   const { beats } = play()
   assert.deepEqual(beats.map((b) => b.story.scene), act4Beats)
   beats.forEach((b) => assert.equal(poses[poseFor[b.space]!]?.space, b.space, `${b.story.scene} in ${b.space}`))
