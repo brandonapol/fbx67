@@ -222,7 +222,7 @@ for (const route of Object.keys(ROUTE_NOTES) as RouteId[])
     assert.equal(there.story.scene, 'a3_arm')
     assert.deepEqual(there.story, sendMission(g.story, route), 'the mission’s note')
     assert.deepEqual(there.story, replay(there.path).at(-1), 'node src/cli.ts --choices <path> reaches the same state')
-    assert.equal(there.space, 'story', 'the wreck plays over the story backdrop')
+    assert.equal(there.space, 'wreck', 'Wade arrives on the wreck’s hillside')
     assert.equal(there.panel?.title, menu(there.story).title)
   })
 

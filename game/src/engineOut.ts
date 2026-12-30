@@ -1,13 +1,14 @@
 import type { SceneId } from '../../text-game/src/types.ts'
 import { initialState } from '../../text-game/src/state.ts'
 import { sceneIds } from '../../text-game/src/sceneIds.ts'
-import { place, pov } from '../../text-game/src/story.ts'
+import { place } from '../../text-game/src/story.ts'
 import type { Figure, Prop, Space } from './levels.ts'
 import type { Interactable, Vec } from './world.ts'
 import { add, angleTo, distance, scale, sub, vec } from './world.ts'
 import { CABIN_FLOOR, OWEN_SEAT, onBoard } from './flight.ts'
 import type { Night, Place } from './survivalPlay.ts'
 import { JAKE_HEIGHT, jakeLook } from './bushStrip.ts'
+import { WRECK_SPOTS, clueProps, lucyFigure } from './wreck.ts'
 
 // Engine out (a3_crash; docs/acts/act3-missions.md section 2, issue #186): the crash as a set piece, and the hillside
 // it ends on, where the long night plays (survivalPlay.ts). The crash is a cutscene, as the flight north is (flight.ts):
@@ -215,13 +216,9 @@ export const JAKE_ID = 'jake'
 
 const jake: Figure = { ...jakeLook, id: JAKE_ID, at: vec(0.6, 0.2), facing: Math.PI, height: JAKE_HEIGHT, activity: 'sit' }
 
-// The scenes the hillside plays, read off the story: those at the crash site played as Lucy, the crash and the night.
-// Wade's at the wreck the next morning (the mission `theWreck`) are their own ticket and still play over the story
-// backdrop.
-export const WRECK_SCENES: readonly SceneId[] = sceneIds.filter((scene) => {
-  const s = { ...initialState, scene }
-  return place(s) === 'crashSite' && pov(s) === 'lucy'
-})
+// The scenes the hillside plays, read off the story: every scene at the crash site, Lucy's crash and long night as
+// well as Wade's morning at the wreck (wreck.ts).
+export const WRECK_SCENES: readonly SceneId[] = sceneIds.filter((scene) => place({ ...initialState, scene }) === 'crashSite')
 
 // The space, everything but its id: levels.ts adds it as `wreck`.
 export const wreckSpace: Omit<Space, 'id'> = {
@@ -234,7 +231,7 @@ export const wreckSpace: Omit<Space, 'id'> = {
   ground: snow,
   spawn: COME_TO,
   spawnFacing: COME_TO_FACING,
-  props: [...wreckProps, ...camp, ...trees, ...drifts],
-  figures: [jake],
-  spots: [],
+  props: [...wreckProps, ...clueProps, ...camp, ...trees, ...drifts],
+  figures: [jake, lucyFigure],
+  spots: [...WRECK_SPOTS],
 }

@@ -42,6 +42,7 @@ import { DEBRIS, afloat, debrisAt } from './hazards.ts'
 import { WATER_Y } from './highwater.ts'
 import { flightLight, flying, litGold, planeAt, planeHull, restingIn } from './flight.ts'
 import { CRASH_TIME, FIRE_AT, JAKE_ID, gliding, planeIn } from './engineOut.ts'
+import { wreckShot } from './wreck.ts'
 import { curlyAt } from './floatDock.ts'
 import { PUFFS, breathAt } from './coldView.ts'
 import type { Tells } from './survivalPlay.ts'
@@ -1071,8 +1072,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       }
     })
     // A held shot wins; then a close-up the player is leaning in for (the knot at the cabin, the line match, the page
-    // in the sign-out book); then the follow camera.
-    const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space) ?? lineMatchShot(g.look, g.space) ?? pageShot(g.records, g.pos)
+    // in the sign-out book, or a wreck clue); then the follow camera.
+    const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space) ?? lineMatchShot(g.look, g.space) ?? pageShot(g.records, g.pos) ?? wreckShot(g.look, g.space)
     if (shot) place(shot)
     else {
       camera.setPosition(cam.eye[0], cam.eye[1], cam.eye[2])
