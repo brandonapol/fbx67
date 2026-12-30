@@ -33,7 +33,8 @@ Generated from parameters by committed code; no third-party content except the m
 | Land office dressing (Act 1, after the water) | `pieces` in `game/src/landoffice.ts` | Gray-box primitives (box, cylinder) in flat colors, no textures or meshes |
 
 The Silver Pan's neon and tin signs advertise made-up brands and carry no lettering, logos or real trade dress. Its
-photographs of dredges and riverboats are blank framed slabs until they get original art.
+framed photographs of a gold dredge and a sternwheeler riverboat now have original Nano Banana art in
+`game/public/textures/` (#463); wiring them onto the room's frame meshes waits for #468.
 
 The help tent's dressing is original, ours: the hospital's crates, records boxes and the crucifix carry no
 lettering, names or marks. It has no target frame yet (#120 adds one); real art waits for the art pass.
@@ -81,6 +82,18 @@ character by `game/tools/characters.ts`.
 | `drink` | Stand_and_Drink (library #342) | `fa54a431-1e37-4c87-936c-286319bf1ff2` |
 | `talk` | Talk_with_Right_Hand_Open (library #314) | `26dc774f-7904-4612-a6ed-df62f387b243` |
 | `wave` | Big_Wave_Hello (library #28) | `ee5f7e1a-ec2a-4baf-9459-7569a475e626` |
+
+## 2D dressing art and painterly albedos (#463)
+
+Generated with Google Nano Banana (Gemini native image generation), seeded from `docs/art/targets/silver-pan.webp`,
+resized to WebP (`quality 86`) in `game/public/textures/`. Zero real brands, logos, or seals.
+
+| File | Resolution | Use | Notes |
+| --- | --- | --- | --- |
+| `game/public/textures/silver-pan-dredge.webp` | 1024×576 | Silver Pan framed wall photo | Vintage monochrome Interior Alaska gold bucket-line dredge. |
+| `game/public/textures/silver-pan-riverboat.webp` | 1024×576 | Silver Pan framed wall photo | Vintage monochrome wooden sternwheeler riverboat on a muddy riverbank. |
+| `game/public/textures/land-office-plat.webp` | 1024×576 | Land office plat table / wall | Water-stained fictional Interior Alaska braided-river survey plat on aged vellum. |
+| `game/public/textures/wood-floor-albedo.webp` | 1024×1024 | Interior floorboards albedo | Orthographic top-down weathered tongue-and-groove wood planks with painterly brushwork (<60% saturation). |
 
 ## Sound
 
