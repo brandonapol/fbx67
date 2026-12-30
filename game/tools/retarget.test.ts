@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Document } from '@gltf-transform/core'
 import type { Quat, Rest } from './retarget.ts'
-import { checkJoints, footHeights, ground, legScale, qinv, qmul, restOf, retarget, retargetRotation } from './retarget.ts'
+import { checkJoints, clampCervicalDelta, cleanNeckWeights, footHeights, ground, legScale, qinv, qmul, restOf, retarget, retargetRotation, stabilizeNeckHead } from './retarget.ts'
 
 const norm = (q: readonly number[]): Quat => {
   const n = Math.hypot(...q)
@@ -122,4 +122,109 @@ test('grounding moves the hips so the lowest foot is as high as the clip wants i
   const [h] = footHeights(doc, rest)
   assert.ok(Math.abs(h - 0.02) < 1e-6, `foot height ${h}`)
   assert.ok(Math.abs((hipsOut.getArray() as Float32Array)[1] - 0.92) < 1e-6)
+})
+
+const qAxis = (axis: 'x' | 'y' | 'z', deg: number): Quat => {
+  const a = (deg * Math.PI) / 360
+  return axis === 'x' ? [Math.sin(a), 0, 0, Math.cos(a)] : axis === 'y' ? [0, Math.sin(a), 0, Math.cos(a)] : [0, 0, Math.sin(a), Math.cos(a)]
+}
+
+const angleDeg = (a: Quat, b: Quat): number =>
+  (2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * 180) / Math.PI
+
+test('clampCervicalDelta caps extreme yaw, pitch, and roll to human cervical limits', () => {
+  const extremeYaw = clampCervicalDelta(qAxis('y', 55))
+  assert.ok(angleDeg([0, 0, 0, 1], extremeYaw) <= 34.1)
+  const extremeRoll = clampCervicalDelta(qAxis('z', -31))
+  assert.ok(angleDeg([0, 0, 0, 1], extremeRoll) <= 12.1)
+})
+
+test('stabilizeNeckHead cancels opposite-sign gooseneck bends and splits yaw 40/60 even with a 90-deg Head rest', () => {
+  const doc = new Document()
+  const buffer = doc.createBuffer()
+  const hips = doc.createNode('Hips').setTranslation([0, 1, 0])
+  const neck = doc.createNode('neck').setTranslation([0, 0.4, 0])
+  // Simulate Wade's ~90-degree rotated Head rest bone.
+  const headRest = norm([0.65, -0.2, -0.7, 0.2])
+  const head = doc.createNode('Head').setTranslation([0, 0.09, 0]).setRotation([...headRest])
+  hips.addChild(neck)
+  neck.addChild(head)
+  doc.createScene().addChild(doc.createNode('Armature').addChild(hips))
+  doc.createSkin().addJoint(hips).addJoint(neck).addJoint(head)
+  const rest = restOf(doc, 'Hips')
+
+  // Frame 0: walk gooseneck (-27 deg neck pitch, +22 deg head pitch -> net -5 deg).
+  // Frame 1: idle whip (0 deg neck yaw, +52 deg head yaw -> clamped to +34 deg, split 40/60).
+  const nParent = rest.parents.get('neck')!
+  const hParent = rest.parents.get('Head')!
+  const localFromWorldDelta = (parent: Quat, base: Quat, delta: Quat): Quat =>
+    qmul(qmul(qmul(qinv(parent), delta), parent), base)
+
+  const nKeys = [
+    localFromWorldDelta(nParent, [0, 0, 0, 1], qAxis('x', -27)),
+    localFromWorldDelta(nParent, [0, 0, 0, 1], [0, 0, 0, 1]),
+  ]
+  const hKeys = [
+    localFromWorldDelta(hParent, headRest, qAxis('x', 22)),
+    localFromWorldDelta(hParent, headRest, qAxis('y', 52)),
+  ]
+  const input = doc.createAccessor().setType('SCALAR').setArray(new Float32Array([0, 0.5])).setBuffer(buffer)
+  const nOut = doc.createAccessor().setType('VEC4').setArray(new Float32Array(nKeys.flat())).setBuffer(buffer)
+  const hOut = doc.createAccessor().setType('VEC4').setArray(new Float32Array(hKeys.flat())).setBuffer(buffer)
+  const nS = doc.createAnimationSampler().setInput(input).setOutput(nOut)
+  const hS = doc.createAnimationSampler().setInput(input).setOutput(hOut)
+  doc.createAnimation('test')
+    .addSampler(nS).addChannel(doc.createAnimationChannel().setTargetNode(neck).setTargetPath('rotation').setSampler(nS))
+    .addSampler(hS).addChannel(doc.createAnimationChannel().setTargetNode(head).setTargetPath('rotation').setSampler(hS))
+
+  stabilizeNeckHead(doc, rest, 0.4)
+  const nAfter = Array.from(nOut.getArray() as Float32Array)
+  const hAfter = Array.from(hOut.getArray() as Float32Array)
+
+  // Frame 0: -27 + 22 = -5 deg total -> neck ~2 deg, head ~3 deg (no 27-degree gooseneck!).
+  const f0Neck = angleDeg([0, 0, 0, 1], nAfter.slice(0, 4) as unknown as Quat)
+  const f0Head = angleDeg(headRest, hAfter.slice(0, 4) as unknown as Quat)
+  assert.ok(f0Neck < 3, `expected neck bend < 3 deg, got ${f0Neck.toFixed(1)}`)
+  assert.ok(f0Head < 4, `expected head bend < 4 deg, got ${f0Head.toFixed(1)}`)
+
+  // Frame 1: 52 deg yaw clamped to 34 deg and split ~13.6 deg neck / ~20.4 deg head.
+  const f1Neck = angleDeg([0, 0, 0, 1], nAfter.slice(4, 8) as unknown as Quat)
+  const f1Head = angleDeg(headRest, hAfter.slice(4, 8) as unknown as Quat)
+  assert.ok(Math.abs(f1Neck - 13.6) < 0.5, `expected ~13.6 deg on neck, got ${f1Neck.toFixed(1)}`)
+  assert.ok(Math.abs(f1Head - 20.4) < 0.5, `expected ~20.4 deg on head, got ${f1Head.toFixed(1)}`)
+})
+
+test('cleanNeckWeights makes the skull rigid on Head, collapses head_end, and removes Head bleed below collar', () => {
+  const doc = new Document()
+  const buf = doc.createBuffer()
+  const spine = doc.createNode('Spine').setTranslation([0, 1.38, 0])
+  const neck = doc.createNode('neck').setTranslation([0, 0.07, 0])
+  const head = doc.createNode('Head').setTranslation([0, 0.09, 0])
+  const headEnd = doc.createNode('head_end').setTranslation([0, 0.24, 0])
+  spine.addChild(neck)
+  neck.addChild(head)
+  head.addChild(headEnd)
+  doc.createScene().addChild(doc.createNode('Armature').addChild(spine))
+  // Joint indices: 0=Spine, 1=neck, 2=Head, 3=head_end
+  doc.createSkin().addJoint(spine).addJoint(neck).addJoint(head).addJoint(headEnd)
+
+  // Vertex 0: crown of skull (y=1.75) polluted with neck + head_end weights.
+  // Vertex 1: chest below collar (y=1.39) polluted with Head weight.
+  const pos = doc.createAccessor().setType('VEC3').setArray(new Float32Array([0, 1.75, 0, 0, 1.39, 0])).setBuffer(buf)
+  const joints = doc.createAccessor().setType('VEC4').setArray(new Uint16Array([1, 3, 0, 0, 2, 1, 0, 0])).setBuffer(buf)
+  const weights = doc.createAccessor().setType('VEC4').setArray(new Float32Array([0.5, 0.5, 0, 0, 0.4, 0.6, 0, 0])).setBuffer(buf)
+  const prim = doc.createPrimitive().setAttribute('POSITION', pos).setAttribute('JOINTS_0', joints).setAttribute('WEIGHTS_0', weights)
+  doc.createMesh('body').addPrimitive(prim)
+
+  cleanNeckWeights(doc)
+  const jOut = Array.from(joints.getArray() as Uint16Array)
+  const wOut = Array.from(weights.getArray() as Float32Array)
+  // Vertex 0: 100% Head (index 2), zero neck/head_end.
+  assert.equal(jOut[0], 2)
+  assert.ok(Math.abs(wOut[0] - 1) < 1e-6)
+  // Vertex 1: zero Head weight (index 2), transferred to Spine (0) + neck (1), normalized to 1.
+  const v1Joints = jOut.slice(4, 8)
+  const v1Weights = wOut.slice(4, 8)
+  assert.ok(!v1Joints.some((j, k) => j === 2 && v1Weights[k] > 0), 'Head weight leaked below collar')
+  assert.ok(Math.abs(v1Weights.reduce((a, b) => a + b, 0) - 1) < 1e-6)
 })

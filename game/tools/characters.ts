@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { NodeIO } from '@gltf-transform/core'
 import type { Document } from '@gltf-transform/core'
 import type { Rest } from './retarget.ts'
-import { checkJoints, footHeights, ground, legScale, restOf, retarget } from './retarget.ts'
+import { checkJoints, cleanNeckWeights, footHeights, ground, legScale, restOf, retarget, stabilizeNeckHead } from './retarget.ts'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
@@ -83,7 +83,7 @@ const characterRest = async (id: string, c: Character): Promise<Rest> =>
 
 const character = async (id: string, c: Character): Promise<string> => {
   const raw = await fetchTo(c.url, join(cacheDir, `${id}.glb`))
-  const doc = dropEmissive(await io.read(raw))
+  const doc = cleanNeckWeights(dropEmissive(await io.read(raw)))
   doc.getRoot().listAnimations().forEach((a) => a.dispose())
   await doc.transform(
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], slots: /^(?!baseColor)/ }),
@@ -106,7 +106,7 @@ const clip = async (id: string, c: Clip, who: string, target: Rest): Promise<str
   const pinned = c.rootMotion ? pinRootXZ(doc, 'Hips') : doc
   const scale = legScale(rest, target)
   const wanted = footHeights(pinned, rest).map((h) => h * scale)
-  const shaped = ground(retarget(pinned, rest, target, scale, 'Hips'), target, wanted, 'Hips')
+  const shaped = ground(stabilizeNeckHead(retarget(pinned, rest, target, scale, 'Hips'), target), target, wanted, 'Hips')
   await shaped.transform(
     prune({ keepLeaves: true }),
     dedup(),
