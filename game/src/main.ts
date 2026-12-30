@@ -892,14 +892,16 @@ view.app.on('update', (dtRaw: number) => {
   if (restartsBrawl(live.g, live.shove, settings.open() || live.g.panel !== undefined, live.pressed, pad, padBefore)) go('shove')
   const frame = input(pad, stepDt)
   if (live.pace > 0 && length(frame.input.dir) > 0.05 && live.help) live.help = helpActivity(live.help, true, false, live.now)
-  // In the barfight the verbs pressed since the last tick go with this one (fightControls.ts).
-  const verbs = live.g.brawl ? fightIntent(live.controls.bindings, live.keys, live.pressed, pad, padBefore) : undefined
+  // In the barfight or hunting cabin scuffle the verbs pressed since the last tick go with this one (fightControls.ts).
+  const inFight = Boolean(live.g.brawl || live.g.scuffle)
+  const verbs = inFight ? fightIntent(live.controls.bindings, live.keys, live.pressed, pad, padBefore) : undefined
   live.pressed.clear()
   stepAtPace(live.g, live.pace, (cur, first) => {
     moved(tick(cur, first ? (verbs ? { ...frame.input, verbs } : frame.input) : input(pad, stepDt).input, stepDt))
     if (first) {
-      if (live.fighting !== !!live.g.brawl) {
-        live.fighting = !!live.g.brawl
+      const fightingNow = Boolean(live.g.brawl || live.g.scuffle)
+      if (live.fighting !== fightingNow) {
+        live.fighting = fightingNow
         renderHelp()
         // The fight opens on its own framing: Wade is up off his stool with his back to the bar he was facing.
         if (live.g.brawl) live.rig = { ...live.rig, yaw: headingFor(live.g), reach: 1, idle: 0 }

@@ -131,6 +131,9 @@ export const poses: Readonly<Record<string, Pose>> = {
   // St. Joseph's parking lot at forty below: Wade outside the door smoking one-handed, Eli ahead under the lot lamp,
   // parked cars plugged in along the lot.
   hospitalLot: { space: 'hospitalLot', pos: vec(0, -4.5), facing: 0, t: 0, shot: { eye: [-3.5, 2.4, -6.2], at: [2.2, 1.0, 0.8] } },
+  // Curly's end at the hunting cabin in deep winter (huntingCabin.ts): the broken-into log cabin in the snow, the
+  // stolen left-handed bow on the porch, the cruiser on the clearing.
+  huntingCabin: { space: 'huntingCabin', pos: vec(0, 4.5), facing: Math.PI, t: 0, shot: { eye: [-3.2, 2.6, 7.2], at: [0.2, 1.1, -2.5] } },
   street: { space: 'street', pos: vec(12, 61.6), facing: Math.PI / 2, t: 0, shot: { eye: [9.5, 2.0, 63.2], at: [17.5, 1.1, 59.6] } },
   // The land office after hours: the dark room from over the back wall, her desk, the counter and the streetlight in the
   // front window; and the sign-out book open on the counter, as she reads it.

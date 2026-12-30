@@ -147,3 +147,10 @@ export const ACT4_TOWN_STAGE_SCENES: Readonly<Record<Act4TownStage, SceneId>> = 
 
 export const act4TownStage = (s: State): Act4TownStage | undefined =>
   (Object.keys(ACT4_TOWN_STAGE_SCENES) as Act4TownStage[]).find((k) => ACT4_TOWN_STAGE_SCENES[k] === s.scene)
+
+// Which variant of Curly's end at the hunting cabin (a3_curly) Decision 3 set.
+export const CURLY_END_SCENE: SceneId = 'a3_curly'
+
+export type CurlyEnd = 'warn' | 'confront' | 'ignore'
+
+export const curlyEnd = (s: State): CurlyEnd => s.curlyPlan ?? 'ignore'

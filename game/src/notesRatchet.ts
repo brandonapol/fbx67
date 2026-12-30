@@ -34,6 +34,7 @@ import { skiOut } from './skiBot.ts'
 import { digOut } from './digBot.ts'
 import { CHOICE_NOTES, WRECK_MISSION } from './wreck.ts'
 import { wreckOut } from './wreckBot.ts'
+import { CABIN_SPOT } from './huntingCabin.ts'
 import type { SpaceId } from './levels.ts'
 import { playSearch, start as startWalk } from './trailDrive.ts'
 import type { Interactable } from './world.ts'
@@ -306,10 +307,21 @@ const planSenders = (stop: Stop): readonly Sender[] => {
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: PLAN }))
 }
 
+// At the hunting cabin (a3_curly, huntingCabin.ts) the cabin beat plays before the hospital-desk letter opens:
+// warn and ignore open it on interact, confront plays out the fight to the car first.
+const cabinLetter = (g0: Game): Game => {
+  const spot = available(g0).find((i) => i.id === CABIN_SPOT.id)
+  if (!spot) return g0
+  let cur = interact(facing(g0, spot))
+  for (let n = 0; cur.scuffle && n < 30 * 60; n++) cur = tick(cur, { dir: vec(0, 0), hold: false }, 1 / 30)
+  return cur
+}
+
 export const sendersAt = (stop: Stop, without: (space: SpaceId, spot: string) => boolean = () => false): readonly Sender[] => {
   const r = route(stop.state, 'story')
   if (openLetter(stop.state)) {
-    const g = resume(stop.state, [0])
+    const g0 = resume(stop.state, [0])
+    const g = g0.space === 'huntingCabin' ? cabinLetter(g0) : g0
     return without(g.space, LETTER) ? [] : letterSenders(stop, g)
   }
   if (r.to !== 'space') return [...(without('story', NIGHT) ? [] : nightSenders(stop)), ...(without('story', RASH) ? [] : rashSenders(stop)), ...(without('story', PLAN) ? [] : planSenders(stop))]

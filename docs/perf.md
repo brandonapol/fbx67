@@ -139,6 +139,7 @@ job summary. The smoke test reads only the two tables under this heading, and ch
 | `igloo` |      1,500 | 1,500,000 |                 512 |
 | `rashBarracks` | 1,500 | 1,500,000 |               512 |
 | `cushman` |    1,500 | 1,500,000 |                 512 |
+| `huntingCabin` | 1,500 | 1,500,000 |               512 |
 | `story` |      1,500 | 1,500,000 |                 512 |
 | `panPeak` |    1,500 | 1,500,000 |                 512 |
 

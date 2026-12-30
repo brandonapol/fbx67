@@ -75,6 +75,8 @@ import type { Wreck, WreckLook } from './wreck.ts'
 import { CLUE_DETAIL, JAKE_SPOT, WADE_FACING, WADE_SPAWN, allExamined, examine, freshWreck, isClue, wreckSpot } from './wreck.ts'
 import type { Arm } from './brokenArm.ts'
 import { COME_IN, COME_IN_FACING, REACH, afterFall, armSpot, atFall, atWreck, playing, skipSpot as skipArm, stanceOf, timeOf } from './brokenArm.ts'
+import type { Scuffle } from './huntingCabin.ts'
+import { CABIN_SPOT, beginScuffle, cabinPrompt, cabinSpot, playScuffle, scuffleDone, scuffleWade, shrouded, variantOf } from './huntingCabin.ts'
 
 import { lightingFor } from './lighting.ts'
 import type { Begun, Rash as RashNight } from './rashNight.ts'
@@ -184,6 +186,8 @@ export type Game = Readonly<{
   arm?: Arm
   // The rash plan Wade is on, up to where Lucy stops him, or his night in the barracks up to her call (rashNight.ts).
   rashNight?: RashNight
+  // Curly's fight to the cruiser at the hunting cabin on the confront path (huntingCabin.ts, #224).
+  scuffle?: Scuffle
 }>
 
 // The fight's verbs, pressed this frame (fightControls.ts); only the barfight reads them.
@@ -265,6 +269,7 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
   wreck: undefined,
   arm: undefined,
   rashNight: undefined,
+  scuffle: undefined,
 })
 
 export const start = (): Game => ({
@@ -303,7 +308,7 @@ const doorOpen = (g: Game, id: string): boolean => doors.some((d) => d.id === id
 const talked = (g: Game): boolean => g.story.scene.startsWith('p_talk_')
 
 export const available = (g: Game): readonly Interactable[] =>
-  flying(g.flight) || crashing(g.crash) || g.brawl ? [] : g.space === 'igloo' || g.space === 'rashBarracks' || g.space === 'cushman' ? (rashHeld(g.rashNight) ? [] : rashSpots(g.rashNight)) : spaces[g.space].spots.filter((i) => {
+  flying(g.flight) || crashing(g.crash) || g.brawl || g.scuffle ? [] : g.space === 'igloo' || g.space === 'rashBarracks' || g.space === 'cushman' ? (rashHeld(g.rashNight) ? [] : rashSpots(g.rashNight)) : spaces[g.space].spots.filter((i) => {
     if (g.space === 'bar') return i.id === 'door' ? talked(g) : i.id === 'hank' ? g.story.scene === 'p_bar' : true
     if (g.space === 'camp') return i.id === 'plane' ? g.hidden !== undefined : g.hidden === undefined
     if (g.space === 'flood') return g.story.scene === 'p_end'
@@ -333,6 +338,7 @@ export const available = (g: Game): readonly Interactable[] =>
     if (isConfessionSpace(g.space)) return confessionSpot(g.story, i.id)
     if (isAct4TownSpace(g.space)) return act4TownSpot(g.story, g.space, i.id)
     if (g.space === 'wreck') return armSpot(g.story, g.arm, i.id) || (g.arm === undefined && wreckSpot(g.story, g.wreck, i.id))
+    if (g.space === 'huntingCabin') return cabinSpot(g.story, g.scuffle, i.id)
     return true
   })
 
@@ -341,7 +347,9 @@ export const focus = (g: Game): Interactable | undefined =>
   g.panel ? undefined : flying(g.flight) ? skipSpot(g.pos) : crashing(g.crash) ? skipCrash(g.pos) : playing(g.arm) ? skipArm(g.arm) : g.space === 'highway' && staged(g.story, g.stop) ? skipAt(g.pos) : pick(g.pos, g.view, g.facing, available(g))
 
 export const label = (g: Game, i: Interactable): string =>
-  (i.note ? menu(g.story).options.find((o) => o.note === i.note)?.label : i.prompt) ?? i.id
+  g.space === 'huntingCabin' && i.id === CABIN_SPOT.id
+    ? cabinPrompt(g.story)
+    : (i.note ? menu(g.story).options.find((o) => o.note === i.note)?.label : i.prompt) ?? i.id
 
 export const watchOf = (g: Game): Watch => g.watch ?? calm
 
@@ -413,7 +421,7 @@ const arrive = (g: Game): Game => {
   // The Major's cabinet plays on the base: in the hall outside his office, or at the cabinet already open.
   const cab = cabinetArrival(g.story)
   if (cab) return { ...enter(g, 'eielson', cab.at, cab.facing), cabinet: cab.cabinet }
-  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam' || isConfessionSpace(g.space) || isAct4TownSpace(g.space) || g.space === 'hospital' || g.space === 'hospitalLot' || g.space === 'rashBarracks' || g.space === 'cushman' || isTransitionSpace(g.space))) return arrive(enter(g, 'story'))
+  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam' || isConfessionSpace(g.space) || isAct4TownSpace(g.space) || g.space === 'hospital' || g.space === 'hospitalLot' || g.space === 'rashBarracks' || g.space === 'cushman' || isTransitionSpace(g.space) || g.space === 'huntingCabin')) return arrive(enter(g, 'story'))
   if (r.to === 'text') return { ...g, panel: undefined, holding: undefined, handoff: true }
   const rashScene = rash.beginsAtScene(g.story)
   if (rashScene) return withRash(g.space === 'story' ? g : enter(g, 'story'), rashScene)
@@ -651,6 +659,19 @@ const brawling = (g: Game, b: Brawl, input: Input, dt: number): Game => {
   return fought(next) ? report(g, next) : mirror(g, next)
 }
 
+const mirrorScuffle = (g: Game, sc: Scuffle): Game => {
+  const me = scuffleWade(sc)
+  return { ...g, scuffle: sc, pos: me.pos, facing: me.facing, view: me.facing, vel: me.vel }
+}
+
+const scuffling = (g: Game, sc: Scuffle, input: Input, dt: number): Game => {
+  const v = input.verbs
+  const l = length(input.dir)
+  const intent: Intent = { move: l > 1 ? scale(input.dir, 1 / l) : input.dir, run: input.run ?? false, shove: v?.shove ?? false, grab: v?.grab ?? false, use: v?.use ?? false }
+  const next = playScuffle(sc, g.story, intent, dt)
+  return scuffleDone(next) ? menuPanel({ ...g, scuffle: undefined, vel: zero }) : mirrorScuffle(g, next)
+}
+
 export const resume = (story: State, path: readonly number[]): Game => (path.length ? arrive(backdrop(story, path)) : start())
 
 // Smoking is a held action anywhere Wade is on his feet in the world: hold interact with nothing in front of him to
@@ -673,6 +694,7 @@ const NO_SMOKE: ReadonlySet<SpaceId> = new Set(['flood', 'line', 'helpTent', 'ja
 export const canLight = (g: Game): boolean =>
   !g.brawl &&
   !rashHeld(g.rashNight) &&
+  !g.scuffle &&
   !g.panel &&
   !g.holding &&
   !g.lit &&
@@ -931,6 +953,8 @@ export const shows = (g: Game, w: Mark | undefined): boolean =>
                         ? g.space === 'iceJam' && fuseLit(g.story)
                         : w === 'racked'
                           ? rackHangs(g.brawl)
+                          : w === 'shroud'
+                            ? shrouded(g.story)
                           : (w === 'folded') === (g.letter === 'folded'))
 
 // Lucy's menu with the folder first, so no key picks decision 5 by default.
@@ -1051,6 +1075,10 @@ export const interact = (g: Game): Game => {
   if (g.space === 'wreck' && id === JAKE_SPOT.id && allExamined(g.wreck)) {
     return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
   }
+  // At the hunting cabin: on the confront path, Curly fights to the car on the combat core; on warn or ignore, the
+  // scene's own menu opens at once (huntingCabin.ts).
+  if (g.space === 'huntingCabin' && id === CABIN_SPOT.id)
+    return variantOf(g.story) === 'confront' ? mirrorScuffle({ ...g, panel: undefined }, beginScuffle(spaces.huntingCabin.props)) : menuPanel({ ...g, vel: zero })
   // At the officer the scene's own text is his read of Wade's heat, and its menu is walking on. He has his say whatever
   // Wade does: there is no stepping back from it.
   if (g.space === 'street' && id === OFFICER_SPOT.id) return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story)) }
@@ -1319,6 +1347,7 @@ export const tick = (g: Game, input: Input, dt: number): Game => {
   if (g.bar?.song) return played({ ...g, t }, g.bar, dt)
   if (rashHeld(g.rashNight)) return rashNight({ ...g, t }, dt)
   if (g.brawl) return brawling({ ...g, t }, g.brawl, input, dt)
+  if (g.scuffle) return scuffling({ ...g, t }, g.scuffle, input, dt)
   if (g.ski) return skied({ ...g, t }, g.ski, input, dt)
   const walked = attend(water(walk({ ...g, t }, input, dt), dt), dt)
   const after = hold({ ...walked, view: input.view ?? walked.facing }, input, dt)

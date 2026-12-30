@@ -111,6 +111,7 @@ export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   igloo: 'igloo',
   rashBarracks: 'rashBarracks',
   cushman: 'cushman',
+  huntingCabin: 'huntingCabin',
 }
 
 // The beats of the run, in order: the first scene at each place on the path, by its beat's name (act2Plan.ts, beatName),
@@ -121,6 +122,7 @@ export const act3Beats: readonly string[] = [
   'a3_search',
   'a3_arm',
   'a3_home',
+  'a3_curly',
   'a3_hangar',
   'a3_hangar_curlysHangar',
   'a3_eli',
