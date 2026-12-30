@@ -54,6 +54,8 @@ export type View = Readonly<{
   sync: (g: Game, dt: number, cam: Pose, cold?: Tells) => void
   pose: (shot: Shot | undefined) => void
   reset: () => void
+  // Resolves once every async prop mesh bound into the current space has attached (probe.ts waits before capturing).
+  ready: () => Promise<void>
   // The accessibility option that keeps Curly's sight cone on the ground at the survey camp (frontEnd.ts, Prefs).
   cone: (on: boolean) => void
   // Reduced-motion preference (frontEnd.ts, reduced): stills ambient camp motion and softens idle/gesture clips.
@@ -390,11 +392,17 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     propAssets.set(id, p)
     return p
   }
+  const pendingProps = new Set<Promise<void>>()
   const bindMesh = (holder: pc.Entity, mesh: NonNullable<Prop['mesh']>): void => {
-    void loadPropAsset(mesh.id).then((asset) => {
+    const task = loadPropAsset(mesh.id).then((asset) => {
       if (!holder.parent) return
       holder.addChild(spawnProp(asset, mesh.id))
     })
+    pendingProps.add(task)
+    task.finally(() => pendingProps.delete(task)).catch(() => {})
+  }
+  const ready = async (): Promise<void> => {
+    while (pendingProps.size > 0) await Promise.all([...pendingProps])
   }
   // One entity per cast member the player has been; only the story's pov is in the world.
   const players = new Map<CastId, pc.Entity>()
@@ -701,5 +709,5 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     state.reduced = on
   }
 
-  return { app, camera, sync, pose, reset, groundAt, screenAt, cone, reduced }
+  return { app, camera, sync, pose, reset, ready, groundAt, screenAt, cone, reduced }
 }
