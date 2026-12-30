@@ -33,6 +33,11 @@ or offset differs from the Camera rules below, the Camera rules win.
 | [`targets/silver-pan.webp`](targets/silver-pan.webp) | The Silver Pan at 11 pm in July 1967, over Owen's shoulder: low sun from the north-northwest over low hills, smoke, Hank behind the bar, Curly and Wade at a table, a dozen patrons. |
 | [`targets/second-ave.webp`](targets/second-ave.webp) | 2nd Avenue under the July midnight sun, looking roughly northwest along the avenue's bend toward the low sun: paved street, concrete sidewalks, brick and a few false fronts, 1950s-60s cars. Street orientation is open ([`fact-checks.md`](../fact-checks.md) item 41). |
 | [`targets/survey-camp.webp`](targets/survey-camp.webp) | Owen's survey camp on a clearwater gravel bar: Curly refueling the floatplane, the cook tent, the cache on stilts, willow, alder and poplar on the bar, white spruce behind; the sun off frame right, shadows falling toward the camera's left. |
+| [`targets/flood-second-ave-clean.webp`](targets/flood-second-ave-clean.webp) | Act 1 flood, clean band: 2nd Avenue from Wade's sandbag line under cool-grey August overcast (no sun, fog 10-120 m), muddy floodwater, stranded 1950s-60s cars, and a wooden skiff moving down the street. |
+| [`targets/flood-second-ave-strained.webp`](targets/flood-second-ave-strained.webp) | Act 1 flood, strained band: 2nd Avenue at overcast dusk (no sun, fog 8-80 m), warm streetlights reflecting on muddy floodwater while airmen and townspeople haul sandbags. |
+| [`targets/flood-second-ave-danger.webp`](targets/flood-second-ave-danger.webp) | Act 1 flood, danger band: 2nd Avenue at night in heavy rain (no sun, fog 4-40 m), misty streetlight halos reflecting off rippled floodwater, stranded cars and a dark skiff silhouette. |
+| [`targets/help-tent.webp`](targets/help-tent.webp) | Act 1 flood: St. Joseph's emergency help tent on high ground, Wade entering in wet olive fatigues, folding cots and supply crates, Nurse Joan Halvorsen at the medicine table under 2700 K hanging bulbs and cool overcast flap light. |
+| [`targets/barfight-silver-pan.webp`](targets/barfight-silver-pan.webp) | Act 1 after the water: the Silver Pan mid-barfight with flood mud tracked across the floor, overturned stools, Wade braced on the left third, Curly brawling in the center, Hank behind the bar, overcast August window light. |
 
 **Pass test.** A render passes when, at the same size as its target (or as the rule it illustrates), it holds these
 tolerances. Issue #37 can automate all of them.
@@ -46,7 +51,9 @@ tolerances. Issue #37 can automate all of them.
 | Mean hue of the frame | within ± 8 degrees of the target's (hue of the frame's mean sRGB color) |
 
 Measured on the targets (1st / 50th / 99th percentile luma; mean hue): `silver-pan` 28 / 68 / 193, 27 degrees;
-`second-ave` 32 / 88 / 205, 22 degrees; `survey-camp` 33 / 78 / 196, 32 degrees.
+`second-ave` 32 / 88 / 205, 22 degrees; `survey-camp` 33 / 78 / 196, 32 degrees; `flood-second-ave-clean` 19 / 92 / 196,
+33 degrees; `flood-second-ave-strained` 20 / 79 / 159, 19 degrees; `flood-second-ave-danger` 20 / 55 / 130, 53 degrees;
+`help-tent` 20 / 71 / 200, 36 degrees; `barfight-silver-pan` 20 / 70 / 229, 27 degrees.
 
 The survey camp's establishing shot (the `camp` pose in `game/src/probe.ts`: over Owen's shoulder up the bar, the
 cache, the cook tent, Curly at the cans by the floatplane) is held to `survey-camp` by the smoke test: the luma

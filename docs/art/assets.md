@@ -36,7 +36,8 @@ The Silver Pan's neon and tin signs advertise made-up brands and carry no letter
 photographs of dredges and riverboats are blank framed slabs until they get original art.
 
 The help tent's dressing is original, ours: the hospital's crates, records boxes and the crucifix carry no
-lettering, names or marks. It has no target frame yet (#120 adds one); real art waits for the art pass.
+lettering, names or marks. Its Act 1 target frame (`docs/art/targets/help-tent.webp`, #120) sets the lighting and
+palette; real 3D art waits for the art pass.
 
 The land office's dressing is original, ours: its ledgers, plats, notices, flags and framed photographs are blank
 slabs in flat color with no lettering, seals or marks. It has no target frame; real art waits for the art pass.
@@ -81,6 +82,20 @@ character by `game/tools/characters.ts`.
 | `drink` | Stand_and_Drink (library #342) | `fa54a431-1e37-4c87-936c-286319bf1ff2` |
 | `talk` | Talk_with_Right_Hand_Open (library #314) | `26dc774f-7904-4612-a6ed-df62f387b243` |
 | `wave` | Big_Wave_Hello (library #28) | `ee5f7e1a-ec2a-4baf-9459-7569a475e626` |
+
+## Target frames (Act 1, #120)
+
+Generated with Google Nano Banana (Gemini native image generation), seeded from our own Prologue target frames and
+character concept sheets (`docs/art/targets/`, `docs/art/concepts/`), resized to 1344×752 WebP (`quality 88`, shadow
+floor calibrated to Rec.709 1st-percentile luma ≥ 16). Reference art only; awaiting owner review in #120.
+
+| File | Band / Scene | References | Prompt summary |
+| --- | --- | --- | --- |
+| `docs/art/targets/flood-second-ave-clean.webp` | Act 1 flood, clean (overcast daylight, fog 10–120 m) | `second-ave.webp`, `wade.webp` | Over-the-shoulder from Wade's sandbag line in summer olive fatigues, muddy Chena floodwater on 2nd Ave, stranded 1950s–60s cars, wooden skiff, cool overcast sky, no real brands. |
+| `docs/art/targets/flood-second-ave-strained.webp` | Act 1 flood, strained (overcast dusk, fog 8–80 m) | `second-ave.webp`, `wade.webp` | Same 2nd Ave sandbag line at overcast dusk, warm 2700 K streetlights reflecting in muddy water, airmen and townspeople hauling sandbags, cool dusk fog. |
+| `docs/art/targets/flood-second-ave-danger.webp` | Act 1 flood, danger (night in rain, fog 4–40 m) | `second-ave.webp`, `wade.webp` | Same 2nd Ave sandbag line at night in heavy rain, misty streetlight halos on rippled floodwater, dark skiff silhouette, short sightlines. |
+| `docs/art/targets/help-tent.webp` | Act 1 flood, St. Joseph's help tent | `silver-pan.webp`, `wade.webp`, `joan.webp` | Wade entering canvas triage tent on left third, cots and unmarked crates, Nurse Joan Halvorsen at medicine table under 2700 K bare bulbs and cool overcast flap daylight. |
+| `docs/art/targets/barfight-silver-pan.webp` | Act 1 after the water, Silver Pan barfight | `silver-pan.webp`, `wade.webp`, `curly.webp`, `hank.webp` | Same Silver Pan interior with flood mud on the floor, overturned stools, Wade braced on left third, Curly brawling center, Hank behind the bar, overcast August window light. |
 
 ## Sound
 
