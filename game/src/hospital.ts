@@ -33,11 +33,19 @@ export const BEATS: Readonly<Partial<Record<SceneId, 'joan' | 'flap'>>> = {
 
 export const tentSpot = (s: State, id: string): boolean => BEATS[s.scene] === id
 
-const canvas = '#8f8a6c'
+const canvas = '#e4dfd2'
 const olive = '#5f6247'
 const blanket = '#7a6f5c'
 
-const wall = (x: number, z: number, w: number, d: number): Prop => ({ box: { x, z, w, d }, h: 2.6, color: canvas, solid: true, occludes: true })
+const wall = (x: number, z: number, w: number, d: number): Prop => ({
+  box: { x, z, w, d },
+  h: 2.6,
+  color: canvas,
+  solid: true,
+  occludes: true,
+  texture: 'textures/help-tent-canvas-albedo.webp',
+  tile: [Math.max(1, Math.round(Math.max(w, d) / 2.5)), 1],
+})
 
 const cot = (x: number, z: number, along: 'x' | 'z' = 'z'): readonly Prop[] => {
   const [w, d] = along === 'z' ? [0.75, 1.9] : [1.9, 0.75]
@@ -48,13 +56,15 @@ const cot = (x: number, z: number, along: 'x' | 'z' = 'z'): readonly Prop[] => {
 }
 
 const props: readonly Prop[] = [
+  // The tent's plank floor, laid over the ground inside the canvas.
+  { box: { x: 0, z: 0, w: W - 0.2, d: D - 0.2 }, h: 0.02, color: '#d8c8b6', flat: true, texture: 'textures/wood-floor-albedo.webp', tile: [5, 4] },
   // The canvas, with the flap's gap in the south wall.
   wall(0, -D / 2, W, 0.2),
   wall(-W / 2, 0, 0.2, D),
   wall(W / 2, 0, 0.2, D),
   wall(-W / 4 - 0.35, D / 2, W / 2 - 0.7, 0.2),
   wall(W / 4 + 0.35, D / 2, W / 2 - 0.7, 0.2),
-  { box: { x: -0.55, z: D / 2 + 0.05, w: 0.5, d: 0.06 }, h: 2.2, color: '#7e795e' },
+  { box: { x: -0.55, z: D / 2 + 0.05, w: 0.5, d: 0.06 }, h: 2.2, color: '#d4ceb8', texture: 'textures/help-tent-canvas-albedo.webp', tile: [1, 1] },
   // The ridge pole and its two uprights.
   { box: { x: 0, z: 0, w: W - 0.4, d: 0.1 }, h: 0.1, y: 3.1, color: '#5a4630' },
   { box: { x: -3, z: 0, w: 0.12, d: 0.12 }, h: 3.1, color: '#5a4630', shape: 'cylinder', solid: true },
@@ -121,7 +131,12 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   // Mud tracked in from the flap and down to the last cot.
   mud: [flat(0, 2.6, 1.6, 3.4, wetMud), flat(1.6, -0.6, 1.2, 2.6, '#4f4330'), flat(3.4, -1.6, 1.4, 1.0, wetMud)],
   // Planks laid over the worst of it, from the flap in.
-  duckboards: [0.9, 1.7, 2.5, 3.3, 4.0].map((z) => ({ ...flat(0, z, 1.1, 0.5, '#6b5a42'), h: 0.03 })),
+  duckboards: [0.9, 1.7, 2.5, 3.3, 4.0].map((z) => ({
+    ...flat(0, z, 1.1, 0.5, '#b8a48a'),
+    h: 0.03,
+    texture: 'textures/wood-floor-albedo.webp',
+    tile: [1, 1],
+  })),
   // Sandbags each side of the flap, where the water was meant to stop.
   sandbags: [-1.5, -1.05, 1.05, 1.5].flatMap((x) => [on(x, 4.15, 0.42, 0.28, 0, 0.16, '#8a7b5a'), on(x + 0.2, 4.15, 0.42, 0.28, 0.16, 0.15, '#857656')]),
   // The ridge seam drips: the drop, the bucket under it, the puddle round it, and the stain on the canvas above.
