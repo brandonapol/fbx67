@@ -143,6 +143,26 @@ character concept sheets (`docs/art/targets/`, `docs/art/concepts/`), resized to
 | `docs/art/targets/breakup-ice-jam.webp` | Act 4 breakup set piece, lower Chatanika ice jam | `survey-camp.webp`, `wade.webp`, `eli.webp`, `dekker.webp` | Piled river ice pans against thawing cutbank below fish camp, dark open lead, Wade leaping toward Eli on drift log while Major Dekker crouches by smoking demolition fuse. |
 | `docs/art/targets/courthouse-steps-arrest.webp` | Act 4 best ending, Fairbanks Federal Building steps | `second-ave.webp`, `barnette.webp`, `ashby.webp`, `wade.webp` | Brick Federal Building steps in clear spring breakup sun, Barnette escorting Ashby down beside the officer while Wade (in sling), Lucy, and Eli watch. |
 
+## Winter wardrobe concept sheets (#212)
+
+Generated with Google Nano Banana (Gemini native image generation), seeded from each character's existing concept
+sheet in `docs/art/concepts/`, resized to 1344×752 WebP (`quality 88`). Reference art only; awaiting owner approval
+in #212. `lucy-winter.webp`, `eli-winter.webp`, and `officer-winter.webp` are also earmarked for the consultant
+review packet.
+
+| File | Character | Reference | Notes |
+| --- | --- | --- | --- |
+| `docs/art/concepts/wade-winter.webp` | Wade Pruett | `wade.webp` | Air Force N-3B fur-ruff parka, olive winter trousers, off-white winter boots, broken upper arm in white cloth sling (`a3_arm`, #88). |
+| `docs/art/concepts/lucy-winter.webp` | Lucy | `lucy.webp` | Winter bush gear for Owen's camp and crash night (olive-tan fur-trimmed parka, ochre scarf, wool mittens, winter bush boots); consultant packet. |
+| `docs/art/concepts/eli-winter.webp` | Eli | `eli.webp` | Lined brown duck-canvas winter work coat over red-and-black flannel, fur ear-flap cap, insulated work pants, rubber-bottomed pac boots; consultant packet. |
+| `docs/art/concepts/jake-winter.webp` | Jake Bueller | `jake.webp` | Weathered rust-brown shearling/fur-hooded bush flight parka over orange coveralls and flannel, knit beanie, leather flight gloves, pac boots. |
+| `docs/art/concepts/curly-winter.webp` | Curly Boone | `curly.webp` | Grease-stained navy/charcoal fur-collared winter parka over faded blue mechanic coveralls, red/cream cap, leather gloves, snow-scuffed boots. |
+| `docs/art/concepts/barnette-winter.webp` | Investigator Vernon Barnette | `barnette.webp` | 1967 Alaska State Trooper deep-winter double-breasted navy wool coat with fur collar, fur trooper pile cap, gold-striped navy trousers (non-Army). |
+| `docs/art/concepts/dekker-winter.webp` | Major Dekker | `dekker.webp` | 1967 USAF dark blue wool greatcoat with fur collar, gold major oak leaves, winter service cap; no pilot wings. |
+| `docs/art/concepts/joan-winter.webp` | Joan Halvorsen | `joan.webp` | Muted slate-teal fur-collared wool winter coat over white nurse dress, knit scarf and gloves, lace-up winter boots, leather handbag. |
+| `docs/art/concepts/dottie-winter.webp` | Dottie Vinson | `dottie.webp` | Camel-tan faux-fur-collared wool winter coat over dusty-rose diner dress, oatmeal wool headscarf, cat-eye glasses, mittens, snow boots. |
+| `docs/art/concepts/officer-winter.webp` | Officer Tom Peter | `officer.webp` | 1967 Fairbanks PD dark navy fur-collared winter coat with blank silver shield badge, fur ear-flap cap, black leather gloves, winter boots; consultant packet. |
+
 ## Sound
 
 Every sound is procedural (ours, no third-party recordings) and ships 0 bytes of audio files. The per-sound log, with
