@@ -22,8 +22,8 @@ import { OFFICER, placed } from './barfight.ts'
 import type { CampView } from './campView.ts'
 import { buildCamp } from './campView.ts'
 import { SEASON as CAMP_WINTER } from './owensCamp.ts'
-import type { SkylineView } from './skiView.ts'
-import { buildSkyline, buildSlope } from './skiView.ts'
+import type { SkylineView, SpotterPlaneView } from './skiView.ts'
+import { buildSkyline, buildSlope, buildSpotterPlane } from './skiView.ts'
 import { boatIn } from './cabinRide.ts'
 import { CRUISER_HULL, LIGHT_BAR, TRUCK_HULL, barnetteAt, cruiserAt, lightColor, truckAt } from './roadsideStop.ts'
 import { closeUp } from './knot.ts'
@@ -313,6 +313,8 @@ type Built = Readonly<{
   camp?: CampView
   // The distant skyline shell rendered on its own background layer before the world (skyline.ts, skiView.ts).
   skyline?: SkylineView
+  // The bush spotter plane circling Lucy's stamped X during the Act 3 ski search (skiView.ts, spotterPlane.ts).
+  spotter?: SpotterPlaneView
   rain: readonly pc.Entity[]
   // The rain falls in a box that goes where the player goes, so it is overhead anywhere in a town-sized space.
   rainRoot: pc.Entity
@@ -555,6 +557,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       space.id === 'eielson' ? [...walkers.map((w) => w.id), 'duty'].map((id) => [id, addFigure(root, space, { id: `lab-${id}`, at: { x: 0, z: 0 }, facing: 0, coat: UNIFORM[id], skin: '#c99b7a', hair: '#3a2c22', height: 1.78 }, cast)] as const) : [],
     )
     const camp = space.id === 'camp' ? buildCamp(app, root, base) : space.id === 'owensCamp' ? buildCamp(app, root, base, CAMP_WINTER) : undefined
+    const spotter = space.id === 'search' ? buildSpotterPlane(root) : undefined
     const boat = space.id === 'flood' || space.id === 'cabin' ? new pc.Entity('boat') : undefined
     if (boat) {
       boatIn(space.id).hull.forEach((p) => addProp(boat, p))
@@ -582,7 +585,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       : []
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, rain, rainRoot, boat, plane, roadside, debris, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen }
+    return { id: space.id, root, figures, camp, skyline, spotter, rain, rainRoot, boat, plane, roadside, debris, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -591,6 +594,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
 
   const dispose = (b: Built | undefined): void => {
     if (!b) return
+    b.spotter?.dispose()
     const mats = new Set<pc.Material>(
       (b.root.findComponents('render') as pc.RenderComponent[]).filter((r) => !isCast(r.entity)).flatMap((r) => r.meshInstances.flatMap((mi) => (mi.material ? [mi.material] : []))),
     )
@@ -754,6 +758,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       player.enabled = inWorld(g) && (!cam.close || state.held !== undefined)
     }
     b.camp?.sync(g, flying(g.flight) ? undefined : b.figures.get('curly'), cast, state.cone, state.reduced)
+    b.spotter?.sync(g.story, g.t, state.reduced)
     // The duty airman walks his round while the Major's cabinet run is on (majorsCabinet.ts).
     const lab = [...figuresOf(g.lab), ...(g.cabinet ? [{ id: 'duty', pose: dutyPose(g.cabinet.clock) }] : [])]
     b.labMen.forEach((e, id) => {

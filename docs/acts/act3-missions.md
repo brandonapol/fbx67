@@ -229,7 +229,9 @@ near the last known heading. Playing Wade, two-handed.
   `footY` is the slope's height, and the top of the slope sends `ARRIVE_NOTE`; the wreck then plays over the story
   backdrop (`wreck` is Lucy's space; Wade's morning there is not built). Freezing puts him back where the team split, which the story never hears. The Act 3 smoke run skis the
   ridge (`skiBot.ts`), `act3Play.test.ts` skis both routes through the wired game, and the parity ratchet sends both
-  notes. Still to do: the smoke at the follow-the-smoke signal.
+  notes. When Lucy stamped an X (`nightSignal === 'stampX'`), `spotterPlane.ts` and `skiView.ts` draw a high-wing bush
+  spotter plane banking in a slow circle high above the wreck clearing (holding a steady glide pose under reduced
+  motion), and hide it on `smoke` and `saveFire`. Still to do: the smoke at the follow-the-smoke signal.
 
 ## 4. The wreck
 
