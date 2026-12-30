@@ -86,10 +86,12 @@ test("the Act 1 hospital's place id is a space with a clear spawn, and the erran
   assert.deepEqual(g.pos, tent.spawn)
 })
 
-test('the help tent renders in winter as its bare space, an empty variant', () => {
+test('the help tent renders in winter with its winter dressing layered over the shared base space', () => {
   const tent = spaces.helpTent
   const winter = propsIn(tent, 'winter', '1968-01-20T12:00')
-  assert.deepEqual(winter, tent.props)
+  assert.ok(winter.length > tent.props.length, 'winter dressing is layered over the shared base props')
+  assert.deepEqual(winter.slice(0, tent.props.length), tent.props)
+  assert.ok(winter.slice(tent.props.length).every((p) => !p.solid), 'winter layer adds nothing solid')
   assert.ok(winter.every((p) => [p.box.x, p.box.z, p.box.w, p.box.d, p.h].every(Number.isFinite)))
 })
 
