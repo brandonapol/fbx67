@@ -4,6 +4,7 @@ import type { Body, Exposure, Failure, Fire, Run, Step } from './survival.ts'
 import {
   BOUGHS,
   DEADFALL,
+  FREEZE_LIMIT,
   LIGHTING,
   begin,
   burning,
@@ -389,21 +390,26 @@ export type Access = Readonly<{ reduced: boolean; contrast: boolean }>
 
 export const noAccess: Access = { reduced: false, contrast: false }
 
-// What the body looks like, for the view to draw: breath (how thick its fog, and whether it puffs), the fingers
-// (pale once halfway to white), the walk's pace, frost at the screen's edge and a shiver. Reduced motion holds the
-// breath still and stops the shiver; high contrast drops the pale frost haze, which washes the frame out, for the
-// state in words.
+// What the body looks like, for the view to draw (coldView.ts): breath (how thick its fog, how many seconds from one to
+// the next, and whether it puffs), the fingers (pale once halfway to white), the walk's pace, frost at the screen's
+// edge, which closes to a whiteout as freezing runs out, rime from sweat freezing in the clothes, and a shiver.
+// Reduced motion holds the breath still and stops the shiver; high contrast drops the pale frost and rime, which wash
+// the frame out, for the state in words, and thickens the breath.
 export type Tells = Readonly<{
   breath: number
+  every: number
   puffs: boolean
   fingers: 'fine' | 'pale' | 'white'
   walk: number
   frost: number
+  rime: boolean
   shiver: number
   words?: string
 }>
 
 const BREATH: Readonly<Record<Step, number>> = { warm: 0.3, chilled: 0.5, cold: 0.75, freezing: 1 }
+// Assumed: seconds a breath, quicker as the shivering sets in.
+const EVERY: Readonly<Record<Step, number>> = { warm: 4.5, chilled: 3.8, cold: 2.8, freezing: 2 }
 const FROST: Readonly<Record<Step, number>> = { warm: 0, chilled: 0.15, cold: 0.35, freezing: 0.6 }
 const SHIVER: Readonly<Record<Step, number>> = { warm: 0, chilled: 0, cold: 0.004, freezing: 0.01 }
 
@@ -414,7 +420,7 @@ const FEEL: Readonly<Record<Step, string>> = {
   warm: 'Warm.',
   chilled: 'Your breath hangs in front of you.',
   cold: 'You are shivering hard.',
-  freezing: 'You can’t stop shaking. Get to the fire.',
+  freezing: 'You can’t stop shaking. Get warm.',
 }
 
 // The body in words, the readout the panel and high contrast both use.
@@ -431,11 +437,13 @@ export const feel = (b: Body, wet: boolean): string =>
 export const tells = (b: Body, wet: boolean, a: Access = noAccess): Tells => {
   const s = stepOf(b.warmth)
   return {
-    breath: BREATH[s],
+    breath: a.contrast ? Math.min(1, BREATH[s] * 1.5) : BREATH[s],
+    every: EVERY[s],
     puffs: !a.reduced,
     fingers: b.hands === 'white' ? 'white' : b.bare >= PALE ? 'pale' : 'fine',
     walk: pace(b),
-    frost: a.contrast ? 0 : FROST[s],
+    frost: a.contrast ? 0 : FROST[s] + (1 - FROST[s]) * Math.min(1, b.freezing / FREEZE_LIMIT),
+    rime: wet && !a.contrast,
     shiver: a.reduced ? 0 : SHIVER[s],
     ...(a.contrast ? { words: feel(b, wet) } : {}),
   }

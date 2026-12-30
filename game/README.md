@@ -67,9 +67,9 @@ half a second after you let go; after 1.5 s without looking, the camera swings b
   (60 px to full tilt). A touch on the rest of the screen looks around when dragged, and walks to the ground point
   when tapped. Prompts are buttons: tap to talk, press and hold to hold.
 - **Settings panel** (top right, and from the title and pause menus): text size, reduced motion (as the system
-  says, on or off), then rebind every key above, invert the camera's up and down, camera sensitivity. Saved in
+  says, on or off), high contrast in the cold (words in place of frost on the screen), then rebind every key above, invert the camera's up and down, camera sensitivity. Saved in
   `localStorage` and applied at once; the help line is written from the current bindings. Camera bob and the title's
-  turning camera are off under reduced motion.
+  turning camera are off under reduced motion, and in the winter cold the breath hangs still and the shiver stops.
 - **Title, pause and journal** (`src/frontEnd.ts`, drawn by `src/frontEndView.ts`): a plain visit opens on the title,
   Owen on Second Avenue with the camera turning slowly round him; Continue (when a save exists), New game, Settings. A
   `#path=` or `?from=` link, and the smoke test's `?test=1`, start in the game. Esc or P (when not bound), the Menu
@@ -124,6 +124,7 @@ src/campGround.ts the camp's heightmap, surfaces underfoot, splat weights and wh
 src/curly.ts      Curly at the camp: his routine, the look that is the danger, noise, the awareness meter; pure
 src/campView.ts   PlayCanvas: the camp's terrain, instanced plants, mosquitoes, structures, and the optional sight cone
 src/stealthView.ts the eye at the top of the screen that shows what Curly is doing and how much he has seen
+src/coldView.ts   the cold you can see: breath, shiver, frost, rime and white fingers over a survival run
 src/router.ts     which space a scene plays in, from the story's place; pure
 src/start.ts      reads a #path= or ?from= link and replays it through the story; pure
 src/silverPan.ts  the Silver Pan's dressing and the look of the patrons the ambient schedule seats; pure data
@@ -135,7 +136,7 @@ src/oneHand.ts    what one hand rules out per engine interaction (climb, stick s
 src/prologue.ts   the mission layer: game state, interact, press, tick; pure
 src/lighting.ts   sun, sky, fog and grade per space, season and moral-weather band; pure
 src/render.ts     PlayCanvas: draws the game state, owns nothing
-src/settings.ts   the settings panel: text size, reduced motion, the sight cone, controls
+src/settings.ts   the settings panel: text size, reduced motion, high contrast, the sight cone, controls
 src/frontEnd.ts   the front end: screens, the objective line, the journal, the save, load progress; pure
 src/frontEndView.ts  the title, pause menu, journal, loading bar and objective line in the DOM
 src/frontEndMap.ts   the pocket map: which places are known, where the player is, where to go; pure

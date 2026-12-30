@@ -29,6 +29,8 @@ import { WATER_Y } from './highwater.ts'
 import { flightLight, flying, litGold, planeAt, planeHull, restingIn } from './flight.ts'
 import { CRASH_TIME, JAKE_ID, gliding, planeIn } from './engineOut.ts'
 import { curlyAt } from './floatDock.ts'
+import { PUFFS, breathAt } from './coldView.ts'
+import type { Tells } from './survivalPlay.ts'
 import type { CrowdView } from './crowdView.ts'
 import { crowdFor, syncCrowd } from './crowdView.ts'
 import { figuresOf, walkers } from './photoLab.ts'
@@ -44,7 +46,8 @@ export type Shot = Readonly<{ eye: readonly [number, number, number]; at: readon
 export type View = Readonly<{
   app: pc.Application
   camera: pc.Entity
-  sync: (g: Game, dt: number, cam: Pose) => void
+  // cold, in a survival run, is how the body shows it: the fog of the player's breath (coldView.ts).
+  sync: (g: Game, dt: number, cam: Pose, cold?: Tells) => void
   pose: (shot: Shot | undefined) => void
   reset: () => void
   // The accessibility option that keeps Curly's sight cone on the ground at the survey camp (frontEnd.ts, Prefs).
@@ -137,6 +140,31 @@ const addFigure = (root: pc.Entity, f: Figure, cast: Cast): pc.Entity => {
   e.setLocalEulerAngles(0, (f.facing * 180) / Math.PI, 0)
   root.addChild(e)
   return e
+}
+
+// The fog of a breath: soft ragged puffs that face the camera, off until a survival run draws them. The texture is a few
+// lobes (center and radius, in the texture's width) run together.
+const BREATH_TEX = 64
+const LOBES = [[0.5, 0.52, 0.3], [0.34, 0.42, 0.22], [0.66, 0.38, 0.2], [0.6, 0.66, 0.24], [0.36, 0.68, 0.18], [0.76, 0.56, 0.14]] as const
+const buildBreath = (app: pc.Application): readonly Readonly<{ e: pc.Entity; m: pc.StandardMaterial }>[] => {
+  const n = BREATH_TEX
+  const px = new Uint8Array(n * n * 4).map((_, i) => {
+    const [x, y] = [((Math.floor(i / 4) % n) + 0.5) / n, (Math.floor(i / 4 / n) + 0.5) / n]
+    return i % 4 < 3 ? 255 : Math.round(255 * Math.min(1, LOBES.reduce((sum, [lx, ly, r]) => sum + 0.5 * Math.max(0, 1 - Math.hypot(x - lx, y - ly) / r), 0)))
+  })
+  const soft = new pc.Texture(app.graphicsDevice, { name: 'breath', width: n, height: n, format: pc.PIXELFORMAT_RGBA8, mipmaps: false, levels: [px] })
+  return Array.from({ length: PUFFS }, () => {
+    const m = material('#eef3f8', { opacity: 0, unlit: true })
+    m.opacityMap = soft
+    m.opacityMapChannel = 'a'
+    m.update()
+    const e = new pc.Entity('breath')
+    e.addComponent('render', { type: 'plane', castShadows: false, receiveShadows: false })
+    if (e.render) e.render.material = m
+    e.enabled = false
+    app.root.addChild(e)
+    return { e, m }
+  })
 }
 
 // The sky cubemap's face size: big enough that the sun's halo is a smooth gradient, small enough to build per space.
@@ -328,6 +356,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   lamp.addComponent('light', { type: 'omni', castShadows: false })
   app.root.addChild(lamp)
 
+  const breath = buildBreath(app)
+
   const cast = await loadCast(app, base)
   // One entity per cast member the player has been; only the story's pov is in the world.
   const players = new Map<CastId, pc.Entity>()
@@ -413,7 +443,27 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     camera.lookAt(shot.at[0], shot.at[1], shot.at[2])
   }
 
-  const sync = (g: Game, dt: number, cam: Pose): void => {
+  // The breath leaves the player's mouth: at the model's head, which leans and crouches with its clip, or under the eyes
+  // of a player with no model (Lucy). Drawn after the camera is placed, to face it.
+  const breathe = (g: Game, cold: Tells | undefined, player: pc.Entity | undefined): void => {
+    const puffs = cold && inWorld(g) ? breathAt(g.t, cold) : []
+    const head = player?.findByName('Head')?.getPosition()
+    const [x, y, z] = head ? [head.x, head.y + 0.03, head.z] : [g.pos.x, footY(g) + playerBody(g).eye - 0.15, g.pos.z]
+    breath.forEach(({ e, m }, i) => {
+      const p = puffs[i]
+      e.enabled = p !== undefined
+      if (!p) return
+      e.setLocalPosition(x + Math.sin(g.facing) * p.ahead, y + p.up, z + Math.cos(g.facing) * p.ahead)
+      e.setRotation(camera.getRotation())
+      e.rotateLocal(90, 0, 0)
+      e.rotateLocal(0, i * 130, 0)
+      e.setLocalScale(p.size, 1, p.size)
+      m.opacity = p.alpha
+      m.update()
+    })
+  }
+
+  const sync = (g: Game, dt: number, cam: Pose, cold?: Tells): void => {
     const space = spaces[g.space]
     const here = state.built?.id === g.space ? state.built : undefined
     const t = state.held?.clock ? timeAt(state.held.clock) : timeOf(space, g.story, g.path)
@@ -558,12 +608,12 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     })
     // A held shot wins; then a close-up Wade is leaning in for (the knot at the cabin); then the follow camera.
     const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space)
-    if (shot) {
-      place(shot)
-      return
+    if (shot) place(shot)
+    else {
+      camera.setPosition(cam.eye[0], cam.eye[1], cam.eye[2])
+      camera.lookAt(cam.target[0], cam.target[1], cam.target[2])
     }
-    camera.setPosition(cam.eye[0], cam.eye[1], cam.eye[2])
-    camera.lookAt(cam.target[0], cam.target[1], cam.target[2])
+    breathe(g, cold, player)
   }
 
   const groundAt = (x: number, y: number): Readonly<{ x: number; z: number }> | undefined => {
