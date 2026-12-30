@@ -10,8 +10,8 @@ import { angleTo, distance, vec } from './world.ts'
 // What the scene says comes from the story's menu. The ledgers in Wade's hands and the cigarette are the game's own:
 // they send no note and change no state the story keeps.
 
-const W = 12
-const D = 10
+export const W = 12
+export const D = 10
 
 // The ground floor's water line: thirty centimetres, flat across the room.
 export const WATER = 0.3
@@ -20,10 +20,10 @@ export const SPAWN = vec(0, -4.1)
 
 // The staircase runs up the east wall from the room toward the back, STEPS treads of RISE each to the dry floor.
 export const STAIR_X = 4.6
-const STEPS = 10
-const RISE = 0.3
-const TREAD = 0.5
-const STAIR_FOOT_Z = -1.6
+export const STEPS = 10
+export const RISE = 0.3
+export const TREAD = 0.5
+export const STAIR_FOOT_Z = -1.6
 
 export const LUCY_AT = vec(STAIR_X, -2.3)
 // In from the door, toward Lucy at the foot of the stair.
@@ -39,7 +39,7 @@ export const takesIt = (pos: Vec): boolean => distance(pos, LUCY_AT) <= LUCY_REA
 // She talks to him with his hands empty.
 export const officeSpot = (carrying: boolean, id: string): boolean => (id === 'handLedger') === carrying
 
-const wall = (x: number, z: number, w: number, d: number, color: string): Prop => ({
+export const wall = (x: number, z: number, w: number, d: number, color: string): Prop => ({
   box: { x, z, w, d },
   h: 3.2,
   color,
@@ -47,12 +47,12 @@ const wall = (x: number, z: number, w: number, d: number, color: string): Prop =
   occludes: true,
 })
 
-const plaster = '#a49c88'
-const oak = '#5a4630'
+export const plaster = '#a49c88'
+export const oak = '#5a4630'
 const ledger = '#5b3a2a'
-const DOOR = 1.2
+export const DOOR = 1.2
 
-const stair: readonly Prop[] = [
+export const stairs: readonly Prop[] = [
   ...Array.from({ length: STEPS }, (_, i): Prop => ({
     box: { x: STAIR_X, z: STAIR_FOOT_Z + TREAD * (i + 0.5), w: 1.2, d: TREAD },
     h: RISE * (i + 1),
@@ -62,6 +62,10 @@ const stair: readonly Prop[] = [
   // The dry floor the stair comes up to, and its rail.
   { box: { x: STAIR_X - 0.4, z: STAIR_FOOT_Z + TREAD * STEPS + 0.7, w: 2.6, d: 1.4 }, h: 0.15, y: RISE * STEPS, color: '#6b5a42' },
   { box: { x: STAIR_X - 0.62, z: STAIR_FOOT_Z + (TREAD * STEPS) / 2, w: 0.06, d: TREAD * STEPS }, h: 0.06, y: RISE * STEPS * 0.55 + 0.9, color: '#3e2f20' },
+]
+
+const stair: readonly Prop[] = [
+  ...stairs,
   // Ledgers already carried up, stacked on the treads where she sets them down.
   { box: { x: STAIR_X + 0.3, z: STAIR_FOOT_Z + TREAD * 3.5, w: 0.4, d: 0.32 }, h: 0.14, y: RISE * 4, color: ledger },
   { box: { x: STAIR_X + 0.3, z: STAIR_FOOT_Z + TREAD * 6.5, w: 0.4, d: 0.32 }, h: 0.2, y: RISE * 7, color: ledger },
@@ -81,35 +85,35 @@ const pile: readonly Prop[] = [
 // stands off every way Wade walks, to the pile, to Lucy at the stair and out the door (landoffice.test.ts holds it to
 // that).
 
-const on = (x: number, z: number, w: number, d: number, y: number, h: number, color: string, shape?: 'cylinder'): Prop => ({
+export const on = (x: number, z: number, w: number, d: number, y: number, h: number, color: string, shape?: 'cylinder'): Prop => ({
   box: { x, z, w, d },
   h,
   y,
   color,
   ...(shape ? { shape } : {}),
 })
-const can = (x: number, z: number, r: number, h: number, color: string, y = 0): Prop => on(x, z, r, r, y, h, color, 'cylinder')
-const solid = (p: Prop): Prop => ({ ...p, solid: true })
-const flat = (x: number, z: number, w: number, d: number, color: string, y = 0): Prop => ({ box: { x, z, w, d }, h: 0.01, y, color, flat: true })
+export const can = (x: number, z: number, r: number, h: number, color: string, y = 0): Prop => on(x, z, r, r, y, h, color, 'cylinder')
+export const solid = (p: Prop): Prop => ({ ...p, solid: true })
+export const flat = (x: number, z: number, w: number, d: number, color: string, y = 0): Prop => ({ box: { x, z, w, d }, h: 0.01, y, color, flat: true })
 
-const COUNTER_TOP = 1.05
-const DESK_TOP = 0.76
+export const COUNTER_TOP = 1.05
+export const DESK_TOP = 0.76
 // The inside faces of the walls.
-const NORTH = -D / 2 + 0.16
-const SOUTH = D / 2 - 0.16
+export const NORTH = -D / 2 + 0.16
+export const SOUTH = D / 2 - 0.16
 const WEST = -W / 2 + 0.16
 const EAST = W / 2 - 0.16
 
-const paper = '#d9d2bc'
+export const paper = '#d9d2bc'
 const wetPaper = '#b7ae94'
 const steel = '#6e706a'
 const olive = '#59604a'
-const cardboard = '#8a7556'
-const brass = '#9a8040'
-const leather = ['#5b3a2a', '#4a3324', '#6a4632', '#3e3a2c', '#5a2e26']
+export const cardboard = '#8a7556'
+export const brass = '#9a8040'
+export const leather = ['#5b3a2a', '#4a3324', '#6a4632', '#3e3a2c', '#5a2e26']
 
 // A chair: the seat and its back, the back toward `back` (+1 south, -1 north).
-const chair = (x: number, z: number, back: 1 | -1, color = oak): readonly Prop[] => [
+export const chair = (x: number, z: number, back: 1 | -1, color = oak): readonly Prop[] => [
   on(x, z, 0.42, 0.42, 0, 0.45, color),
   on(x, z + back * 0.19, 0.42, 0.05, 0.45, 0.45, color),
 ]

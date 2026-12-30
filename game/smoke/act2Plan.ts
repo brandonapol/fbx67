@@ -9,6 +9,7 @@ import { nextStep as act1Step } from './act1Plan.ts'
 import { labNext } from '../src/photoLabBot.ts'
 import { cabinetNext } from '../src/majorsCabinetBot.ts'
 import { barNext } from '../src/hotelBarBot.ts'
+import { recordsNext } from '../src/recordsBot.ts'
 
 export { bands, label } from './act1Plan.ts'
 
@@ -18,7 +19,8 @@ export type Step = Act1Step | Readonly<{ kind: 'wait'; seconds: number }>
 // What a player does next: Act 1's planner, but in the photo lab run its own player (photoLabBot.ts), which times the
 // lab's people and searches the drawers by the records room's first choice, in the Major's cabinet its own
 // (majorsCabinetBot.ts), by the first choices: the combination, and waiting out the duty airman's round, and in the
-// hotel bar its own (hotelBarBot.ts), playing the set on the stool by the booth, the first choice's.
+// hotel bar its own (hotelBarBot.ts), playing the set on the stool by the booth, the first choice's. Lucy's search of
+// the land office has its own too (recordsBot.ts), reading by the streetlight, the first choice.
 export const nextStep = (g: Game): Step =>
   g.space === 'eielson' && g.lab
     ? labNext(g, 'crossCheck')
@@ -26,7 +28,9 @@ export const nextStep = (g: Game): Step =>
       ? cabinetNext(g, 'combo', 'unseen')
       : g.space === 'hotelBar' && g.bar
         ? barNext(g, 'boothStool')
-        : act1Step(g)
+        : g.space === 'records' && g.records
+          ? recordsNext(g, 'streetlight')
+          : act1Step(g)
 
 // Act 2 played as the smoke test plays it: from where the Act 1 run reaches Act 2's first scene to Act 3's first
 // scene, every choice the first. Act 1's planner says what a player does next (act1Plan.ts, nextStep); act2Plan.test.ts
@@ -42,7 +46,7 @@ export const ACT3_FIRST: SceneId = 'a3_camp'
 // The Act 2 spaces are levels.ts's spaces of that act. The photo lab and its records room route to the Eielson blockout
 // (photoLab.ts), Lucy's kitchen to its room (kitchen.ts), the bush strip, the Pan's booth and the base hangar's door
 // to theirs (bushStrip.ts), the café's gossip visits to the café (dottiesCafe.ts), the officer's stop to Second
-// Avenue outside it (officerStop.ts), and a2_heat to the highway (roadsideStop.ts); the rest of the act plays as panels over the story
+// Avenue outside it (officerStop.ts), Lucy's after-hours search to the land office (recordsSearch.ts), and a2_heat to the highway (roadsideStop.ts); the rest of the act plays as panels over the story
 // backdrop, and the run also visits each space from the Act 2 start to sample it.
 export const act2Spaces: readonly SpaceId[] = Object.values(spaces)
   .filter((s) => s.act === 'Act 2: Freeze-up')
@@ -74,6 +78,7 @@ export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   highway: 'highway',
   street: 'street',
   hall: 'hall',
+  records: 'records',
 }
 
 // The beats of the run, in order: the first scene at each place on the path, the photo lab again on the base, and

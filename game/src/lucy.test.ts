@@ -11,17 +11,20 @@ import type { Game } from './prologue.ts'
 import { available, interact, label, playerBody, press } from './prologue.ts'
 import { nightOut } from './nightBot.ts'
 import { digOut, nextSpot } from './digBot.ts'
-import type { CacheSpot } from '../../text-game/src/types.ts'
+import { playRecords } from './recordsBot.ts'
+import type { Act, CacheSpot } from '../../text-game/src/types.ts'
 import { startFrom } from './start.ts'
 import { starts } from '../smoke/starts.ts'
 import { bodies } from './cast.ts'
 import { lucy } from './lucy.ts'
 import { bodyFor } from './pov.ts'
-import { spaceFor } from './router.ts'
+import { sceneSpace, spaceFor } from './router.ts'
 import { spaces } from './levels.ts'
 
-// The engine start the smoke test opens for Lucy's first scene, by its pov rather than its id.
-const lucyStart = starts.find((s) => pov(replay(s.path.split(',').map(Number)).at(-1)!) === 'lucy')!
+// The engine starts the smoke test opens in Lucy's scenes, by their pov rather than their ids: her Act 2 search of the
+// land office first, and the first of Act 3's, at Owen's camp.
+const lucyStarts = starts.filter((s) => pov(replay(s.path.split(',').map(Number)).at(-1)!) === 'lucy')
+const startIn = (act: Act) => startFrom(`#path=${lucyStarts.find((s) => menu(replay(s.path.split(',').map(Number)).at(-1)!).act === act)!.path}`, '')
 
 // Plays on from a game by the first note on each menu until the story's pov is no longer `from`, keeping every step.
 const playWhile = (g: Game, from: Pov, seen: readonly Game[] = []): readonly Game[] => {
@@ -34,12 +37,15 @@ const playWhile = (g: Game, from: Pov, seen: readonly Game[] = []): readonly Gam
   if (g.crash !== undefined) return playWhile(interact(g), from, all)
   // So is the dig at Owen's camp (owensCamp.ts): its steady player digs the first choice's spot and goes home.
   if (g.space === 'owensCamp' && !g.panel) return playWhile(digOut(g, nextSpot(g) as CacheSpot), from, all)
+  // Her search of the land office (recordsSearch.ts): its scripted player reads by the streetlight and locks up.
+  if (g.records) return playWhile(playRecords(g, 'streetlight'), from, all)
   const note = g.panel?.buttons.find((b) => b.id.startsWith('note:'))
   assert.ok(note, `${g.story.scene} offers no note`)
   return playWhile(press(g, note.id), from, all)
 }
 
-const atLucy = startFrom(`#path=${lucyStart.path}`, '')
+const search = playWhile(startIn('Act 2: Freeze-up'), 'lucy')
+const atLucy = startIn('Act 3: Deep Winter')
 const night = playWhile(atLucy, 'lucy')
 const lucys = night.slice(0, -1)
 const after = night.at(-1)!
@@ -65,6 +71,14 @@ test('the player is Lucy in her scenes and Wade again after, driven by pov(state
   assert.deepEqual(after.story, replay(after.path).at(-1), 'the game stays in step with the text build')
 })
 
+test("her first scene as the player is the land office after hours, and Wade is back at the hangar after it", () => {
+  assert.equal(pov(search[0]!.story), 'lucy')
+  assert.equal(search[0]!.space, 'records')
+  search.slice(0, -1).forEach((g) => assert.equal(playerBody(g), lucy, g.story.scene))
+  assert.equal(playerBody(search.at(-1)!), bodies.wade)
+  assert.equal(search.at(-1)!.story.scene, 'a2_jake')
+})
+
 test('the body follows pov(state) on every scene, whatever its id', () => {
   sceneIds.forEach((scene) => {
     const story = { ...initialState, scene }
@@ -74,7 +88,7 @@ test('the body follows pov(state) on every scene, whatever its id', () => {
 
 test('no prompt the game shows in her scenes names Wade', () => {
   const wade = new RegExp(`\\b${N.wade}\\b`)
-  lucys.forEach((g) => {
+  ;[...search.slice(0, -1), ...lucys].forEach((g) => {
     available(g).forEach((i) => assert.doesNotMatch(label(g, i), wade, `${g.story.scene}: ${i.id}`))
     g.panel?.buttons
       .filter((b) => !b.id.startsWith('note:'))
@@ -84,7 +98,7 @@ test('no prompt the game shows in her scenes names Wade', () => {
   sceneIds
     .map((scene) => ({ ...initialState, scene }))
     .filter((s) => pov(s) === 'lucy')
-    .map((s) => spaceFor(menu(s).act, place(s)))
+    .map((s) => sceneSpace(s) ?? spaceFor(menu(s).act, place(s)))
     .filter((id) => id !== undefined)
     .forEach((id) => spaces[id].spots.forEach((i) => assert.doesNotMatch(i.prompt ?? '', wade, `${id}: ${i.id}`)))
 })

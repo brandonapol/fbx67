@@ -5,6 +5,8 @@ import type { Lab } from './photoLab.ts'
 import { catcher, spotter } from './photoLab.ts'
 import type { Cabinet } from './majorsCabinet.ts'
 import { AIRMAN, PRY_SPOT, spotted } from './majorsCabinet.ts'
+import type { Search } from './recordsSearch.ts'
+import { WATCHERS, signsOf, spotter as recordsSpotter } from './recordsSearch.ts'
 
 // Readable stealth at the survey camp (#49): instead of a cone on the ground, a small eye at the top of the screen.
 // It is shut while Curly is at work, half open while his head turns (he is about to look), open while he looks, and
@@ -50,7 +52,23 @@ const cabinetStealth = (g: Game, c: Cabinet): Stealth => {
   }
 }
 
+// In the land office after hours it reads the custodian and the patrol car.
+const recordsStealth = (g: Game, s: Search): Stealth => {
+  const signs = signsOf(s, g.pos, g.holding?.id)
+  const now = recordsSpotter(s.clock, signs)
+  const soon = now ? undefined : [0.5, 1, 1.5, WARN].map((d) => recordsSpotter(s.clock + d, signs)).find(Boolean)
+  const by = s.caught?.by ?? now ?? soon
+  return {
+    shown: true,
+    eye: now ? 'open' : soon ? 'turning' : 'shut',
+    aware: s.aware,
+    who: by ? WATCHERS[by].who : 'Nobody',
+    line: s.caught ? `${WATCHERS[s.caught.by].who}: "${WATCHERS[s.caught.by].line}"` : undefined,
+  }
+}
+
 export const stealthOf = (g: Game): Stealth => {
+  if (g.space === 'records' && g.records && !g.panel) return recordsStealth(g, g.records)
   if (g.space === 'eielson' && g.cabinet && !g.panel) return cabinetStealth(g, g.cabinet)
   if (g.space === 'eielson' && g.lab && !g.panel) return labStealth(g, g.lab)
   if (g.space !== 'camp' || g.panel || g.flight !== undefined) return { shown: false, eye: 'shut', aware: 0 }

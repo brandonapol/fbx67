@@ -21,6 +21,8 @@ import { playCabinet } from './majorsCabinetBot.ts'
 import type { Seen } from './majorsCabinetBot.ts'
 import { DIAL_SPOT } from './majorsCabinet.ts'
 import type { GotIn } from './majorsCabinet.ts'
+import { COUNTER_SPOT, LOCK_SPOT, MAP_SPOT } from './recordsSearch.ts'
+import { playRecords } from './recordsBot.ts'
 import { seats } from './hotelBar.ts'
 import { playBar } from './hotelBarBot.ts'
 import { ORDERS, SIGNALS, MISSION as LONG_NIGHT } from './survivalPlay.ts'
@@ -250,6 +252,24 @@ const rashSenders = (stop: Stop): readonly Sender[] => {
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: RASH }))
 }
 
+// Lucy's search of the land office sends all its notes together as she locks up (recordsSearch.ts): its scripted player
+// (recordsBot.ts) reads the book in each place, and each note is where the story stood along the path the game sent, the
+// spot being the back door.
+const searched = new WeakMap<Stop, readonly State[]>()
+const recordsSenders = (stop: Stop, g: Game): readonly Sender[] => {
+  if (!g.records) return []
+  const landed =
+    searched.get(stop) ??
+    [COUNTER_SPOT.note, MAP_SPOT.note].flatMap((way) => {
+      const done = playRecords(g, way)
+      const along = done.path.slice(g.path.length).reduce<readonly State[]>((ss, n) => [...ss, follow(ss.at(-1)!, choicesOf(ss.at(-1)!), n)], [stop.state])
+      if (!isDeepStrictEqual(along.at(-1), done.story)) throw new Error(`the search of the land office lands off its own path at ${stop.state.scene}`)
+      return along.slice(1)
+    })
+  searched.set(stop, landed)
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: LOCK_SPOT.id }))
+}
+
 export const sendersAt = (stop: Stop, without: (space: SpaceId, spot: string) => boolean = () => false): readonly Sender[] => {
   const r = route(stop.state, 'story')
   if (openLetter(stop.state)) {
@@ -258,6 +278,8 @@ export const sendersAt = (stop: Stop, without: (space: SpaceId, spot: string) =>
   }
   if (r.to !== 'space') return [...(without('story', NIGHT) ? [] : nightSenders(stop)), ...(without('story', RASH) ? [] : rashSenders(stop))]
   const g = resume(stop.state, [0])
+  // The search is played from its start; its spots send nothing on their own.
+  if (g.records) return without(g.space, LOCK_SPOT.id) ? [] : recordsSenders(stop, g)
   // The space Wade is in, which is not always the one the story routes to: the photo lab is asked in Lucy's kitchen.
   const space = g.space
   return [...(without(r.space, FIGHT) ? [] : fightSenders(stop, g)), ...(without(space, NIGHT) ? [] : nightSenders(stop)), ...(without(space, SLOPE) ? [] : skiSenders(stop, g)), ...(without(space, DIG) ? [] : digSenders(stop, g)), ...(without(space, TRAIL) ? [] : trailSenders(stop, g)), ...(without('eielson', LAB_SPOT.id) ? [] : labSenders(stop, g)), ...(without('eielson', DIAL_SPOT.id) ? [] : cabinetSenders(stop, g)), ...(without('hotelBar', SET) ? [] : barSenders(stop, g)), ...available(g)

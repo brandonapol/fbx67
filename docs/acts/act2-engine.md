@@ -20,6 +20,7 @@ what is intended. The engine never decides a story outcome: it sends the story's
 | `steak`   | `src/bushStrip.ts` | `silverPan` (Act 2)            | the steak with Curly (`a2_steak`, `a2_confront`) |
 | `hangar`  | `src/bushStrip.ts` | `baseHangar`                   | Jake at the hangar door (`a2_jake`)         |
 | `cafe`    | `src/dottiesCafe.ts` | `nlCafe`, the gossip visits only | Dottie's counter (`a2_co_gossip`, `a2_heat_gossip`) |
+| `records` | `src/recordsSearch.ts` | `landOffice`, Lucy's search only | Lucy's after-hours search (`a2_records`, `a2_records_log`) |
 | `highway` | `src/roadsideStop.ts` | `richardsonHighway`         | Barnette's roadside stop (`a2_heat`)        |
 | `hall`    | `src/chiefsMeeting.ts` | `communityHall`           | none: the Chiefs meeting's own three notes  |
 
@@ -71,6 +72,24 @@ cards (gone once the meeting is over).
   up), and the door with Lucy (`Go out with Lucy`) sends `continue` to her kitchen.
 - `chiefsMeeting.test.ts` plays each way by walking and holding, checks parity with the text build, and holds the
   people to distinct looks and places.
+
+## Lucy's records search (`recordsSearch.ts`, `recordsBot.ts`)
+
+The Act 1 land office at night, dried out, with a map room behind it. The story runs it only while Lucy has the job; let
+go (`a2_let_go`), there is no search, and the engine reads no heat. The scene's text comes up at her desk, and then she
+is on her feet.
+
+- **The search.** Pull the allotment drawer (the folder is empty) and push it back in, take the old sign-out book off the
+  bottom shelf, read it, put it back, and lock the back door. Reading at the counter by the streetlight (`streetlight`)
+  is quicker and in the patrol car's light; reading in the map room (`mapRoom`) is slower, and the flashlight shows under
+  the door. The page comes up close with the story's own text for it, a paragraph at a time.
+- **Notes go once, as she locks up**: where she read, then `putBack`. Nothing before that reaches the story, so a retry
+  has nothing to take back.
+- **Who comes by.** The custodian's round (`custodianAt`) comes down the stair, across the public side and in to the
+  drawers; the patrol car's spotlight (`spotlightAt`) crosses the front window. Both are pure functions of the clock, which
+  stops while a panel is open. A drawer left out in the custodian's light gives her away wherever she is.
+- **Busted** restarts the whole search from her desk: one checkpoint, as the design has it.
+- `recordsSearch.test.ts` plays both ways through against the text build's `--choices` paths, busted and not.
 
 ## The photo lab (`photoLab.ts`, `photoLabBot.ts`, `eielson.ts`)
 
@@ -145,5 +164,5 @@ Run `make test/game/unit` for all of the above.
   such scene exists in the engine. Refusing sends its note and the story moves on.
 - **The rest of the base.** The Eielson blockout is a gray box with roofless one-storey buildings; the barracks and
   most of the rest are walkable but no scene routes to them.
-- **Everything else in Act 2** (Minto, the land office search, the flight, the letters) plays as menus; the
+- **Everything else in Act 2** (Minto, the day Lucy is let go, the flight, the letters) plays as menus; the
   unbuilt notes are the `a2_*` lines of `game/notes-allowlist.txt`.

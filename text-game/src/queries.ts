@@ -35,11 +35,14 @@ export const season = (s: State): Season | undefined => {
 
 export type Pov = 'owen' | 'wade' | 'lucy'
 
+// Lucy's after-hours search of the land office, which the game plays as one mission. The day she is let go is at the same
+// place and is not part of it.
+export const RECORDS_SEARCH: readonly SceneId[] = ['a2_records', 'a2_records_log']
+
 // Scenes played as Lucy: her Act 2 land-office search (or the day she is let go) and her Act 3 flight. Every other
 // scene after the prologue is Wade; the prologue is Owen.
 const lucyScenes: ReadonlySet<SceneId> = new Set<SceneId>([
-  'a2_records',
-  'a2_records_log',
+  ...RECORDS_SEARCH,
   'a2_let_go',
   'a3_camp',
   'a3_wrong_spot',

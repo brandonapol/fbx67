@@ -45,6 +45,7 @@ import { crowdFor, syncCrowd } from './crowdView.ts'
 import { figuresOf, walkers } from './photoLab.ts'
 import { poseAt as dutyPose } from './majorsCabinet.ts'
 import { SKYLINE_FAR, SKYLINE_NEAR, haloSpec, horizonRidgeCards, skylineColor, skylineMode } from './skyline.ts'
+import { custodianAt, pageShot } from './recordsSearch.ts'
 
 const FAR_CLIP = 200
 
@@ -362,6 +363,7 @@ type Built = Readonly<{
   toggles: readonly (readonly [pc.Entity, Prop['while']])[]
   // The photo lab's people on the base, drawn where their rounds have them while the run is on (photoLab.ts).
   labMen: ReadonlyMap<string, pc.Entity>
+  custodian: pc.Entity | undefined
 }>
 
 type FireView = Readonly<{ root: pc.Entity; light: pc.Entity; embers: readonly pc.Entity[] }>
@@ -652,6 +654,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const labMen = new Map(
       space.id === 'eielson' ? [...walkers.map((w) => w.id), 'duty'].map((id) => [id, addFigure(root, space, { id: `lab-${id}`, at: { x: 0, z: 0 }, facing: 0, coat: UNIFORM[id], skin: '#c99b7a', hair: '#3a2c22', height: 1.78 }, cast)] as const) : [],
     )
+    // The land office's custodian in his work coat, his flashlight in front of him (recordsSearch.ts).
+    const custodian = space.id === 'records' ? addFigure(root, space, { id: 'custodian', at: { x: 0, z: 0 }, facing: 0, coat: '#4a4a3c', skin: '#c99b7a', hair: '#8a8880', height: 1.74 }, cast) : undefined
+    if (custodian) primitive(custodian, 'cylinder', '#fff0c0', [0.2, 1.0, 0.35], [0.1, 0.04, 0.1], { glow: true, shadows: false })
     const camp = space.id === 'camp' ? buildCamp(app, root, base) : space.id === 'owensCamp' ? buildCamp(app, root, base, CAMP_WINTER) : undefined
     const spotter = space.id === 'search' ? buildSpotterPlane(root) : undefined
     const boat = space.id === 'flood' || space.id === 'cabin' ? new pc.Entity('boat') : undefined
@@ -684,7 +689,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       : []
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen, custodian }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -864,7 +869,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       const where = hid?.at ?? g.pos
       player.setLocalPosition(where.x, footY(g) + (hid?.lift ?? 0), where.z)
       player.setLocalEulerAngles(0, ((hid?.facing ?? g.facing) * 180) / Math.PI, 0)
-      player.enabled = inWorld(g) && (!cam.close || state.held !== undefined)
+      player.enabled = inWorld(g) && g.records?.page === undefined && (!cam.close || state.held !== undefined)
     }
     b.camp?.sync(g, flying(g.flight) ? undefined : b.figures.get('curly'), cast, state.cone, state.reduced)
     b.spotter?.sync(g.story, g.t, state.reduced)
@@ -877,6 +882,14 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       e.setLocalPosition(f.pose.at.x, standAt(space, f.pose.at), f.pose.at.z)
       e.setLocalEulerAngles(0, (f.pose.facing * 180) / Math.PI, 0)
     })
+    if (b.custodian) {
+      const him = g.records && custodianAt(g.records.clock)
+      b.custodian.enabled = him !== undefined
+      if (him) {
+        b.custodian.setLocalPosition(him.at.x, him.y, him.at.z)
+        b.custodian.setLocalEulerAngles(0, (him.facing * 180) / Math.PI, 0)
+      }
+    }
     b.toggles.forEach(([e, w]) => {
       e.enabled = shows(g, w)
     })
@@ -885,8 +898,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       const y = p.y - dt * 11
       r.setLocalPosition(p.x, y < 0 ? 9 : y, p.z)
     })
-    // A held shot wins; then a close-up Wade is leaning in for (the knot at the cabin); then the follow camera.
-    const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space) ?? lineMatchShot(g.look, g.space)
+    // A held shot wins; then a close-up the player is leaning in for (the knot at the cabin, the line match, the page
+    // in the sign-out book); then the follow camera.
+    const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space) ?? lineMatchShot(g.look, g.space) ?? pageShot(g.records, g.pos)
     if (shot) place(shot)
     else {
       camera.setPosition(cam.eye[0], cam.eye[1], cam.eye[2])
