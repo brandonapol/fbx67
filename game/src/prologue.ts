@@ -53,9 +53,11 @@ import type { Ski } from './skiing.ts'
 import { ARRIVE_NOTE, ROUTE_NOTES, gradeAt, heightAt, routeOf, setOff, skiFrame } from './skiing.ts'
 import type { RouteId } from './skiing.ts'
 import type { Night } from './survivalPlay.ts'
+import type { Rash } from './rashPlans.ts'
 import type { Dig } from './owensCamp.ts'
 import { FAILED, JAKE, LETTER_TITLE, READ_TIME, SPAWN as DIG_SPAWN, SPAWN_FACING as DIG_FACING, WARM_HANDS, arrival as digArrival, campFooting, campSpot, canWarm, digTime, digging, dug as dugAt, exposure as digExposure, letterLine, reread, step as digStep, warmTime, warmed } from './owensCamp.ts'
 import * as night from './survivalPlay.ts'
+import * as rash from './rashPlans.ts'
 import { burning, pace as footPace } from './survival.ts'
 import { COME_TO, COME_TO_FACING, CRASH_TIME, crashing, gliding, lucySeat, skipSpot as skipCrash, standOf } from './engineOut.ts'
 
@@ -145,6 +147,9 @@ export type Game = Readonly<{
   // Lucy's dig at Owen's camp in winter, from stepping off Jake's plane to the bundle found (owensCamp.ts): the light,
   // her body, the spots dug and the checkpoints.
   dig?: Dig
+  // Wade's rash plan lead-in (burn or gunpoint, rashPlans.ts): the one-handed staged beat and on-foot lead-in up to
+  // Lucy's interception, played as a live panel over the story backdrop.
+  rash?: Rash
 }>
 
 // The fight's verbs, pressed this frame (fightControls.ts); only the barfight reads them.
@@ -215,6 +220,7 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
   crash: undefined,
   night: undefined,
   dig: undefined,
+  rash: undefined,
 })
 
 export const start = (): Game => ({
@@ -356,6 +362,8 @@ const arrive = (g: Game): Game => {
   if (cab) return { ...enter(g, 'eielson', cab.at, cab.facing), cabinet: cab.cabinet }
   if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp')) return arrive(enter(g, 'story'))
   if (r.to === 'text') return { ...g, panel: undefined, holding: undefined, handoff: true }
+  const rashScene = rash.beginsAtScene(g.story)
+  if (rashScene) return withRash(g.space === 'story' ? g : enter(g, 'story'), rashScene)
   if (r.to === 'menu') return menuPanel(g, allNotes(g.story).length ? [] : [restart])
   // The flood is reached through the house: from anywhere else Owen starts in his room, rain on the window, and comes
   // out of the front door onto his porch.
@@ -472,6 +480,28 @@ const nightTick = (g: Game, n: Night, dt: number): Game => {
   const next = night.step(n, dt)
   if (!night.dawned(next)) return withNight(g, next)
   return arrive(night.sceneNotes(g.story, night.noteOf(next)).reduce(sendNote, { ...g, night: undefined, panel: undefined }))
+}
+
+// The rash plan lead-in's live panel (burn or gunpoint, rashPlans.ts): keeps its object while its kind, title and
+// buttons are unchanged, so main.ts does not rebuild the buttons every frame; the text is read live through panelText.
+const withRash = (g: Game, r: Rash): Game => {
+  const p = rash.panelOf(g.story, r)
+  const kept = g.panel && g.rash && g.panel.kind === p.kind && g.panel.title === p.title && sameButtons(g.panel.buttons, p.buttons)
+  const busts = r.busted && !g.rash?.busted ? g.busts + 1 : g.busts
+  return { ...g, busts, vel: zero, rash: r, panel: kept ? g.panel : { kind: p.kind, title: p.title, text: p.text, buttons: p.buttons } }
+}
+
+const finishRash = (g: Game, r: Rash): Game =>
+  arrive(rash.sceneNotes(g.story, r).reduce(sendNote, { ...g, rash: undefined, panel: undefined }))
+
+const rashPressed = (g: Game, r: Rash, button: string): Game => {
+  const next = rash.press(r, button)
+  return rash.intercepted(next) ? finishRash(g, next) : withRash(g, next)
+}
+
+const rashTick = (g: Game, r: Rash, dt: number): Game => {
+  const next = rash.step(r, dt)
+  return rash.intercepted(next) ? finishRash(g, next) : withRash(g, next)
 }
 
 const opening = (g: Game): Game => {
@@ -689,7 +719,13 @@ const typed = (g: Game, n: number): Game => {
 
 // The panel's text as shown: the letter as far as it is typed, any other panel whole.
 export const panelText = (g: Game): string =>
-  g.night && g.panel ? night.panelOf(g.story, g.night).text : g.panel?.kind === 'letter' ? g.panel.text.slice(0, Math.floor(g.typed ?? 0)) : (g.panel?.text ?? '')
+  g.night && g.panel
+    ? night.panelOf(g.story, g.night).text
+    : g.rash && g.panel
+      ? rash.panelOf(g.story, g.rash).text
+      : g.panel?.kind === 'letter'
+        ? g.panel.text.slice(0, Math.floor(g.typed ?? 0))
+        : (g.panel?.text ?? '')
 
 // Whether a prop that shows the letter's state, or the cigarette Lucy dropped, is drawn.
 export const shows = (g: Game, w: Mark | undefined): boolean =>
@@ -806,9 +842,13 @@ export const interact = (g: Game): Game => {
 
 export const press = (g: Game, button: string): Game => {
   if (g.night) return button.startsWith('night:') ? nightPressed(g, g.night, button) : g
+  if (g.rash) return button.startsWith('rash:') ? rashPressed(g, g.rash, button) : g
   // The order prompt after the crash starts the night instead of sending the note: the night sends it at first light.
   const begun = button.startsWith('note:') ? night.begins(g.story, button.slice(5)) : undefined
   if (begun) return withNight({ ...g, panel: undefined }, begun)
+  // Picking burn or gunpoint at a3_rash starts the lead-in instead of sending the note: Lucy's interception sends it.
+  const begunRash = button.startsWith('note:') ? rash.begins(g.story, button.slice(5)) : undefined
+  if (begunRash) return withRash({ ...g, panel: undefined }, begunRash)
   if (button === 'close') return { ...g, panel: undefined, look: undefined }
   if (button === 'retry') return g.lab ? retryLab(g, g.lab) : g.cabinet ? retryCabinet(g, g.cabinet) : g.bar ? retryBar(g, g.bar) : enter(g, g.space)
   if (button.startsWith('dial:') && g.cabinet) return dialed(g, g.cabinet, button)
@@ -997,6 +1037,7 @@ export const tick = (g: Game, input: Input, dt: number): Game => {
   if (g.home?.writing) return pen({ ...g, vel: zero, t }, g.home, dt)
   if (typing(g)) return typed({ ...g, vel: zero, t }, (g.typed ?? 0) + TYPE_RATE * dt)
   if (g.night) return nightTick({ ...g, t }, g.night, dt)
+  if (g.rash) return rashTick({ ...g, t }, g.rash, dt)
   if (crashing(g.crash)) return inCrash({ ...g, t }, g.crash + dt)
   if (g.panel) return { ...g, vel: zero, t: g.space === 'camp' ? g.t : t }
   if (flying(g.flight)) return fly({ ...g, t }, dt)
