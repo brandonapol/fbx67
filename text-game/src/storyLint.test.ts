@@ -8,7 +8,7 @@ import { lintText, STRICT } from './storyLint.ts'
 const dir = new URL('./scenes/', import.meta.url)
 const fromAct4 = new Set(['act4.ts', 'end.ts'])
 // TODO(#347): these still type "Pruett"; other tasks are editing them. Remove the entries as they move to N.wadeLast.
-const STRICT_DEFERRED = new Set(['act2.ts', 'act3.ts', 'act4.ts', 'end.ts'])
+const STRICT_DEFERRED = new Set(['act4.ts', 'end.ts'])
 
 test('scene sources follow the oil rule and read placeholder names from names.ts', () => {
   const found = readdirSync(dir)

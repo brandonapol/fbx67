@@ -15,6 +15,7 @@ export const N = {
   curly: 'Curly Boone',
   curlyShort: 'Curly',
   jake: 'Jake Bueller',
+  jakeShort: 'Jake',
   joan: 'Joan Halvorsen',
   ashby: 'Franklin Ashby',
   barnette: `Investigator ${barnetteFull}`,

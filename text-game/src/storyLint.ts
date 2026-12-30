@@ -19,8 +19,8 @@ export const PLACEHOLDERS: readonly RegExp[] = [
 ]
 
 // Wade's surname comes from N.wadeLast, and a short name from a key like N.gossipShort, never a split of a full name.
-// Checked separately because ambient lines and some scene files still break these. TODO(#347): act2.ts, act3.ts,
-// act4.ts, end.ts and ambient/winterTown.ts are claimed by other tasks; once they are fixed, fold this into
+// Checked separately because ambient lines and some scene files still break these. TODO(#347): act4.ts,
+// end.ts and ambient/winterTown.ts are claimed by other tasks; once they are fixed, fold this into
 // PLACEHOLDERS and drop STRICT_DEFERRED in storyLint.test.ts.
 export const STRICT: readonly RegExp[] = [/\bPruett\b/, /\.split\(' '\)/]
 

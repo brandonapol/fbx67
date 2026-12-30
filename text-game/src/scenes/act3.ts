@@ -21,7 +21,6 @@ const rashChoices = (_: State): readonly Choice[] => [
 ]
 
 // Where, when and what next (docs/story-api.md). Goals shared by a scene pair, or by a scene and its café visit.
-const jakeFirst = N.jake.split(' ')[0]
 const cacheGoal = `Find what ${N.owenShort} hid.`
 const nightGoal = 'Get through the night, and get seen.'
 const smokeGoal = 'Follow the smoke.'
@@ -85,7 +84,7 @@ const folderFrom = (s: State): string =>
     : 'She has a folder, out of the bottom drawer of her desk at the land office, the one she keeps locked.'
 const jobLine = (s: State): string =>
   lucyLetGo(s) ? `\n\nShe closes the folder and keeps her hand flat on it. "The land office let me go over that cabinet," she says. "I'd go in again."` : ''
-const confessionBody = (s: State): string => `${folderFrom(s)} It's the Major's files, finally read through. Munitions sign-out sheets: demolition charges, dozens of them, all through October. Every one is signed Wade Pruett. You didn't sign any of them. Under those, the igloo count sheets from the summer, before the first sheet with your name forged on it: the demolition count short week after week, and every short sheet initialed up the line as if it added up. Behind them, typed copies of your letters to your mother. The Major has been reading your mail since August.${s.leakedFlightDate ? ' Your letter with the date of Lucy\'s flight went out in November, right across his desk.' : ''}
+const confessionBody = (s: State): string => `${folderFrom(s)} It's the Major's files, finally read through. Munitions sign-out sheets: demolition charges, dozens of them, all through October. Every one is signed ${N.wade} ${N.wadeLast}. You didn't sign any of them. Under those, the igloo count sheets from the summer, before the first sheet with your name forged on it: the demolition count short week after week, and every short sheet initialed up the line as if it added up. Behind them, typed copies of your letters to your mother. The Major has been reading your mail since August.${s.leakedFlightDate ? ' Your letter with the date of Lucy\'s flight went out in November, right across his desk.' : ''}
 
 "They've been building you for weeks. You're the fall guy."
 
@@ -169,7 +168,7 @@ Jake has the engine warm. You take off into the last of the light.`,
     title: 'Lucy: Engine Out',
     place: 'crashSite',
     clock: '1967-12-12T14:15',
-    goal: `Keep ${jakeFirst} and yourself alive.`,
+    goal: `Keep ${N.jakeShort} and yourself alive.`,
     text: () => `
 Forty minutes out, the engine coughs. Then again. Jake swears and works the primer. "Fuel's icing," he says. "I drained the sumps, Lucy, I swear to God. Nothing came out but a little gas."
 
@@ -270,7 +269,7 @@ You hear it before you feel it: a crack like green wood. Then you feel it.`,
     title: 'The Wreck',
     place: 'crashSite',
     clock: '1967-12-13T12:30',
-    goal: `Decide whether to show ${jakeFirst} the sump.`,
+    goal: `Decide whether to show ${N.jakeShort} the sump.`,
     text: (s) => `
 Lucy climbs out on her own, which is what she was trying to tell you. She splints your upper arm with a strip of aluminum off the wing strut, straps it across your chest in a sling, and pulls off your boots. Your toes are numb but not frozen; she warms them against her stomach under her parka until they ache and you swear at her. Then she makes you eat and tells you exactly what to do to stay alive until the rest of the team gets here. Your radio cracked under you in the fall, along with the arm. You still have the flares, but a flare in daylight over the spruce is gone before anybody turns his head; she tells you to save them for dark. She was doing fine before you got here.
 
