@@ -1,19 +1,25 @@
 import type { State } from '../../text-game/src/types.ts'
 import type { Ambient, Trigger } from '../../text-game/src/ambient/format.ts'
-import { say, within } from '../../text-game/src/ambient/select.ts'
+import { pool, say, within } from '../../text-game/src/ambient/select.ts'
 import { prologueThreads, prologueTown } from '../../text-game/src/ambient/prologueTown.ts'
 import { prologueThings } from '../../text-game/src/ambient/prologueThings.ts'
 import type { Visit } from './talk.ts'
 import { perform, queue, readTime } from './talk.ts'
+import type { Game } from './prologue.ts'
+import { available, focus, onStool } from './prologue.ts'
+import { DANCER, steppedBack, styleOn } from './jukebox.ts'
+import { spaces } from './levels.ts'
+import { COVER_FLOOR } from './mixer.ts'
 import { poses } from './ambient.ts'
-import type { Vec } from './world.ts'
-import { distance } from './world.ts'
-import { BOOTH, CARD_TABLE, ORDER_STOOL, POOL_TABLE, doingAt } from './silverPan.ts'
+import type { Interactable, Vec } from './world.ts'
+import { distance, pick } from './world.ts'
+import { BOOTH, CARD_TABLE, GUITAR, ORDER_STOOL, POOL_TABLE, doingAt } from './silverPan.ts'
 
 // Things to do in the Silver Pan (issue #46), on top of the small interactions in talk.ts: sit at the bar and order,
 // watch the card game, overhear a table, and Wade's guitar after the talk; the jukebox is jukebox.ts's. Every line is
 // the story layer's (text-game/src/ambient/); none of these changes the story's State. Buying the round is talk.ts's
-// Buy on Hank, and saying goodnight is the door in prologue.ts, which walks out onto Second Avenue.
+// Buy on Hank, and saying goodnight is the door in prologue.ts, which walks out onto Second Avenue. main.ts plays them
+// through barOffer, eavesdrop and airmanHears.
 
 // The bar's own state beside the Visit: whether Owen is on a stool.
 export type Pan = Readonly<{ visit: Visit; seated?: true }>
@@ -122,3 +128,65 @@ export const guitar = (s: State): boolean => s.scene.startsWith('p_talk_')
 export const HUSH = 0.35
 
 export const roomLevel = (s: State): number => (guitar(s) ? HUSH : 1)
+
+// In play: Wade has the floor after the talk until Owen puts a record on over him.
+export const wadePlays = (g: Game): boolean => g.space === 'bar' && guitar(g.story) && !g.record
+
+// How far the mixer covers the room's voices (coverGain) to bring them down to roomLevel.
+export const barCover = (g: Game): number => (wadePlays(g) ? (1 - roomLevel(g.story)) / (1 - COVER_FLOOR) : 0)
+
+// One of someone's barks, by its id, when the story has them here to say it.
+const bark = (v: Visit, who: string, id: string): Visit => {
+  const a = person(who)
+  const bit = pool(v.game.story, a, 'bark').find((b) => b.id === id)
+  return bit ? { ...v, talk: queue({ ...v.talk, offer: undefined }, a, bit.lines, v.clock) } : v
+}
+
+// What the room says about Wade's playing, one of them each time Owen stops to listen.
+const listeners = [['airmanJukebox', 'guitar'], ['hank', 'guitar'], ['pilotGray', 'quiet']] as const
+
+const listen = (v: Visit): Visit => {
+  const last = listeners.findIndex(([who]) => who === v.talk.log.at(-1)?.with)
+  const [who, id] = listeners[(last + 1) % listeners.length]!
+  return bark(v, who, id)
+}
+
+// The bar's live interactions (main.ts): what Owen can do at each spot beside the space's own spots (levels.ts).
+export type BarSpot = Interactable & Readonly<{ act: (v: Visit) => Visit }>
+
+const stool: BarSpot = { id: 'stool', ...ORDER_STOOL, r: STOOL_REACH, prompt: 'Order a drink', act: (v) => sitAndOrder(pan(v)).visit }
+const cards: BarSpot = { id: 'cards', ...CARD_TABLE, r: WATCH_REACH, prompt: 'Watch the card game', act: (v) => watchCards(pan(v)).visit }
+const corner: BarSpot = { id: 'guitar', ...GUITAR, r: 1.6, prompt: 'Listen to Wade play', act: listen }
+
+// Still being said, or waiting to be: a second press would only queue more behind it.
+const talking = (v: Visit): boolean => (v.talk.log.at(-1)?.until ?? 0) > v.clock
+
+// The bar interaction in front of Owen, if it is nearer the middle of his view than anything the space itself offers.
+export const barOffer = (v: Visit): BarSpot | undefined => {
+  const g = v.game
+  if (g.space !== 'bar' || g.panel || g.holding || talking(v)) return undefined
+  // Already on the stool, looking over at Hank is for the round he takes, not another drink.
+  const round = onStool(g) && focus(g)?.id === 'hank'
+  const spots = [...(round ? [] : [stool]), ...(cardPlayers(g.story, v.seed).length ? [cards] : []), ...(wadePlays(g) ? [corner] : [])]
+  const best = pick(g.pos, g.view, g.facing, [...available(g), ...spots])
+  return spots.find((s) => s === best)
+}
+
+// The airman at the jukebox answers the polka in his own words, as Owen steps back from it. To any other record he only
+// dances (jukebox.ts, swayOf).
+export const airmanHears = (prev: Game, v: Visit): Visit =>
+  steppedBack(prev, v.game) && styleOn(v.game) === 'polka' ? bark(v, DANCER, 'polka') : v
+
+// The table Owen is close enough to overhear now, the clearest one: nothing over a panel, or over someone talking to him.
+export const eavesdrop = (v: Visit): Overheard | undefined => {
+  const g = v.game
+  if (g.space !== 'bar' || g.panel || talking(v)) return undefined
+  return overheard(g.story, g.pos, g.t).reduce<Overheard | undefined>((best, o) => (!best || o.alpha > best.alpha ? o : best), undefined)
+}
+
+// Where someone in the bar is, for the subtitle over them.
+export const speakerAt = (v: Visit, who: string): Vec | undefined => {
+  const g = v.game
+  if (g.space !== 'bar') return undefined
+  return spaces.bar.figures.find((f) => f.id === who)?.at ?? poses(g.story, v.seed, g.t).find((p) => p.space === 'bar' && p.who === who)?.at
+}

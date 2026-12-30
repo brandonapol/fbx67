@@ -150,6 +150,15 @@ test('the jukebox schedules notes ahead on tick, and nothing once stopped', () =
   assert.equal(j.times.nodes, first, 'silent after stop')
 })
 
+test('the jukebox is silent while Wade has the floor, and picks up again after', () => {
+  const j = build({ kind: 'jukebox', bus: 'music', gain: 1, at: vec(0, 0) })
+  const before = j.times.nodes
+  j.voice.tick?.(1, { song: 4, jukeboxOff: true })
+  assert.equal(j.times.nodes, before)
+  j.voice.tick?.(2, {})
+  assert.ok(j.times.nodes > before)
+})
+
 test('the guitar strums on tick and stops when told', () => {
   const g = build({ kind: 'guitar', bus: 'music', gain: 1 })
   g.voice.tick?.(1, {})

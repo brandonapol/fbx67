@@ -18,6 +18,8 @@ export const POOL_TABLE: Vec = vec(-3.9, -0.9)
 export const CARD_TABLE: Vec = vec(-4.2, 1.8)
 export const BOOTH: Vec = vec(4.9, 3.6)
 export const JUKEBOX: Vec = vec(5.55, -0.5)
+// Wade's guitar case, on the floor by his chair (levels.ts): where he plays after the talk.
+export const GUITAR: Vec = vec(3.6, 2.3)
 // The free stool Owen sits on to order, one down from Hank's taps.
 export const ORDER_STOOL: Vec = vec(-0.5, -2.35)
 export const STOOL_XS: readonly number[] = [-4.5, -3.5, -2.5, -1.5, -0.5, 0.5, 1.5]
