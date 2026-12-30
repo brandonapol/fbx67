@@ -49,4 +49,10 @@ export const starts: readonly Start[] = [
     path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1',
     pose: 'story',
   },
+  // From Act 4's start, faking the offer to reach the breakup ice jam: the start the prologue run samples `iceJam` from (iceJam.ts).
+  {
+    scene: 'a4_icejam',
+    path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,3,1,1,1',
+    pose: 'iceJam',
+  },
 ]
