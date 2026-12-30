@@ -131,6 +131,18 @@ character concept sheets (`docs/art/targets/`, `docs/art/concepts/`), resized to
 | `docs/art/targets/ice-fog-second-ave-danger.webp` | Act 3 deep winter (-40°F), danger sodium ice fog (6–70 m) | `second-ave.webp`, `wade.webp` | 2nd Avenue at -40°F in dense sodium ice fog with 4 m amber lamp halos, sightline collapse past one block, Wade in N-3B parka and bunny boots, plugged-in idling sedan. |
 | `docs/art/targets/hospital-parking-lot.webp` | Act 3 deep winter (-40°F), strained blue hour | `second-ave.webp`, `wade.webp` | St. Joseph's Hospital snow-banked parking lot with plugged-in vehicles and pole-lamp halos, Wade with broken arm in a sling facing Eli beside his pickup. |
 
+## Target frames (Act 4 breakup, #506)
+
+Generated with Google Nano Banana (Gemini native image generation), seeded from our own Prologue target frames and
+character concept sheets (`docs/art/targets/`, `docs/art/concepts/`), resized to 1344×752 WebP (`quality 88`, Rec.709
+1st-percentile luma ≥ 21 across all three frames). Reference art only; awaiting owner review in #506.
+
+| File | Band / Scene | References | Prompt summary |
+| --- | --- | --- | --- |
+| `docs/art/targets/breakup-second-ave-clean.webp` | Act 4 breakup, clean (spring sun 15–40°, fog 80–240 m) | `second-ave.webp`, `wade.webp` | 2nd Avenue at spring breakup with dirty melting snowbanks, muddy puddles, clear spring sun, Wade on left third in spring jacket and white arm sling. |
+| `docs/art/targets/breakup-ice-jam.webp` | Act 4 breakup set piece, lower Chatanika ice jam | `survey-camp.webp`, `wade.webp`, `eli.webp`, `dekker.webp` | Piled river ice pans against thawing cutbank below fish camp, dark open lead, Wade leaping toward Eli on drift log while Major Dekker crouches by smoking demolition fuse. |
+| `docs/art/targets/courthouse-steps-arrest.webp` | Act 4 best ending, Fairbanks Federal Building steps | `second-ave.webp`, `barnette.webp`, `ashby.webp`, `wade.webp` | Brick Federal Building steps in clear spring breakup sun, Barnette escorting Ashby down beside the officer while Wade (in sling), Lucy, and Eli watch. |
+
 ## Sound
 
 Every sound is procedural (ours, no third-party recordings) and ships 0 bytes of audio files. The per-sound log, with

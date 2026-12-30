@@ -49,6 +49,9 @@ or offset differs from the Camera rules below, the Camera rules win.
 | [`targets/ridge-smoke.webp`](targets/ridge-smoke.webp) | Act 3 search, clean alpenglow band: Wade alone on wooden skis in his N-3B parka and bunny boots on a snow ridge, spotting a thin thread of woodsmoke in the spruce valley below. |
 | [`targets/ice-fog-second-ave-danger.webp`](targets/ice-fog-second-ave-danger.webp) | Act 3 deep winter (-40°F), danger band: 2nd Avenue in dense sodium ice fog (6-70 m sightline collapse, 4 m amber lamp halos), Wade in N-3B parka and bunny boots, idling plugged-in sedan. |
 | [`targets/hospital-parking-lot.webp`](targets/hospital-parking-lot.webp) | Act 3 deep winter (-40°F), strained blue hour: St. Joseph's Hospital snow-banked parking lot with plugged-in vehicles and pole-lamp halos, Wade with his broken arm in a sling facing Eli. |
+| [`targets/breakup-second-ave-clean.webp`](targets/breakup-second-ave-clean.webp) | Act 4 breakup, clean band (spring 1968): 2nd Avenue in bright spring sun (fog 80-240 m), dirty melting snowbanks, breakup mud puddles, Wade on the left third with his broken arm in a sling. |
+| [`targets/breakup-ice-jam.webp`](targets/breakup-ice-jam.webp) | Act 4 breakup set piece: piled river ice pans against the muddy lower Chatanika cutbank below the fish camp, open dark water lead, Wade leaping toward Eli on a drift log while Major Dekker crouches by the smoking demolition fuse. |
+| [`targets/courthouse-steps-arrest.webp`](targets/courthouse-steps-arrest.webp) | Act 4 best ending: wet concrete steps of the brick Fairbanks Federal Building in spring breakup sun, Barnette escorting Ashby down beside the officer while Wade (in sling), Lucy, and Eli watch. |
 
 **Pass test.** A render passes when, at the same size as its target (or as the rule it illustrates), it holds these
 tolerances. Issue #37 can automate all of them.
@@ -69,7 +72,8 @@ Measured on the targets (1st / 50th / 99th percentile luma; mean hue): `silver-p
 152, 22 degrees; `majors-office-night` 21 / 61 / 172, 58 degrees; `hotel-bar-corner` 18 / 52 / 161, 27 degrees;
 `chiefs-meeting` 19 / 69 / 234, 29 degrees; `winter-survey-camp` 37 / 167 / 214, 212 degrees; `crash-fire-night` 21 /
 75 / 185, 226 degrees; `ridge-smoke` 39 / 145 / 210, 4 degrees; `ice-fog-second-ave-danger` 23 / 105 / 182, 24 degrees;
-`hospital-parking-lot` 30 / 119 / 205, 224 degrees.
+`hospital-parking-lot` 30 / 119 / 205, 224 degrees; `breakup-second-ave-clean` 21 / 104 / 227, 29 degrees;
+`breakup-ice-jam` 32 / 121 / 227, 61 degrees; `courthouse-steps-arrest` 25 / 119 / 222, 29 degrees.
 
 The survey camp's establishing shot (the `camp` pose in `game/src/probe.ts`: over Owen's shoulder up the bar, the
 cache, the cook tent, Curly at the cans by the floatplane) is held to `survey-camp` by the smoke test: the luma
