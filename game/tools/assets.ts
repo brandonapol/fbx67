@@ -12,13 +12,18 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
 import sharp from 'sharp'
-import type { FalseFront, MaterialId, Surface } from './procedural.ts'
-import { buildDocument, falseFrontPieces } from './procedural.ts'
+import type { BrickBlock, CurbBay, FalseFront, MaterialId, Piece, PowerPole, Surface } from './procedural.ts'
+import { brickBlockPieces, buildDocument, curbBayPieces, falseFrontPieces, powerPolePieces } from './procedural.ts'
 
 type Pinned = Readonly<{ asset: string; resolution: string; files: Readonly<Record<string, string>> }>
 type Prop = Pinned
 type CC0Material = Pinned & Readonly<{ tileMeters: number }>
-type Building = FalseFront & Readonly<{ kind: 'falseFront'; material: string; surfaces: Readonly<Record<MaterialId, Surface>> }>
+type BuildingSurfaces = Readonly<{ material?: string; surfaces: Readonly<Partial<Record<MaterialId, Surface>>> }>
+type Building =
+  | (FalseFront & BuildingSurfaces & Readonly<{ kind: 'falseFront' }>)
+  | (BrickBlock & BuildingSurfaces & Readonly<{ kind: 'brickBlock' }>)
+  | (PowerPole & BuildingSurfaces & Readonly<{ kind: 'powerPole' }>)
+  | (CurbBay & BuildingSurfaces & Readonly<{ kind: 'curbBay' }>)
 type Manifest = Readonly<{
   props: Readonly<Record<string, Prop>>
   materials: Readonly<Record<string, CC0Material>>
@@ -117,13 +122,26 @@ const prop = async (id: string, p: Prop): Promise<Row> => {
   return finish(id, `CC0 ${p.asset}`, doc, src.bytes, started)
 }
 
+const piecesFor = (b: Building): Piece[] => {
+  switch (b.kind) {
+    case 'falseFront': return falseFrontPieces(b)
+    case 'brickBlock': return brickBlockPieces(b)
+    case 'powerPole': return powerPolePieces(b)
+    case 'curbBay': return curbBayPieces(b)
+  }
+}
+
 const building = async (id: string, b: Building, materials: Manifest['materials']): Promise<Row> => {
   const started = performance.now()
+  if (!b.material) {
+    const doc = buildDocument(id, piecesFor(b), b.surfaces)
+    return finish(id, `procedural ${b.kind}`, doc, 0, started)
+  }
   const m = materials[b.material]
   if (!m) throw new Error(`${id}: no material ${b.material}`)
   const jpgs = await fetchMaterial(m)
   const [baseColor, normal, orm] = await Promise.all([jpgs.diff, jpgs.nor_gl, jpgs.arm].map((j) => webp(j, TILING_TEXTURE)))
-  const doc = buildDocument(id, falseFrontPieces(b), b.surfaces, { baseColor, normal, orm, mimeType: 'image/webp', tileMeters: m.tileMeters })
+  const doc = buildDocument(id, piecesFor(b), b.surfaces, { baseColor, normal, orm, mimeType: 'image/webp', tileMeters: m.tileMeters })
   const source = Object.values(jpgs).reduce((n, j) => n + j.length, 0)
   return finish(id, `procedural ${b.kind} + CC0 ${m.asset}`, doc, source, started)
 }
