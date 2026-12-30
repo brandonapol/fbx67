@@ -192,3 +192,6 @@ recording above has loaded, or if it never does.
 - **Generated audio services.** Not used for this pass: procedural sound costs no bytes and no credits, and its
   license is unambiguous. A recording that replaces a procedural sound gets a row above with its source URL,
   author and license, and lands as Opus in WebM.
+- **Google Lyria.** Evaluated on paper for the guitar, the jukebox and seasonal ambience in
+  [lyria-spike.md](lyria-spike.md) (#465). Nothing was generated or adopted, so it has no row above. The owner's
+  decision is pending.
