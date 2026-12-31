@@ -237,6 +237,12 @@ export const PRY_MARKS: readonly Prop[] = [
 // light plane up on jacks with its cowling off, the workbench and the parts racks on the west wall, the heater.
 export const HANGAR: Rect = [262, 302, -130, -100]
 
+// The four walkable buildings on the base: inside any of them Wade uses the indoor camera boom and indoor pace.
+export const BUILDINGS: readonly Rect[] = [DORM, SQUADRON, LAB, HANGAR]
+
+export const indoors = (p: Vec): boolean =>
+  BUILDINGS.some(([x0, x1, z0, z1]) => p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1)
+
 const hangar: readonly Prop[] = [
   ...shell(HANGAR, color.steel),
   solid([266, 298, -99.9, -99.6], 6, color.steel),

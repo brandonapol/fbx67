@@ -38,7 +38,7 @@ import { FACING_HANK, begin, done as fought, hankSpot, noteOf, openedOf, opening
 import type { Intent } from './combat.ts'
 import type { Lab } from './photoLab.ts'
 import { DRAWERS, arrival, baseEntry, catcher, counterNotes, found as searched, labSpot, messy, pick as pickLab, restart as restartLab, scold as scoldLab, searchTime, step as labStep } from './photoLab.ts'
-import { LAB_SPOT } from './eielson.ts'
+import { LAB_SPOT, indoors as eielsonIndoors } from './eielson.ts'
 import { GO, TABLE_SPOT, asks, tableNotes, tableSpot } from './kitchen.ts'
 import type { Cabinet, Turn } from './majorsCabinet.ts'
 import { AIRMAN, DESK_LOOK, DESK_SPOT, DIAL_SPOT, PRY_SPOT, arrival as cabinetArrival, cabinetSpot, dialText, held as cabinetHeld, look as lookDesk, pried, pry, restart as restartCabinet, scold as scoldCabinet, step as cabinetStep, tryHandle, turn as turnDial } from './majorsCabinet.ts'
@@ -50,7 +50,7 @@ import { COUNTER_SPOT, counterSpot } from './dottiesCafe.ts'
 import { OFFICER_SPOT, SPAWN_FACING as STREET_FACING } from './officerStop.ts'
 import { WHEEL, seatAt as wheelSeat, skipAt, stageTime, staged } from './roadsideStop.ts'
 import type { Ski } from './skiing.ts'
-import { ARRIVE_NOTE, ROUTE_NOTES, heightAt, routeOf, setOff, skiFrame } from './skiing.ts'
+import { ARRIVE_NOTE, ROUTE_NOTES, gradeAt, heightAt, routeOf, setOff, skiFrame } from './skiing.ts'
 import type { RouteId } from './skiing.ts'
 import type { Night } from './survivalPlay.ts'
 import type { Dig } from './owensCamp.ts'
@@ -62,6 +62,8 @@ import { COME_TO, COME_TO_FACING, CRASH_TIME, crashing, gliding, lucySeat, skipS
 import type { Body, Motion } from './cast.ts'
 import { INDOOR_PACE, JOG_SPEED, WALK_SPEED } from './cast.ts'
 import { bodyFor } from './pov.ts'
+import type { FollowOptions } from './camera.ts'
+import { FLOOR as CAMERA_FLOOR, PITCH_MAX, PITCH_MIN } from './camera.ts'
 
 export { ROUND_TIME } from './levels.ts'
 export { HIDE_TIME } from './camp.ts'
@@ -956,7 +958,7 @@ const walk = (g: Game, input: Input, dt: number): Game => {
   const facing = push > 0 ? turn(g.facing, heading, TURN_RATE * dt) : g.facing
   const off = angleBetween(facing, heading)
   const space = spaces[g.space]
-  const interior = space.interior
+  const interior = isIndoors(g)
   // At Owen's camp in winter the snow underfoot sets the pace, and whether there is a run on it (lucyFooting.ts); numb
   // feet slow it as they do the night's walks and the skis (survival.ts, pace).
   const foot = space.id === 'owensCamp' ? campFooting(pov(g.story), g.pos) : undefined
@@ -1019,6 +1021,28 @@ export const playerMotion = (g: Game): Motion => ({ speed: length(g.vel), sneaki
 // and walkway), else the ground.
 export const footY = (g: Game): number =>
   flying(g.flight) ? seatAt(g.flight, OWEN_SEAT).y : gliding(g.crash) ? lucySeat(g.crash ?? 0).y : riding(g.ride) ? boatIn(g.space).deck : g.space === 'camp' || g.space === 'owensCamp' ? groundY(g.pos.x, g.pos.z) : g.space === 'search' ? heightAt(g.pos) : standAt(spaces[g.space], g.pos)
+
+// Whether the player is inside a building: the space itself is interior, or Wade is inside one of Eielson's
+// walkable buildings (eielson.ts).
+export const isIndoors = (g: Game): boolean => spaces[g.space].interior || (g.space === 'eielson' && eielsonIndoors(g.pos))
+
+// Resting camera pitch while skiing: looks slightly ahead along the slope grade so the pitch tracks the downhill
+// right from the crest and levels out entering the flats, clamped to the camera's pitch bounds.
+export const skiRestPitch = (pos: Vec, facing: number): number => {
+  const lookAhead = add(pos, scale(ahead(facing), 1.5))
+  return Math.max(PITCH_MIN, Math.min(PITCH_MAX, Math.atan(gradeAt(lookAhead, facing)) * 0.8))
+}
+
+// Per-situation camera framing: over-cab/over-wing chase on staged vehicles so solid hulls never block the view,
+// downhill/uphill slope pitch on skis, and immediate smooth yaw alignment when sitting down on a hotel bar stool.
+export const cameraOptions = (g: Game): FollowOptions | undefined => {
+  if (g.space === 'highway') return { arm: 4.4, lift: 1.1, shoulder: 0, restPitch: (-6 * Math.PI) / 180 }
+  if (gliding(g.crash)) return { arm: 7.0, lift: 1.8, shoulder: 0, restPitch: (-14 * Math.PI) / 180, floor: footY(g) + CAMERA_FLOOR }
+  if (flying(g.flight)) return { arm: 7.0, lift: 1.8, shoulder: 0, restPitch: (-10 * Math.PI) / 180, floor: footY(g) + CAMERA_FLOOR }
+  if (g.ski) return { restPitch: skiRestPitch(g.pos, g.facing), floor: footY(g) + CAMERA_FLOOR }
+  if (g.space === 'hotelBar' && g.bar?.song !== undefined) return { recenterDelay: 0, recenterTime: 0.35 }
+  return undefined
+}
 
 // The heading the camera is held behind on the ride and the flight (skiff.ts, keepBehind); none on foot.
 export const heldBehind = (g: Game): number | undefined => (riding(g.ride) || flying(g.flight) || gliding(g.crash) || (g.space === 'highway' && staged(g.story, g.stop)) ? g.facing : undefined)

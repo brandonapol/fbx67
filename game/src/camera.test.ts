@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { Frame, Look, Rig, V3 } from './camera.ts'
+import type { Block, FollowOptions, Frame, Look, Rig, V3 } from './camera.ts'
 import {
   ARM,
   CEILING,
@@ -11,21 +11,32 @@ import {
   PITCH_MIN,
   RECENTER_DELAY,
   SHOULDER,
+  TOO_CLOSE,
   armFor,
   blocks,
   entry,
   follow,
   orbit,
+  place,
+  reach,
   rigFor,
   toWorld,
+  wanted,
 } from './camera.ts'
 import { solids, spaces } from './levels.ts'
 import { bodies } from './cast.ts'
-import type { Space } from './levels.ts'
+import type { Prop, Space } from './levels.ts'
 import { blocked, vec } from './world.ts'
 import type { Rect } from './downtown.ts'
 import { PORCH, WALKWAY } from './highwater.ts'
 import type { Vec } from './world.ts'
+import { cameraOptions, footY, isIndoors, playerBody, skiRestPitch, start } from './prologue.ts'
+import { DORM, HANGAR, LAB, SQUADRON, indoors as eielsonIndoors, spawnAt as eielsonSpawn } from './eielson.ts'
+import { TRUCK_HULL, seatAt as truckSeatAt, truckAt } from './roadsideStop.ts'
+import { CRASH_TIME, lucySeat, planeIn } from './engineOut.ts'
+import { OWEN_SEAT, TOWN_TIME, planeAt, planeHull, seatAt as planeSeatAt } from './flight.ts'
+import { setOff } from './skiing.ts'
+import { begin as beginBar, seatOf, sit as sitBar } from './hotelBar.ts'
 
 const near = (a: number, b: number, eps = 1e-9): boolean => Math.abs(a - b) < eps
 
@@ -173,4 +184,182 @@ test("the arm hangs from the player's eye: Wade's camera rides higher than Owen'
   const s = spaces.line
   const at = (eye: number): number => follow(rigFor(Math.PI, ARM.exterior), s, s.spawn, Math.PI, still, DT, 0, eye).pose.eye[1]
   assert.ok(near(at(bodies.wade.eye) - at(bodies.owen.eye), bodies.wade.eye - bodies.owen.eye, 1e-6))
+})
+
+test('walking alongside a right-hand wall shifts the shoulder instead of collapsing reach below TOO_CLOSE (#541)', () => {
+  const hall: Space = {
+    id: 'bar',
+    name: 'Test hall',
+    interior: true,
+    size: { w: 10, d: 20 },
+    ground: '#444444',
+    spawn: vec(0, 0),
+    // A solid wall immediately to the player's right (+x when facing north, yaw = Math.PI).
+    props: [{ box: { x: 0.75, z: 0, w: 0.2, d: 18 }, h: 3, color: '#666666', solid: true, occludes: true }],
+    figures: [],
+    spots: [],
+  }
+  const pos = vec(0.35, 0)
+  const rig0 = rigFor(Math.PI, ARM.interior)
+  const from: V3 = [pos.x, EYE, pos.z]
+  // Confirm the rigid right-shoulder ray would collapse below TOO_CLOSE.
+  const rightAim = wanted(rig0, from, SHOULDER)
+  const rightDist = reach(from, rightAim, hall) * Math.hypot(rightAim[0] - from[0], rightAim[1] - from[1], rightAim[2] - from[2])
+  assert.ok(rightDist < TOO_CLOSE, `expected right-shoulder ray to collapse, got ${rightDist.toFixed(3)} m`)
+
+  // follow() slides the shoulder toward center/left and keeps the player cleanly framed.
+  const framed = follow(rig0, hall, pos, Math.PI, still, DT)
+  const eyeDist = Math.hypot(framed.pose.eye[0] - from[0], framed.pose.eye[1] - from[1], framed.pose.eye[2] - from[2])
+  assert.ok(eyeDist >= TOO_CLOSE, `expected eyeDist >= ${TOO_CLOSE}, got ${eyeDist.toFixed(3)} m`)
+  assert.equal(framed.pose.close, false)
+  assert.ok(framed.rig.shoulder < SHOULDER, `expected shoulder < ${SHOULDER}, got ${framed.rig.shoulder}`)
+  assert.ok(clearance(framed.pose.eye, hall) >= MARGIN - 1e-2)
+
+  // Moving back into the open smoothly eases the shoulder back toward SHOULDER.
+  const open = frames(hall, vec(-3, 0), Math.PI, framed.rig, 45)
+  assert.ok(open.rig.shoulder > framed.rig.shoulder && open.rig.shoulder <= SHOULDER)
+  assert.ok(near(open.rig.shoulder, SHOULDER, 0.02))
+})
+
+// Transform a world-space point into a vehicle's local frame (where +z is forward along heading, y is up from baseY).
+const toVehicleLocal = (p: V3, at: Vec, baseY: number, heading: number): V3 => {
+  const dx = p[0] - at.x
+  const dz = p[2] - at.z
+  const s = Math.sin(heading)
+  const c = Math.cos(heading)
+  return [dx * c - dz * s, p[1] - baseY, dx * s + dz * c]
+}
+
+const hullBlocks = (hull: readonly Prop[]): readonly Block[] =>
+  hull.map((p) => ({ box: p.box, y0: p.y ?? 0, y1: (p.y ?? 0) + p.h }))
+
+const assertHullClear = (pose: Frame['pose'], at: Vec, baseY: number, heading: number, hull: readonly Prop[], label: string): void => {
+  const bs = hullBlocks(hull)
+  const eye = toVehicleLocal(pose.eye, at, baseY, heading)
+  const dir: V3 = [pose.target[0] - pose.eye[0], pose.target[1] - pose.eye[1], pose.target[2] - pose.eye[2]]
+  const aheadWorld: V3 = [pose.eye[0] + dir[0] * 20, pose.eye[1] + dir[1] * 20, pose.eye[2] + dir[2] * 20]
+  const ahead = toVehicleLocal(aheadWorld, at, baseY, heading)
+  bs.forEach((b, i) => {
+    const inside =
+      eye[0] > b.box.x - b.box.w / 2 &&
+      eye[0] < b.box.x + b.box.w / 2 &&
+      eye[1] > b.y0 &&
+      eye[1] < b.y1 &&
+      eye[2] > b.box.z - b.box.d / 2 &&
+      eye[2] < b.box.z + b.box.d / 2
+    assert.equal(inside, false, `${label}: eye inside hull piece ${i}`)
+    assert.equal(entry(eye, ahead, b, 0), 1, `${label}: forward sight ray blocked by hull piece ${i}`)
+  })
+}
+
+test('highway, wreck crash glide, and flight cameras stay clear of solid truck and plane hulls (#541)', () => {
+  const base = start()
+  // Richardson Highway: check start, mid-drive, and parked at turnout.
+  ;[0, 4, 8].forEach((t) => {
+    const seat = truckSeatAt(base.story, t)
+    const truck = truckAt(base.story, t)
+    const g = { ...base, space: 'highway' as const, stop: t, pos: seat.at, facing: seat.heading, view: seat.heading }
+    const opts = cameraOptions(g)
+    const placed = place({ rig: rigFor(0, ARM.exterior), key: '' }, g, opts)
+    const { pose } = follow(placed.rig, spaces.highway, g.pos, g.facing, still, DT, 0, playerBody(g).eye + footY(g), g.facing, opts)
+    assertHullClear(pose, truck.at, 0, truck.heading, TRUCK_HULL, `highway t=${t}`)
+  })
+
+  // Wreck crash glide: check start, mid-glide, and spruce approach before impact.
+  ;[0, 2, 5, 8, 9.5].forEach((t) => {
+    const seat = lucySeat(t)
+    const plane = planeIn(t)
+    const g = { ...base, space: 'wreck' as const, crash: t, pos: seat.at, facing: seat.heading, view: seat.heading }
+    const opts = cameraOptions(g)
+    const placed = place({ rig: rigFor(0, ARM.exterior), key: '' }, g, opts)
+    const { pose } = follow(placed.rig, spaces.wreck, g.pos, g.facing, still, DT, 0, bodies.lucy.eye + footY(g), g.facing, opts)
+    assertHullClear(pose, plane.at, plane.y, plane.heading, planeHull, `wreck crash t=${t}`)
+  })
+
+  // Flight north: over town and approaching camp.
+  ;[0, 12, TOWN_TIME + 4].forEach((t) => {
+    const seat = planeSeatAt(t, OWEN_SEAT)
+    const plane = planeAt(t)
+    const space = t < TOWN_TIME ? ('downtown' as const) : ('camp' as const)
+    const g = { ...base, space, flight: t, pos: seat.at, facing: seat.heading, view: seat.heading }
+    const opts = cameraOptions(g)
+    const placed = place({ rig: rigFor(0, ARM.exterior), key: '' }, g, opts)
+    const { pose } = follow(placed.rig, spaces[space], g.pos, g.facing, still, DT, 0, bodies.owen.eye + footY(g), g.facing, opts)
+    assertHullClear(pose, plane.at, plane.y, plane.heading, planeHull, `flight t=${t}`)
+  })
+  assert.ok(CRASH_TIME > 9.5)
+})
+
+test('skiing biases resting camera pitch along the slope grade without clipping the creek floor (#541)', () => {
+  const base = start()
+  // Downhill ridge: -22 m over 70 m (~-17.5°).
+  const ridge = setOff('ridge')
+  const downRest = skiRestPitch(ridge.pos, ridge.facing)
+  assert.ok(downRest < -0.17 && downRest >= PITCH_MIN, `expected downhill pitch < -10°, got ${(downRest * 180) / Math.PI}°`)
+  const gRidge = { ...base, space: 'search' as const, ski: ridge.ski, pos: ridge.pos, facing: ridge.facing, view: ridge.facing }
+  const ridgeOpts: FollowOptions | undefined = cameraOptions(gRidge)
+  const settledDown = Array.from({ length: 60 }).reduce<Frame>(
+    (f) => follow(f.rig, spaces.search, gRidge.pos, gRidge.facing, still, DT, 0, bodies.wade.eye + footY(gRidge), undefined, ridgeOpts),
+    follow(rigFor(gRidge.facing, ARM.exterior), spaces.search, gRidge.pos, gRidge.facing, still, DT, 0, bodies.wade.eye + footY(gRidge), undefined, ridgeOpts),
+  )
+  assert.ok(near(settledDown.rig.pitch, downRest, 0.02), `expected settled pitch near ${downRest}, got ${settledDown.rig.pitch}`)
+  assert.ok(settledDown.pose.target[1] < settledDown.pose.eye[1], 'downhill gaze tilts down along the slope')
+  assert.ok(near(settledDown.rig.reach, 1))
+
+  // Uphill creek: starts at y = -30 m, must pitch gently up without hitting the y = 0.3 floor plane.
+  const creek = setOff('creek')
+  const upRest = skiRestPitch(creek.pos, creek.facing)
+  assert.ok(upRest > 0.1 && upRest <= PITCH_MAX, `expected uphill pitch > 6°, got ${(upRest * 180) / Math.PI}°`)
+  const gCreek = { ...base, space: 'search' as const, ski: creek.ski, pos: creek.pos, facing: creek.facing, view: creek.facing }
+  const creekOpts = cameraOptions(gCreek)
+  const settledUp = Array.from({ length: 60 }).reduce<Frame>(
+    (f) => follow(f.rig, spaces.search, gCreek.pos, gCreek.facing, still, DT, 0, bodies.wade.eye + footY(gCreek), undefined, creekOpts),
+    follow(rigFor(gCreek.facing, ARM.exterior), spaces.search, gCreek.pos, gCreek.facing, still, DT, 0, bodies.wade.eye + footY(gCreek), undefined, creekOpts),
+  )
+  assert.ok(near(settledUp.rig.pitch, upRest, 0.02))
+  assert.ok(near(settledUp.rig.reach, 1), `expected full reach on creek slope, got ${settledUp.rig.reach}`)
+})
+
+test('Eielson uses the interior boom and indoor pace inside walkable buildings and exterior boom outdoors (#541)', () => {
+  const mid = ([x0, x1, z0, z1]: Rect): Vec => vec((x0 + x1) / 2, (z0 + z1) / 2)
+  ;[DORM, SQUADRON, LAB, HANGAR].forEach((r) => {
+    const p = mid(r)
+    assert.equal(eielsonIndoors(p), true)
+    assert.equal(armFor(spaces.eielson, p), ARM.interior)
+    assert.equal(isIndoors({ ...start(), space: 'eielson', pos: p }), true)
+  })
+  const gate = eielsonSpawn('eielsonGate')
+  const out = vec(gate.x, gate.z)
+  assert.equal(eielsonIndoors(out), false)
+  assert.equal(armFor(spaces.eielson, out), ARM.exterior)
+  assert.equal(isIndoors({ ...start(), space: 'eielson', pos: out }), false)
+
+  // Stepping inside the photo lab blends the boom smoothly down from exterior to interior.
+  const labPos = vec(eielsonSpawn('photoLab').x, eielsonSpawn('photoLab').z)
+  const blended = frames(spaces.eielson, labPos, 0, rigFor(0, ARM.exterior), 15)
+  assert.ok(near(blended.rig.base, ARM.interior))
+})
+
+test('sitting on hotelBar boothStool smoothly aligns rig.yaw toward seat.facing immediately (#541)', () => {
+  const seat = seatOf('boothStool')
+  const g = {
+    ...start(),
+    space: 'hotelBar' as const,
+    pos: seat.at,
+    facing: seat.facing,
+    view: seat.facing,
+    bar: sitBar(beginBar(), 'boothStool'),
+  }
+  const opts = cameraOptions(g)
+  // Stale yaw 0.5 from walking toward the southeast alcove partition wall.
+  const stale = rigFor(0.5, ARM.interior)
+  const first = follow(stale, spaces.hotelBar, g.pos, g.facing, still, DT, 0, bodies.wade.eye, undefined, opts)
+  const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a))
+  assert.ok(Math.abs(wrap(first.rig.yaw - seat.facing)) < Math.abs(wrap(stale.yaw - seat.facing)), 'begins aligning on frame 1')
+
+  const after = Array.from({ length: 45 }).reduce<Frame>(
+    (f) => follow(f.rig, spaces.hotelBar, g.pos, g.facing, still, DT, 0, bodies.wade.eye, undefined, opts),
+    first,
+  )
+  assert.ok(Math.abs(wrap(after.rig.yaw - seat.facing)) < 0.08, `expected yaw near ${seat.facing}, got ${after.rig.yaw}`)
 })
