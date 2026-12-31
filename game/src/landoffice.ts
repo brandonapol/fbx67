@@ -39,6 +39,9 @@ export const takesIt = (pos: Vec): boolean => distance(pos, LUCY_AT) <= LUCY_REA
 // She talks to him with his hands empty.
 export const officeSpot = (carrying: boolean, id: string): boolean => (id === 'handLedger') === carrying
 
+// The ledger is in his hands from the pile until Lucy takes it (render.ts draws it there).
+export const holdsLedger = (g: Readonly<{ space: string; carrying?: 'ledger' }>): boolean => g.space === 'office' && g.carrying === 'ledger'
+
 export const wall = (x: number, z: number, w: number, d: number, color: string): Prop => ({
   box: { x, z, w, d },
   h: 3.2,
@@ -52,7 +55,33 @@ export const oak = '#5a4630'
 const ledger = '#5b3a2a'
 export const DOOR = 1.2
 
+// The stair's handrail, on its open side: a newel on the bottom tread's nose and one at the landing's edge, a baluster
+// on every tread between, and the rail sloping over them all at one height above the treads.
+const RAIL_X = STAIR_X - 0.56
+const RAIL_UP = 0.9
+const RAIL_THICK = 0.06
+const railTop = (z: number): number => RAIL_UP + RISE * ((z - STAIR_FOOT_Z) / TREAD + 0.5)
+const railPost = (z: number, base: number, w: number): Prop => ({ box: { x: RAIL_X, z, w, d: w }, y: base, h: railTop(z) - base, color: '#3e2f20' })
+const RAIL_FOOT = STAIR_FOOT_Z + 0.05
+const RAIL_HEAD = STAIR_FOOT_Z + TREAD * STEPS + 0.05
+
+export const railPosts: readonly Prop[] = [
+  railPost(RAIL_FOOT, RISE, 0.09),
+  ...Array.from({ length: STEPS - 1 }, (_, i) => railPost(STAIR_FOOT_Z + TREAD * (i + 1.5), RISE * (i + 2), 0.035)),
+  railPost(RAIL_HEAD, RISE * STEPS + 0.15, 0.09),
+]
+
+export const handrail: Prop = {
+  box: { x: RAIL_X, z: (RAIL_FOOT + RAIL_HEAD) / 2, w: 0.07, d: RAIL_HEAD - RAIL_FOOT },
+  h: RAIL_THICK,
+  y: railTop((RAIL_FOOT + RAIL_HEAD) / 2) - RAIL_THICK / 2,
+  pitch: Math.atan2(RISE, TREAD),
+  color: '#3e2f20',
+}
+
 export const stairs: readonly Prop[] = [
+  ...railPosts,
+  handrail,
   ...Array.from({ length: STEPS }, (_, i): Prop => ({
     box: { x: STAIR_X, z: STAIR_FOOT_Z + TREAD * (i + 0.5), w: 1.2, d: TREAD },
     h: RISE * (i + 1),
@@ -61,9 +90,8 @@ export const stairs: readonly Prop[] = [
     texture: 'textures/wood-floor-albedo.webp',
     tile: [1, 1],
   })),
-  // The dry floor the stair comes up to, and its rail.
+  // The dry floor the stair comes up to.
   { box: { x: STAIR_X - 0.4, z: STAIR_FOOT_Z + TREAD * STEPS + 0.7, w: 2.6, d: 1.4 }, h: 0.15, y: RISE * STEPS, color: '#b8a48a', texture: 'textures/wood-floor-albedo.webp', tile: [2, 1] },
-  { box: { x: STAIR_X - 0.62, z: STAIR_FOOT_Z + (TREAD * STEPS) / 2, w: 0.06, d: TREAD * STEPS }, h: 0.06, y: RISE * STEPS * 0.55 + 0.9, color: '#3e2f20' },
 ]
 
 const stair: readonly Prop[] = [

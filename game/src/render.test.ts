@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as pc from 'playcanvas'
 import type { Cast } from './characters.ts'
@@ -8,6 +8,7 @@ import {
   EXHAUST_PUFFS,
   RAIN_STYLE,
   addFigure,
+  addProp,
   createRainMaterial,
   exhaustAt,
   exhaustSourcesFor,
@@ -17,7 +18,12 @@ import {
 } from './render.ts'
 import { CRUISER_EXHAUST, cruiser } from './officerStop.ts'
 import { PLANE_EXHAUST, winter as winterProps } from './owensCamp.ts'
+import { RISE, TREAD, handrail } from './landoffice.ts'
+import { headless } from './headless.ts'
 import { vec } from './world.ts'
+
+const { app, device } = headless()
+after(() => app.destroy())
 
 const stubCast: Cast = {
   spawn: (id) => new pc.Entity(id),
@@ -57,31 +63,31 @@ const fig = (id: string, x: number, z: number): Figure => ({
 test('addFigure places static figures at deck top height and at y = 0 on flat ground', () => {
   const root = new pc.Entity('root')
 
-  const onLanding = addFigure(root, testSpace, fig('landing', 0, 0), stubCast)
+  const onLanding = addFigure(root, testSpace, fig('landing', 0, 0), stubCast, device)
   assert.equal(onLanding.getLocalPosition().y, 0.9)
 
-  const onBoardwalk = addFigure(root, testSpace, fig('boardwalk', 10, 0), stubCast)
+  const onBoardwalk = addFigure(root, testSpace, fig('boardwalk', 10, 0), stubCast, device)
   assert.ok(Math.abs(onBoardwalk.getLocalPosition().y - 0.14) < 1e-9)
 
-  const onFlat = addFigure(root, testSpace, fig('flat', -10, -10), stubCast)
+  const onFlat = addFigure(root, testSpace, fig('flat', -10, -10), stubCast, device)
   assert.equal(onFlat.getLocalPosition().y, 0)
 
-  const overSolid = addFigure(root, testSpace, fig('solid', 20, 0), stubCast)
+  const overSolid = addFigure(root, testSpace, fig('solid', 20, 0), stubCast, device)
   assert.equal(overSolid.getLocalPosition().y, 0)
 })
 
 test('addFigure matches standAt on real spaces with decks', () => {
   const root = new pc.Entity('root')
 
-  const porch = addFigure(root, spaces.flood, fig('porch', spaces.flood.spawn.x, spaces.flood.spawn.z), stubCast)
+  const porch = addFigure(root, spaces.flood, fig('porch', spaces.flood.spawn.x, spaces.flood.spawn.z), stubCast, device)
   const wantPorch = standAt(spaces.flood, spaces.flood.spawn)
   assert.ok(wantPorch > 0)
   assert.equal(porch.getLocalPosition().y, wantPorch)
 
-  const labFloor = addFigure(root, spaces.eielson, fig('lab', 160, 45), stubCast)
+  const labFloor = addFigure(root, spaces.eielson, fig('lab', 160, 45), stubCast, device)
   assert.equal(labFloor.getLocalPosition().y, 0.3)
 
-  const outside = addFigure(root, spaces.eielson, fig('outside', 0, 0), stubCast)
+  const outside = addFigure(root, spaces.eielson, fig('outside', 0, 0), stubCast, device)
   assert.equal(outside.getLocalPosition().y, 0)
 })
 
@@ -138,4 +144,33 @@ test('cruiser and winter plane replace static exhaust cylinders with layered ris
     assert.deepEqual(frozen0, frozen1, 'exhaust puffs hold steady under reduced motion')
     assert.ok(frozen0.every((p) => p.alpha > 0 && p.alpha < 0.4), 'reduced-motion exhaust stays visible and soft')
   }
+})
+
+const townsman: Figure = { id: 'regular', at: vec(-10, -10), facing: 0, coat: '#5e4636', skin: '#d9a07a', hair: '#7a7a72', height: 1.77 }
+
+const meshesOf = (e: pc.Entity): readonly pc.MeshInstance[] => (e.findComponents('render') as pc.RenderComponent[]).flatMap((r) => r.meshInstances)
+
+// #550: everyone without a model was a glossy capsule with a ball for a head.
+test('a figure with no model is one matte period figure as tall as they are, not a capsule', () => {
+  const e = addFigure(new pc.Entity('root'), testSpace, townsman, stubCast, device)
+  const made = meshesOf(e)
+  assert.equal(made.length, 1, 'one draw call')
+  assert.ok((e.findComponents('render') as pc.RenderComponent[]).every((r) => r.type === 'asset'), 'a mesh of its own, no engine primitive')
+  const m = made[0]!.material as pc.StandardMaterial
+  assert.ok(1 - m.gloss >= 0.72 && m.metalness === 0 && m.clearCoat === 0, 'matte')
+  assert.ok(m.diffuseVertexColor)
+  const { center, halfExtents } = made[0]!.mesh!.aabb!
+  assert.ok(Math.abs(center.y + halfExtents.y - townsman.height) < 0.08 && Math.abs(center.y - halfExtents.y) < 0.03, 'feet on the ground, head at their height')
+})
+
+test('a seated figure sits, with a standing one ready for the fight', () => {
+  const e = addFigure(app.root, testSpace, { ...townsman, activity: 'sitDrink' }, stubCast, device)
+  assert.deepEqual(['sit', 'stand'].map((n) => (e.findByName(n) as pc.Entity).enabled), [true, false])
+})
+
+test('the land office rail is drawn sloped, up toward the landing', () => {
+  const e = addProp(new pc.Entity('root'), handrail)!
+  const up = e.getRotation().transformVector(new pc.Vec3(0, 0, 1))
+  assert.ok(Math.abs(up.y / up.z - RISE / TREAD) < 1e-6 && up.z > 0)
+  assert.ok(Math.abs(e.getLocalScale().z * up.z - handrail.box.d) < 1e-6, 'as long as the stair it runs over')
 })

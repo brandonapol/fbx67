@@ -9,7 +9,7 @@ import { startFrom } from './start.ts'
 import { hold, officeReach, officeStands, walk } from './drive.ts'
 import { solids, spaces } from './levels.ts'
 import { spaceFor } from './router.ts'
-import { LUCY_AT, LUCY_REACH, PILE_AT, SPAWN, STAIR_X, pieces, takesIt } from './landoffice.ts'
+import { LUCY_AT, LUCY_REACH, PILE_AT, RISE, SPAWN, STAIR_FOOT_Z, STAIR_X, STEPS, TREAD, handrail, holdsLedger, pieces, railPosts, takesIt } from './landoffice.ts'
 import type { Vec } from './world.ts'
 import { RADIUS, blocked, distance, hits, vec } from './world.ts'
 import { engineSenders, walk as walkStory } from './notesRatchet.ts'
@@ -227,4 +227,41 @@ test('practical warm desk lamps illuminate Lucy\'s desk, the plat table, and the
   assert.ok(pieces.clerkDesk.some((p) => p.light !== undefined), "Lucy's desk has a warm practical lamp")
   assert.ok(pieces.platTable.some((p) => p.light !== undefined), 'the plat table has a warm practical lamp')
   assert.ok(pieces.counter.some((p) => p.light !== undefined), 'the counter kerosene lamp casts a warm pool')
+})
+
+// #550: the rail was a flat beam hanging in the air over the middle of the stair.
+test('the handrail slopes from the bottom tread to the landing, on posts that stand on the stair', () => {
+  const run = Math.tan(handrail.pitch!)
+  assert.ok(Math.abs(run - RISE / TREAD) < 1e-9, 'the stair\u2019s own slope')
+  const railY = (z: number): number => handrail.y! + handrail.h / 2 + (z - handrail.box.z) * run
+  const [foot, head] = [handrail.box.z - handrail.box.d / 2, handrail.box.z + handrail.box.d / 2]
+  const top = STAIR_FOOT_Z + TREAD * STEPS
+  assert.ok(foot >= STAIR_FOOT_Z && foot < STAIR_FOOT_Z + TREAD, 'starts over the bottom tread')
+  assert.ok(head >= top && head < top + 0.2, 'ends at the landing')
+  assert.ok(railY(foot) - RISE > 0.7 && railY(foot) - RISE < 1.1, 'hand height at the foot')
+  assert.ok(railY(head) - (RISE * STEPS + 0.15) > 0.7 && railY(head) - (RISE * STEPS + 0.15) < 1.1, 'and at the landing')
+  assert.equal(railPosts.length, STEPS + 1, 'a post on every tread and one on the landing')
+  for (const p of railPosts) {
+    const tread = Math.floor((p.box.z - STAIR_FOOT_Z) / TREAD)
+    assert.ok(Math.abs(p.y! - (tread < STEPS ? RISE * (tread + 1) : RISE * STEPS + 0.15)) < 1e-9, `stands on tread ${tread}`)
+    assert.ok(Math.abs(p.y! + p.h - railY(p.box.z)) < 1e-9, 'and meets the rail')
+  }
+  assert.ok([handrail, ...railPosts].every((p) => room.props.includes(p)), 'all of it drawn')
+})
+
+test('the handrail keeps to the open edge and leaves the stair clear to walk', () => {
+  const edge = STAIR_X - 0.6
+  for (const p of [handrail, ...railPosts]) {
+    assert.ok(p.box.x - p.box.w / 2 >= edge - 0.01 && p.box.x + p.box.w / 2 <= edge + 0.1, 'within 10 cm of the edge')
+    assert.equal(p.solid, undefined)
+    for (const lane of lanes) for (const at of along(lane)) assert.equal(hits(at, p.box), false)
+  }
+})
+
+test('the ledger is in his hands from the pile until Lucy has it', () => {
+  assert.equal(holdsLedger(office), false)
+  const carrying = officeReach(office, 'ledgers')
+  assert.equal(holdsLedger(carrying), true)
+  assert.equal(holdsLedger(officeReach(carrying, 'lucy')), false)
+  assert.equal(holdsLedger({ space: 'jail', carrying: 'ledger' }), false)
 })

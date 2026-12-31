@@ -79,6 +79,9 @@ export type Prop = Readonly<{
   while?: Mark
   // A floor the player stands on, at its top, while over it (the flood's porch and walkway).
   deck?: true
+  // Radians it climbs toward +z, about its middle: a stair's rail. The box is its plan, so the prop is as long as its run
+  // and rise make it.
+  pitch?: number
   // Stops the player or blocks sight, but the space's own view draws it (the survey camp, campView.ts).
   unseen?: true
 }>
@@ -437,6 +440,8 @@ export const propsIn = (s: Space, season: Season, clock?: Clock): readonly Prop[
   return s.props
 }
 
+const TABLE_TOP = 0.75
+
 // The height the player stands at: the top of the highest deck under them, or the ground.
 export const standAt = (s: Space, p: Vec): number =>
   Math.max(
@@ -445,6 +450,16 @@ export const standAt = (s: Space, p: Vec): number =>
       .filter((d) => d.deck && Math.abs(p.x - d.box.x) <= d.box.w / 2 && Math.abs(p.z - d.box.z) <= d.box.d / 2)
       .map((d) => (d.y ?? 0) + d.h),
   )
+
+// How high over the floor at this point there is something to sit on, a chair, a stool, a cot or a step, if there is.
+export const seatAt = (s: Space, p: Vec): number | undefined => {
+  const floor = standAt(s, p)
+  const tops = s.props
+    .filter((d) => !d.flat && !d.deck && Math.abs(p.x - d.box.x) <= d.box.w / 2 && Math.abs(p.z - d.box.z) <= d.box.d / 2)
+    .map((d) => (d.y ?? 0) + d.h - floor)
+    .filter((top) => top > 0.3 && top < TABLE_TOP)
+  return tops.length ? Math.max(...tops) : undefined
+}
 
 export const centerOf = (s: Space): Vec => s.center ?? vec(0, 0)
 
