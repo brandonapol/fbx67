@@ -92,7 +92,7 @@ const officerSaw = (s: State): string =>
 const officerReads: Readonly<Record<OfficerTier, (s: State) => string>> = {
   curious: () => `"Nobody's made a complaint on you," he says. "Not the Troopers, not the base. That's what I can't figure. An airman with a clean sheet, and every place that geologist's business turns up, there you are, off duty, just passing." He waits, in case you want to explain it. You don't. "I'm curious, is all. Curious isn't a charge."`,
   counting: (s) => `He counts it off without hurry, the way a man reads back an order. "${officerSaw(s)} And Barnette has your name in his notebook. He showed me." He lets that sit. "None of it's against the law. I'm only telling you somebody can count."`,
-  hanging: () => `"You're making yourself easy to hang, Pruett," he says. "Barnette has a page on you now, not a line. One more thing and he'll take whatever's handed to him about you, true or not, and the man who tied that knot would be glad to hand him something." He looks up the street, where the fog swallows the streetlights a block on. "A case Barnette can't bury needs the man who brought the body in standing up in a courtroom in the spring. Not run off the base. Not in a cell. Standing up."`,
+  hanging: () => `"You're making yourself easy to hang, ${N.wadeLast}," he says. "Barnette has a page on you now, not a line. One more thing and he'll take whatever's handed to him about you, true or not, and the man who tied that knot would be glad to hand him something." He looks up the street, where the fog swallows the streetlights a block on. "A case Barnette can't bury needs the man who brought the body in standing up in a courtroom in the spring. Not run off the base. Not in a cell. Standing up."`,
 }
 
 const heatChoices = (_: State): readonly Choice[] => [
@@ -109,9 +109,9 @@ export const act2: readonly Scene[] = [
     clock: '1967-09-12T08:30',
     goal: 'See what the Major wants.',
     text: (s) => `
-September. Ice in the puddles by morning. ${N.co}, your squadron commander, calls you into his office. He's friendly. There's a photo of a boat on his desk and a Florida retirement brochure under his coffee cup.
+September. Ice in the puddles by morning. ${N.co}, your squadron commander, calls you into his office and waves you to a chair without making you stand at attention. There's a photo of a boat on his desk and a Florida retirement brochure under his coffee cup.
 
-${s.momHonesty > 0 ? '"Heard you spent a night in the Fairbanks drunk tank, Pruett." You freeze. Ashby made sure there was no record of that. The only place you ever wrote it down was a letter to your mother.' : '"Heard you\'ve made some friends in town, Pruett. Native kids. A land office girl." He smiles. "Good to get off base."'}
+${s.momHonesty > 0 ? `"Heard you spent a night in the Fairbanks drunk tank, ${N.wadeLast}." You freeze. Ashby made sure there was no record of that. The only place you ever wrote it down was a letter to your mother.` : `"Heard you've made some friends in town, ${N.wadeLast}. Native kids. A land office girl." He smiles. "Good to get off base."`}
 
 "Keep your nose clean," he says. "Two years and I'm fishing in the Keys."`,
     choices: () => [{ label: '"Yes, sir."', note: 'yesSir', next: 'a2_photos' }],
@@ -430,7 +430,7 @@ On the way out you pass the green steel drawers at the back of the room, where t
     title: 'Jake',
     place: 'baseHangar',
     clock: '1967-11-17T11:00',
-    goal: `Hear ${N.jake.split(' ')[0]} out.`,
+    goal: `Hear ${N.jakeShort} out.`,
     text: () => `
 ${N.jake} catches you outside the hangar where he does contract maintenance for the base. He's six foot seven and has to duck under the door. Bush pilot, mechanic. His uncle is ${N.tolliver}, the councilman, and he'll tell you himself that they don't talk.
 
@@ -486,7 +486,7 @@ Half past three, thirty below, and the streetlights are already on. Ice fog hang
 
 He's the officer who drove you to the jail in August. The one who put ${N.curlyShort}'s twenty back in his shirt pocket without looking at it.
 
-"Pruett." He doesn't straighten up. "I was at the help tent the evening you and ${N.eli} brought the geologist in. The line on him was cut on both sides of something. Barnette never asked where the middle went." A car goes by slow on the ice. "Neither did you."
+"${N.wadeLast}." He doesn't straighten up. "I was at the help tent the evening you and ${N.eli} brought the geologist in. The line on him was cut on both sides of something. Barnette never asked where the middle went." A car goes by slow on the ice. "Neither did you."
 
 ${officerReads[officerTier(s)](s)}
 
@@ -505,7 +505,7 @@ The car pulls off into the fog. He doesn't look back.`,
     text: (s) => `
 The skis are on. Jake will fly Lucy up to Owen's camp the first clear week: December 12th. She'll dig up what Owen hid and fly it home.
 
-${s.eliTrust > 0 ? 'She tells three people: Eli, Jake, and you.' : 'She doesn\'t want to tell you. But Jake needs a hand loading the plane the night before, and Eli says you\'re the only one with a truck pass for the strip. So she tells three people: Eli, Jake, and you.'}
+${s.eliTrust > 0 ? 'She tells three people: Eli, Jake, and you.' : 'She doesn\'t want to tell you. But Jake needs a hand loading the plane the night before, and Eli says you\'re the only one who can borrow a truck for the haul out to the strip. So she tells three people: Eli, Jake, and you.'}
 
 ${[
   'She hasn\'t finished reading the Major\'s files. There is a lot of it.',
@@ -553,7 +553,7 @@ Then your friends. Mama always asks if you're eating and who you eat with.`,
     clock: '1967-11-30T13:00',
     goal: heatGoal,
     text: (s) => `
-${barnetteStops(s) ? `${N.barnette} pulls you over on the Richardson Highway in a borrowed truck for no reason at all and searches it. He finds nothing. "You and Boone and ${lucyLetGo(s) ? `${N.eli}'s sister` : 'that land office girl'}," he says. "I'm watching all three of you."${!barnetteTrustsWade(s) ? ' He leans in the window. "Next time you tell me something, Pruett, I won\'t believe a word of it."' : ''}\n\n` : ''}December is coming. The sun is barely up for four hours. You could keep your head down for a while.`,
+${barnetteStops(s) ? `${N.barnette} pulls you over on the Richardson Highway in a borrowed truck for a dead taillight that was working at the gate, and searches the cab. He finds nothing. "You and Boone and ${lucyLetGo(s) ? `${N.eli}'s sister` : 'that land office girl'}," he says. "I'm watching all three of you."${!barnetteTrustsWade(s) ? ` He leans in the window. "Next time you tell me something, ${N.wadeLast}, I won't believe a word of it."` : ''}\n\n` : ''}December is coming. The sun is barely up for four hours. You could keep your head down for a while.`,
     choices: (s) => [...heatChoices(s), askGossip('a2_heat_gossip')],
   },
   { ...gossip('a2_heat_gossip', act, (s) => heatChoices(s)), place: 'nlCafe', clock: '1967-11-30T14:00', goal: heatGoal },
