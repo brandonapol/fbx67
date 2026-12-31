@@ -165,7 +165,7 @@ const addProp = (
   const e = primitive(root, p.shape ?? 'box', p.color, [p.box.x, y, p.box.z], [p.box.w, p.h, p.box.d], {
     glow: p.glow,
     shadows: !p.glow && !p.flat,
-    roughness: p.roughness,
+    roughness: p.roughness ?? p.rough,
     metalness: p.metalness,
     rot: p.rot,
   })

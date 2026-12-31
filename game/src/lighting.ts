@@ -11,7 +11,7 @@ import { LAMP_AT, LAMP_HEAD } from './highwater.ts'
 import { LAMP_HEAD as LINE_HEAD, LINE_LAMP } from './searchEli.ts'
 import { LAMP_AT as OFFICE_LAMP, LAMP_HEAD as OFFICE_HEAD } from './confession.ts'
 import { LAMP_AT as STOP_LAMP, LAMP_HEAD as STOP_HEAD } from './officerStop.ts'
-import { COURTHOUSE_LAMP, COURTHOUSE_LAMP_HEAD, TOWN_LAMP, TOWN_LAMP_HEAD } from './act4Town.ts'
+import { ASHBY_BOOTH_AT, COURTHOUSE_LAMP, COURTHOUSE_LAMP_HEAD, HOTEL_PENDANT_Y, TOWN_LAMP, TOWN_LAMP_HEAD } from './act4Town.ts'
 
 // Light, sky, fog and grade per space, season and moral weather, from docs/art/README.md ("Light", "Summer, the
 // Prologue" and "Moral weather"). Pure data: render.ts applies it, and lighting.test.ts holds it to the art rules.
@@ -219,8 +219,8 @@ const indoorLamp: Readonly<Partial<Record<SpaceId, Lamp>>> = {
   curlysHangar: { color: '#ffd9a8', intensity: 1.9, range: 12, at: [0, 2.8, -2.5] },
   // The community hall: the bulbs over the chairs.
   hall: { color: '#ffb877', intensity: 2.0, range: 14, at: [-1.0, 2.6, 0] },
-  // The hotel dining room in Act 4: warm overhead fixtures and table lamp over Ashby's booth.
-  hotelLunch: { color: '#ffd29a', intensity: 1.9, range: 14, at: [0, 2.6, 0] },
+  // The hotel dining room in Act 4: the pendant hung low over Ashby's booth, so the light falls off from their table.
+  hotelLunch: { color: '#ffd29a', intensity: 1.9, range: 14, at: [ASHBY_BOOTH_AT.x, HOTEL_PENDANT_Y - 0.05, ASHBY_BOOTH_AT.z] },
   story: { color: '#8a93a6', intensity: 0.6, range: 10, at: [0, 3, 0] },
 }
 

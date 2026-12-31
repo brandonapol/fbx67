@@ -51,6 +51,8 @@ export type Prop = Readonly<{
   occludes?: boolean
   glow?: boolean
   flat?: boolean
+  // Its material's roughness, for a surface that is wet or polished; the dry default (0.85) when unset.
+  rough?: number
   shape?: 'box' | 'cylinder' | 'cone'
   // Optional glTF prop id under game/public/props/<id>.glb (rendered in place of the flat placeholder primitive).
   mesh?: Readonly<{
