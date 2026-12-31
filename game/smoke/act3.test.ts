@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replayPath } from '../src/start.ts'
 import type { Step } from './act3Plan.ts'
-import { ACT3_PATH, ACT4_FIRST, SLUNG_PATH, act3Beats, act3Spaces, bands, isBeat, label, nextStep, poseFor, slungPoses } from './act3Plan.ts'
+import { ACT3_PATH, ACT4_FIRST, SLUNG_PATH, act3Beats, act3Spaces, bands, beatName, isBeat, label, nextStep, poseFor, slungPoses } from './act3Plan.ts'
 import type { Page } from './browser.ts'
 import { frames, game, smoke } from './browser.ts'
 import { stallContext, stallMessage } from './stall.ts'
@@ -110,9 +110,10 @@ test('Act 3 plays from its start to Act 4’s first scene, a frame per beat in e
       if (g.story.scene === ACT4_FIRST) break
       assert.ok(n < MAX_STEPS, `stuck at ${g.story.scene} in ${g.space}`)
       if (isBeat(before, g)) {
-        beats.push(g.story.scene)
-        console.log(`  beat ${g.story.scene} in ${g.space}: ${((Date.now() - started) / 1000).toFixed(0)} s in`)
-        for (const b of bands) await run.capture(page, `${g.story.scene}${b.suffix}`, poseFor[g.space as keyof typeof poseFor]!, b.heat)
+        const name = beatName(before, g)
+        beats.push(name)
+        console.log(`  beat ${name} in ${g.space}: ${((Date.now() - started) / 1000).toFixed(0)} s in`)
+        for (const b of bands) await run.capture(page, `${name}${b.suffix}`, poseFor[g.space as keyof typeof poseFor]!, b.heat)
       }
       before = g
       await take(page, nextStep(g))
