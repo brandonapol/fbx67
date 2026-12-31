@@ -48,7 +48,7 @@ export const tableNotes = (s: State): readonly string[] => {
   return menu(s).options.map((o) => o.note).filter((n) => !asks(s) || !ways.includes(n))
 }
 
-const wall = (x: number, z: number, w: number, d: number, color: string): Prop => ({ box: { x, z, w, d }, h: 2.6, color, solid: true, occludes: true })
+const wall = (x: number, z: number, w: number, d: number, color: string): Prop => ({ box: { x, z, w, d }, h: 3, color, solid: true, occludes: true })
 
 const plaster = '#b5a98f'
 const pine = '#7a5c3c'

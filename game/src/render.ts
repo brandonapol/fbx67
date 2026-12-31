@@ -53,6 +53,8 @@ import { SKYLINE_FAR, SKYLINE_NEAR, haloSpec, horizonRidgeCards, skylineColor, s
 import { custodianAt, pageShot } from './recordsSearch.ts'
 import type { Chimney } from './atmosphere.ts'
 import { SMOKE_PUFFS_PER_CHIMNEY, breathPuff, chimneysFor, smokePuffAt } from './atmosphere.ts'
+import type { Ceiling } from './ceilings.ts'
+import { beamBoxes, ceilingVisible, ceilingsFor, pitchedMeshData } from './ceilings.ts'
 
 const FAR_CLIP = 200
 
@@ -86,12 +88,12 @@ const color = (hex: string, a = 1): pc.Color => {
 
 const material = (
   hex: string,
-  opts: Readonly<{ glow?: boolean; opacity?: number; unlit?: boolean; roughness?: number; metalness?: number }> = {},
+  opts: Readonly<{ glow?: boolean; opacity?: number; unlit?: boolean; roughness?: number; metalness?: number; gloss?: number }> = {},
 ): pc.StandardMaterial => {
   const m = new pc.StandardMaterial()
   m.diffuse = color(hex)
   const roughness = opts.roughness ?? 0.85
-  m.gloss = Math.max(0, Math.min(1, 1 - roughness))
+  m.gloss = opts.gloss ?? Math.max(0, Math.min(1, 1 - roughness))
   m.metalness = opts.metalness ?? 0
   m.useMetalness = true
   if (opts.glow) {
@@ -176,6 +178,47 @@ const addProp = (
     root.addChild(l)
   }
   return e
+}
+
+// Builds a non-solid ceiling or pitched roof group: single-sided downward/inward faces, matte roughness, no shadow
+// casting (so indoor sun fill stays balanced), and toggled off when an overhead camera sits above the ceiling.
+const addCeiling = (app: pc.Application, root: pc.Entity, c: Ceiling): pc.Entity => {
+  const group = new pc.Entity('ceiling')
+  const gloss = Math.max(0, Math.min(1, 1 - c.roughness))
+  const mat = material(c.color, { gloss })
+  if (c.kind === 'flat') {
+    const plane = new pc.Entity('ceiling-plane')
+    plane.addComponent('render', { type: 'plane', castShadows: false, receiveShadows: true })
+    if (plane.render) plane.render.material = mat
+    plane.setLocalPosition(c.box.x, c.y, c.box.z)
+    plane.setLocalEulerAngles(180, 0, 0)
+    plane.setLocalScale(c.box.w, 1, c.box.d)
+    group.addChild(plane)
+    const beams = beamBoxes(c)
+    if (beams.length > 0) {
+      const beamMat = material(beams[0]!.color, { gloss })
+      beams.forEach((b) => {
+        const beam = new pc.Entity('ceiling-beam')
+        beam.addComponent('render', { type: 'box', castShadows: false, receiveShadows: true })
+        if (beam.render) beam.render.material = beamMat
+        beam.setLocalPosition(b.x, b.y, b.z)
+        beam.setLocalScale(b.w, b.h, b.d)
+        group.addChild(beam)
+      })
+    }
+  } else {
+    const data = pitchedMeshData(c)
+    const mesh = new pc.Mesh(app.graphicsDevice)
+    mesh.setPositions([...data.positions])
+    mesh.setNormals([...data.normals])
+    mesh.setIndices([...data.indices])
+    mesh.update()
+    const roof = new pc.Entity('ceiling-pitched')
+    roof.addComponent('render', { meshInstances: [new pc.MeshInstance(mesh, mat)], castShadows: false, receiveShadows: true })
+    group.addChild(roof)
+  }
+  root.addChild(group)
+  return group
 }
 
 // The lab's people in Air Force blue, the duty sergeant's darker under his parka.
@@ -427,6 +470,8 @@ type Built = Readonly<{
   weather: string
   time: Time
   toggles: readonly (readonly [pc.Entity, Prop['while']])[]
+  // Overhead ceilings and pitched roofs, toggled off when an overhead camera sits above them (ceilings.ts).
+  ceilings: readonly (readonly [pc.Entity, Ceiling])[]
   // The photo lab's people on the base, drawn where their rounds have them while the run is on (photoLab.ts).
   labMen: ReadonlyMap<string, pc.Entity>
   custodian: pc.Entity | undefined
@@ -734,6 +779,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       const e = addProp(root, p, bindMesh, bindTexture)
       return e && p.while ? [[e, p.while] as const] : []
     })
+    const ceilings = ceilingsFor(space.id).map((c) => [addCeiling(app, root, c), c] as const)
     const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, space, f, cast)] as const))
     const labMen = new Map(
       space.id === 'eielson' ? [...walkers.map((w) => w.id), 'duty'].map((id) => [id, addFigure(root, space, { id: `lab-${id}`, at: { x: 0, z: 0 }, facing: 0, coat: UNIFORM[id], skin: '#c99b7a', hair: '#3a2c22', height: 1.78 }, cast)] as const) : [],
@@ -783,7 +829,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     )
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen, custodian, breath: l.breath, smoke }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, labMen, custodian, breath: l.breath, smoke }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -803,11 +849,18 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     mats.forEach((m) => m.destroy())
   }
 
+  const syncCeilings = (b: Built | undefined, eye: readonly [number, number, number]): void => {
+    b?.ceilings.forEach(([e, c]) => {
+      e.enabled = ceilingVisible(c, eye)
+    })
+  }
+
   const place = (shot: Shot): void => {
     camera.setPosition(shot.eye[0], shot.eye[1], shot.eye[2])
     camera.lookAt(shot.at[0], shot.at[1], shot.at[2])
     state.built?.skyline?.sync(shot.eye)
     state.built?.winterOptics?.sync(shot.eye, 0, 0, state.reduced)
+    syncCeilings(state.built, shot.eye)
   }
 
   // The breath leaves the player's mouth: at the model's head, which leans and crouches with its clip, or under the eyes
@@ -1026,6 +1079,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       camera.lookAt(cam.target[0], cam.target[1], cam.target[2])
       b.skyline?.sync(cam.eye)
       b.winterOptics?.sync(cam.eye, footY(g), g.t, state.reduced)
+      syncCeilings(b, cam.eye)
     }
     breathe(g, cold, player)
   }
