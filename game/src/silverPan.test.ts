@@ -68,9 +68,28 @@ test('the card game is at the card table, and the patrons look like themselves',
   assert.deepEqual(patrons(at('p_camp'), 1), [], 'nobody from the bar at the camp')
 })
 
+const hsvSaturation = (hex: string): number => {
+  const n = parseInt(hex.slice(1), 16)
+  const r = ((n >> 16) & 255) / 255
+  const g = ((n >> 8) & 255) / 255
+  const b = (n & 255) / 255
+  const max = Math.max(r, g, b)
+  return max === 0 ? 0 : (max - Math.min(r, g, b)) / max
+}
+
 test('every textured prop in the Silver Pan and land office points to an existing asset in game/public/', () => {
   const textured = [...dressing, ...office.props].filter((p) => p.texture !== undefined)
-  assert.ok(textured.length >= 9, `expected textured photos, floor, and plats; got ${textured.length}`)
+  assert.ok(textured.length >= 12, `expected textured photos, tin signs, wood & linoleum floors, and plats; got ${textured.length}`)
+  const barTextures = new Set(dressing.map((p) => p.texture).filter((t): t is string => t !== undefined))
+  for (const expected of [
+    'textures/silver-pan-dredge.webp',
+    'textures/silver-pan-riverboat.webp',
+    'textures/silver-pan-tin-sign.webp',
+    'textures/wood-floor-albedo.webp',
+    'textures/flooded-linoleum-albedo.webp',
+  ]) {
+    assert.ok(barTextures.has(expected), `Silver Pan references ${expected}`)
+  }
   for (const p of textured) {
     const file = new URL(`../public/${p.texture}`, import.meta.url)
     assert.ok(existsSync(file), `missing texture ${p.texture}`)
@@ -119,4 +138,36 @@ test('walk paths stay clear in bar (Wade/Curly, Hank, jukebox, door) and steak (
   // Curly's Act 2 booth does not collide with any solid dressing prop.
   const dressingSolids = dressing.filter((p) => p.solid).map((p) => p.box)
   assert.deepEqual(dressingSolids.filter((b) => hits(BOOTH_AT, b, 0.8)), [], 'Curly booth clear of dressing solids')
+})
+
+test('practical lamps and smoke shafts are present, non-solid, and within art-direction bounds', () => {
+  const lit = dressing.filter((p) => p.light !== undefined)
+  assert.ok(lit.length >= 5, `expected pool/bar/table pendants and jukebox glow; got ${lit.length}`)
+  for (const p of lit) {
+    assert.ok(!p.solid, 'practical lamp emitters are non-solid')
+    assert.ok(p.light!.intensity > 0 && p.light!.intensity <= 1.5, `moderate lamp intensity (${p.light!.intensity})`)
+    assert.ok(p.light!.range >= 3 && p.light!.range <= 8, `localized lamp range (${p.light!.range})`)
+  }
+  assert.ok(pieces.pendantLamps?.length, 'pendant lamps over bar and tables')
+  assert.ok(pieces.smokeShafts?.length && pieces.smokeShafts.length >= 4, 'smoke shafts descend from pendants')
+  for (const s of pieces.smokeShafts) {
+    assert.ok(!s.solid, 'smoke shafts are non-solid')
+    assert.equal(s.additive, true, 'smoke shafts use additive blending')
+    assert.ok(s.opacity !== undefined && s.opacity > 0 && s.opacity <= 0.15, `subtle shaft opacity (${s.opacity})`)
+  }
+})
+
+test('Silver Pan PBR surfaces hold the >= 0.35 roughness floor and < 70% HSV saturation', () => {
+  assert.ok(pieces.wainscoting?.length, 'wainscoting lines the lower walls')
+  assert.ok(pieces.wainscoting.every((p) => !p.solid), 'wainscoting is non-solid')
+  for (const id of ['bar', 'wainscoting', 'booth', 'floor', 'tinSigns'] as const) {
+    for (const p of pieces[id]) {
+      assert.ok(p.roughness !== undefined && p.roughness >= 0.35, `${id} roughness >= 0.35 (got ${p.roughness})`)
+    }
+  }
+  for (const p of dressing) {
+    if (p.roughness !== undefined) assert.ok(p.roughness >= 0.35 && p.roughness <= 1, `roughness in [0.35, 1]: ${p.roughness}`)
+    const sat = hsvSaturation(p.color)
+    assert.ok(sat < 0.7, `color ${p.color} saturation ${(sat * 100).toFixed(1)}% must be < 70%`)
+  }
 })

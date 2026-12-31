@@ -105,14 +105,23 @@ const color = (hex: string, a = 1): pc.Color => {
   return new pc.Color(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, a)
 }
 
+const MIN_ROUGHNESS = 0.35
+
 const material = (
   hex: string,
-  opts: Readonly<{ glow?: boolean; opacity?: number; unlit?: boolean; roughness?: number; metalness?: number; gloss?: number }> = {},
+  opts: Readonly<{
+    glow?: boolean
+    opacity?: number
+    additive?: boolean
+    unlit?: boolean
+    roughness?: number
+    metalness?: number
+    gloss?: number
+  }> = {},
 ): pc.StandardMaterial => {
   const m = new pc.StandardMaterial()
   m.diffuse = color(hex)
-  const roughness = opts.roughness ?? 0.85
-  m.gloss = opts.gloss ?? Math.max(0, Math.min(1, 1 - roughness))
+  m.gloss = opts.gloss ?? (opts.roughness !== undefined ? 1 - Math.max(MIN_ROUGHNESS, Math.min(1, opts.roughness)) : 0.15)
   m.metalness = opts.metalness ?? 0
   m.useMetalness = true
   if (opts.glow) {
@@ -121,8 +130,14 @@ const material = (
   }
   if (opts.opacity !== undefined) {
     m.opacity = opts.opacity
-    m.blendType = pc.BLEND_NORMAL
+    m.blendType = opts.additive ? pc.BLEND_ADDITIVEALPHA : pc.BLEND_NORMAL
     m.depthWrite = false
+    if (opts.additive) {
+      m.emissive = color(hex)
+      m.emissiveIntensity = 0.6
+      m.useLighting = false
+      m.cull = pc.CULLFACE_NONE
+    }
   }
   if (opts.unlit) {
     m.useLighting = false
@@ -138,11 +153,27 @@ const primitive = (
   hex: string,
   pos: readonly [number, number, number],
   size: readonly [number, number, number],
-  opts: Readonly<{ glow?: boolean; shadows?: boolean; roughness?: number; metalness?: number; rot?: readonly [number, number, number] }> = {},
+  opts: Readonly<{
+    glow?: boolean
+    shadows?: boolean
+    opacity?: number
+    additive?: boolean
+    roughness?: number
+    metalness?: number
+    rot?: readonly [number, number, number]
+  }> = {},
 ): pc.Entity => {
   const e = new pc.Entity(type)
-  e.addComponent('render', { type, castShadows: opts.shadows ?? true, receiveShadows: true })
-  if (e.render) e.render.material = material(hex, { glow: opts.glow, roughness: opts.roughness, metalness: opts.metalness })
+  const translucent = opts.opacity !== undefined
+  e.addComponent('render', { type, castShadows: translucent ? false : (opts.shadows ?? true), receiveShadows: !translucent })
+  if (e.render)
+    e.render.material = material(hex, {
+      glow: opts.glow,
+      opacity: opts.opacity,
+      additive: opts.additive,
+      roughness: opts.roughness,
+      metalness: opts.metalness,
+    })
   e.setLocalPosition(pos[0], pos[1], pos[2])
   e.setLocalScale(size[0], size[1], size[2])
   if (opts.rot) e.setLocalEulerAngles(opts.rot[0], opts.rot[1], opts.rot[2])
@@ -179,7 +210,9 @@ export const addProp = (
   const pitch = p.pitch ?? 0
   const e = primitive(root, p.shape ?? 'box', p.color, [p.box.x, y, p.box.z], [p.box.w, p.h, p.box.d / Math.cos(pitch)], {
     glow: p.glow,
-    shadows: !p.glow && !p.flat,
+    shadows: !p.glow && !p.flat && p.opacity === undefined,
+    opacity: p.opacity,
+    additive: p.additive,
     roughness: p.roughness ?? p.rough,
     metalness: p.metalness,
     rot: p.rot,
@@ -195,7 +228,7 @@ export const addProp = (
       intensity: p.light.intensity,
       range: p.light.range,
     })
-    l.setLocalPosition(p.box.x, y, p.box.z)
+    l.setLocalPosition(p.box.x, y + (p.light.offsetY ?? 0), p.box.z)
     root.addChild(l)
   }
   return e
@@ -694,6 +727,8 @@ type Built = Readonly<{
   toggles: readonly (readonly [pc.Entity, Prop['while']])[]
   // Overhead ceilings and pitched roofs, toggled off when an overhead camera sits above them (ceilings.ts).
   ceilings: readonly (readonly [pc.Entity, Ceiling])[]
+  // Subtle low-opacity additive smoke shafts that gently breathe unless reduced motion is active.
+  shafts: readonly Readonly<{ mat: pc.StandardMaterial; base: number; phase: number }>[]
   // The photo lab's people on the base, drawn where their rounds have them while the run is on (photoLab.ts).
   labMen: ReadonlyMap<string, pc.Entity>
   custodian: pc.Entity | undefined
@@ -1071,6 +1106,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     if (space.id === 'search') buildSlope(app, root)
     else if (space.id !== 'camp' && space.id !== 'owensCamp' && space.id !== 'iceJam') primitive(root, 'box', space.ground, [c.x, -0.05, c.z], [space.size.w + 40, 0.1, space.size.d + 40], { shadows: false })
     const spaceProps = propsIn(space, t.season, t.clock)
+    const shafts: { mat: pc.StandardMaterial; base: number; phase: number }[] = []
     const toggles = spaceProps.flatMap((p) => {
       if (isFloodwaterProp(p)) {
         const e = new pc.Entity('floodwater')
@@ -1084,6 +1120,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
         return p.while ? [[e, p.while] as const] : []
       }
       const e = addProp(root, p, bindMesh, bindTexture)
+      if (e && p.additive && p.opacity !== undefined && e.render?.material instanceof pc.StandardMaterial)
+        shafts.push({ mat: e.render.material, base: p.opacity, phase: p.box.x * 0.7 + p.box.z * 1.1 })
       return e && p.while ? [[e, p.while] as const] : []
     })
     const ceilings = ceilingsFor(space.id).map((c) => [addCeiling(app, root, c), c] as const)
@@ -1156,7 +1194,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     )
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, exhaust, boat, plane, patrol, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, labMen, custodian, breath: l.breath, smoke, fight, waterMats, textures }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, exhaust, boat, plane, patrol, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, shafts, labMen, custodian, breath: l.breath, smoke, fight, waterMats, textures }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -1430,6 +1468,13 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       for (let i = 0; i < b.rain.drops.length; i++) b.rain.drops[i] = stepRainDrop(b.rain.drops[i]!, dt, false)
       writeRain(b.rain, rainMat, rainQuat, rainScale, rainPos)
     }
+    b.shafts.forEach((s) => {
+      const next = state.reduced ? s.base : s.base * (0.88 + 0.12 * Math.sin(g.t * 0.7 + s.phase))
+      if (Math.abs(s.mat.opacity - next) > 1e-4) {
+        s.mat.opacity = next
+        s.mat.update()
+      }
+    })
     const bp = b.breath && inWorld(g) ? breathPuff(g.t, g.pos, g.facing, footY(g) + playerBody(g).eye) : undefined
     breathEntity.enabled = bp !== undefined
     if (bp) {
