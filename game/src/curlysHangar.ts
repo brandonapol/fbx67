@@ -16,7 +16,8 @@ import { add, distance, scale, sub, vec } from './world.ts'
 const W = 12
 const D = 10
 
-export const SPAWN = vec(0, 3.6)
+// Far enough in from the south door that the camera's arm stands in the room.
+export const SPAWN = vec(0, 2.6)
 export const SPAWN_FACING = Math.PI
 
 // The workbench against the north wall, where the coil sits beside the coffee can of bolts.
@@ -146,6 +147,7 @@ export const curlysHangar: Space = {
   size: { w: W, d: D },
   ground: '#5a5b58',
   spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props: hangarProps,
   figures,
   spots: [BENCH_SPOT],
