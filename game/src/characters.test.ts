@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import * as pc from 'playcanvas'
-import { castIds, clipIds, clipUrl, modelUrl } from './cast.ts'
+import { castIds, clipIds, clipUrl, coreCastIds, modelUrl } from './cast.ts'
 import type { ClipId } from './cast.ts'
 import { blendTime, crossfade } from './characters.ts'
 import type { AnimLike } from './probe.ts'
@@ -13,6 +13,13 @@ import { freezeAnims } from './probe.ts'
 
 const PUBLIC = new URL('../public/', import.meta.url)
 const onDisk = (url: string): boolean => existsSync(new URL(url.replace(/^\//, ''), PUBLIC))
+
+test('core cast is a subset of castIds, and the Act 2-4 cast is present', () => {
+  coreCastIds.forEach((who) => assert.ok((castIds as readonly string[]).includes(who), who))
+  ;(['jake', 'officer', 'dekker'] as const).forEach((who) =>
+    assert.ok((castIds as readonly string[]).includes(who), who),
+  )
+})
 
 test('every cast member has a model and every clip file the loader asks for', () => {
   castIds.forEach((who) => {

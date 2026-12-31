@@ -35,6 +35,27 @@
       "image": "fb3b3a92-4e0e-4d7d-8201-d9e7c8bcdab2",
       "job": "a4e25813-90d0-4b3a-b76f-65d56559a222",
       "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261109_013318_a4e25813-90d0-4b3a-b76f-65d56559a222.glb"
+    },
+    "jake": {
+      "name": "Jake Bueller",
+      "heightMeters": 2.01,
+      "image": "82c527a9-4223-459b-919d-045231a1ba0b",
+      "job": "06680270-4d4f-401f-88c2-b5789a096cbb",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261231_014135_06680270-4d4f-401f-88c2-b5789a096cbb.glb"
+    },
+    "officer": {
+      "name": "Officer Tom Peter",
+      "heightMeters": 1.85,
+      "image": "5c6769e9-ebae-40db-9faf-cfb5249fdf87",
+      "job": "fef3f195-964c-48e4-a7bd-e0a21ee51e0b",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261231_014136_fef3f195-964c-48e4-a7bd-e0a21ee51e0b.glb"
+    },
+    "dekker": {
+      "name": "Major Dekker",
+      "heightMeters": 1.8,
+      "image": "49c0516c-88a3-4ae4-9954-aa723b29899d",
+      "job": "c4e6707a-7e48-4e3c-95b7-30c23f1a43a1",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261231_014135_c4e6707a-7e48-4e3c-95b7-30c23f1a43a1.glb"
     }
   },
   "clips": {

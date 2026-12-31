@@ -60,7 +60,7 @@ export type View = Readonly<{
   sync: (g: Game, dt: number, cam: Pose, cold?: Tells) => void
   pose: (shot: Shot | undefined) => void
   reset: () => void
-  // Resolves once every async prop mesh and prop texture bound into the current space has attached (probe.ts waits before capturing).
+  // Resolves once every pending on-demand cast model, async prop mesh, and prop texture bound into the current space has attached (probe.ts waits before capturing).
   ready: () => Promise<void>
   // The accessibility option that keeps Curly's sight cone on the ground at the survey camp (frontEnd.ts, Prefs).
   cone: (on: boolean) => void
@@ -567,6 +567,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     pendingTextures.add(p)
   }
   const ready = async (): Promise<void> => {
+    await cast.ready()
     while (pendingProps.size > 0 || pendingTextures.size > 0) {
       await Promise.all([...pendingProps, ...pendingTextures])
     }

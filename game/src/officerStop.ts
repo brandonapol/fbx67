@@ -19,7 +19,7 @@ import { angleTo, vec } from './world.ts'
 // The officer, N.cop: one id and one look wherever he stands, here and in the Silver Pan's door the night of the
 // barfight (barfight.ts reads them from here). He is a gray box in a look, as the town's people are.
 export const OFFICER = 'cop'
-export const OFFICER_LOOK = { coat: '#27304a', skin: '#e0b48f', hair: '#3a2c20', height: 1.85 } as const
+export const OFFICER_LOOK = { cast: 'officer', height: 1.85 } as const
 
 // Out of the café's door onto Second's south walk.
 const door = spawnAt('nlCafe')

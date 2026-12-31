@@ -248,7 +248,7 @@ const hangarProps: readonly Prop[] = [
 ]
 
 // How Jake looks, here and at the wreck in Act 3 (engineOut.ts).
-export const jakeLook = { coat: '#5b4a32', skin: '#d8a880', hair: '#8a5a32' } as const
+export const jakeLook = { cast: 'jake' } as const
 
 const jake: Figure = { ...jakeLook, id: 'jake', at: JAKE_AT, facing: 0, height: JAKE_HEIGHT, activity: 'stand' }
 
