@@ -59,7 +59,17 @@ export const starts: readonly Start[] = [
   {
     scene: 'a4_news',
     path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1',
-    pose: 'story',
+    pose: 'breakupTown',
+  },
+  {
+    scene: 'a4_offer',
+    path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1',
+    pose: 'hotelLunch',
+  },
+  {
+    scene: 'a4_testify',
+    path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1',
+    pose: 'courthouse',
   },
   // From Act 4's start, faking the offer to reach the breakup ice jam: the start the prologue run samples `iceJam` from (iceJam.ts).
   {

@@ -1,0 +1,295 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { initialState } from '../../text-game/src/state.ts'
+import { sceneIds } from '../../text-game/src/sceneIds.ts'
+import { replay } from '../../text-game/src/engine.ts'
+import { menu } from '../../text-game/src/story.ts'
+import { councilmanFlips, curlyTalks, doubleAgentWorks } from '../../text-game/src/logic.ts'
+import type { SceneId, State } from '../../text-game/src/types.ts'
+import {
+  ACT4_TOWN_SCENES,
+  ASHBY_BOOTH_SPOT,
+  BREAKUP_TOWN_SCENES,
+  COURTHOUSE_SCENES,
+  COURTHOUSE_SPAWN,
+  COURTHOUSE_STEPS_SPOT,
+  CURLY_VISIT_SPOT,
+  HOTEL_LUNCH_SCENES,
+  HOTEL_SPAWN,
+  JAKE_VISIT_SPOT,
+  NEWS_SPOT,
+  TOWN_SPAWN,
+  act4TownBack,
+  act4TownSpaces,
+  act4TownSpot,
+  breakupTown,
+  courthouse,
+  hotelLunch,
+} from './act4Town.ts'
+import { route } from './router.ts'
+import { lighting } from './lighting.ts'
+import { soundscapes } from './soundscape.ts'
+import type { Game } from './prologue.ts'
+import { available, focus, footY, inWorld, interact, press, resume, still, tick } from './prologue.ts'
+import { startFrom } from './start.ts'
+import { engineSenders, walk } from './notesRatchet.ts'
+import { ACT4_PATH } from '../smoke/act4Plan.ts'
+import type { Interactable, Vec } from './world.ts'
+import { angleTo, distance, hits, sub, vec } from './world.ts'
+
+const at = (scene: SceneId, over: Partial<State> = {}): State => ({ ...initialState, scene, ...over })
+
+const DT = 1 / 30
+
+const textBuild = (g: Game): State => replay(g.path).at(-1)!
+
+const walkTo = (g: Game, to: Vec): Game => {
+  let cur = g
+  for (let n = 0; distance(cur.pos, to) >= 0.15 && !cur.panel && cur.space === g.space; n++) {
+    if (n > 30 * 120) throw new Error(`stuck at ${cur.pos.x.toFixed(2)},${cur.pos.z.toFixed(2)} walking to ${to.x},${to.z} in ${cur.space}`)
+    cur = tick(cur, { dir: sub(to, cur.pos), hold: false, limit: distance(to, cur.pos) }, DT)
+  }
+  return cur
+}
+
+// Walks straight toward a spot, stopping inside its interaction radius, then turns to look at it.
+const approach = (g: Game, spot: Interactable): Game => {
+  const d = distance(g.pos, spot)
+  const k = d === 0 ? 0 : Math.min(1, (spot.r * 0.75) / d)
+  const target = vec(spot.x + (g.pos.x - spot.x) * k, spot.z + (g.pos.z - spot.z) * k)
+  const near = walkTo(g, target)
+  const aimed = tick(near, { ...still, view: angleTo(near.pos, spot) }, DT)
+  assert.equal(focus(aimed)?.id, spot.id, `focused on ${spot.id} in ${g.space} at ${g.story.scene}`)
+  return aimed
+}
+
+// --- Routing & scene separation ---
+
+test('the three Act 4 town spaces route only their 6 scenes, leaving the ice-jam scenes untouched', () => {
+  for (const id of sceneIds) {
+    const r = route(at(id), 'story')
+    const want = BREAKUP_TOWN_SCENES.includes(id)
+      ? 'breakupTown'
+      : HOTEL_LUNCH_SCENES.includes(id)
+        ? 'hotelLunch'
+        : COURTHOUSE_SCENES.includes(id)
+          ? 'courthouse'
+          : undefined
+    if (want) assert.deepEqual(r, { to: 'space', space: want }, id)
+    else assert.ok(!(r.to === 'space' && r.space in act4TownSpaces), `${id} should not route to an Act 4 town space`)
+  }
+  // Ice-jam scenes remain separate for the sibling PR.
+  for (const id of ['a4_icejam', 'a4_chase', 'a4_struggle', 'a4_defuse', 'a4_aftermath'] as const) {
+    const r = route(at(id), 'story')
+    assert.ok(!(r.to === 'space' && r.space in act4TownSpaces), `${id} stays out of act4TownSpaces`)
+  }
+})
+
+test('each Act 4 town space enables only the active scene’s spot', () => {
+  assert.equal(act4TownSpot(at('a4_news'), 'breakupTown', NEWS_SPOT.id), true)
+  assert.equal(act4TownSpot(at('a4_news'), 'breakupTown', CURLY_VISIT_SPOT.id), false)
+  assert.equal(act4TownSpot(at('a4_curly'), 'breakupTown', CURLY_VISIT_SPOT.id), true)
+  assert.equal(act4TownSpot(at('a4_jake'), 'breakupTown', JAKE_VISIT_SPOT.id), true)
+  assert.equal(act4TownSpot(at('a4_offer'), 'hotelLunch', ASHBY_BOOTH_SPOT.id), true)
+  assert.equal(act4TownSpot(at('a4_wire'), 'hotelLunch', ASHBY_BOOTH_SPOT.id), true)
+  assert.equal(act4TownSpot(at('a4_testify'), 'courthouse', COURTHOUSE_STEPS_SPOT.id), true)
+  assert.equal(act4TownBack(at('a4_offer')), 'Step back.')
+  assert.equal(act4TownBack(at('a4_wire')), 'Step back.')
+  assert.equal(act4TownBack(at('a4_testify')), undefined, 'final testimony choice has no step-back')
+})
+
+// --- Geometry, bounds, lighting, and soundscapes ---
+
+test('all props sit inside space bounds and spawns are clear of solids', () => {
+  for (const sp of [breakupTown, hotelLunch, courthouse]) {
+    const solid = sp.props.filter((p) => p.solid).map((p) => p.box)
+    assert.deepEqual(solid.filter((b) => hits(sp.spawn, b)), [], `${sp.id} spawn clear`)
+    for (const p of sp.props) {
+      assert.ok(Math.abs(p.box.x) <= sp.size.w / 2 + 0.1 && Math.abs(p.box.z) <= sp.size.d / 2 + 0.1, `${sp.id} prop in bounds at ${p.box.x},${p.box.z}`)
+    }
+    assert.ok(soundscapes[sp.id], `${sp.id} has a soundscape`)
+  }
+})
+
+test('spring breakup daylight lights breakupTown and courthouse outdoors, and hotelLunch uses its warm indoor lamp', () => {
+  for (const id of ['breakupTown', 'courthouse'] as const) {
+    const clear = lighting(id, 'breakup', 'clear')
+    assert.equal(clear.sunUp, true, `${id} has spring breakup sun`)
+    assert.ok(clear.sunElevation >= 15 && clear.sunElevation <= 40, `${id} sun elevation ${clear.sunElevation}`)
+    assert.deepEqual([clear.fogStart, clear.fogEnd], [80, 240])
+    assert.equal(lighting(id, 'breakup', 'dusk').lamp?.color, '#ffd9a0')
+    assert.equal(lighting(id, 'breakup', 'night').lamp?.color, '#ff9a3c')
+  }
+  const lunch = lighting('hotelLunch', 'breakup', 'clear')
+  assert.equal(lunch.lamp?.color, '#ffd29a')
+  assert.deepEqual([lunch.fogStart, lunch.fogEnd], [2, 60])
+})
+
+// --- Headless walk + interact + --choices parity across every branch ---
+
+// Plays from a4_news through a4_offer (taking `offerNote`), optional a4_wire, a4_curly, and a4_jake to a4_icejam,
+// then skips through the ice-jam scenes (on `story`) to a4_testify in `courthouse` and takes `testifyNote` to `end`.
+const playAct4Branch = (offerNote: 'take' | 'refuse' | 'fake', testifyNote: 'testify' | 'silent'): Game => {
+  let g = startFrom(`#path=${ACT4_PATH}`, '')
+  assert.equal(g.story.scene, 'a4_news')
+  assert.equal(g.space, 'breakupTown')
+  assert.deepEqual(g.pos, TOWN_SPAWN)
+  assert.equal(g.panel, undefined)
+  assert.equal(inWorld(g), true)
+  assert.deepEqual(available(g).map((s) => s.id), [NEWS_SPOT.id])
+
+  // a4_news -> a4_offer
+  g = interact(approach(g, NEWS_SPOT))
+  assert.equal(g.panel?.text, menu(g.story).text)
+  g = press(g, 'note:continue')
+  assert.deepEqual(g.story, textBuild(g), 'a4_news parity')
+
+  // a4_offer in hotelLunch
+  assert.equal(g.story.scene, 'a4_offer')
+  assert.equal(g.space, 'hotelLunch')
+  assert.deepEqual(g.pos, HOTEL_SPAWN)
+  assert.equal(g.panel, undefined)
+  assert.deepEqual(available(g).map((s) => s.id), [ASHBY_BOOTH_SPOT.id])
+  g = interact(approach(g, ASHBY_BOOTH_SPOT))
+  assert.equal(g.panel?.title, menu(g.story).title)
+  assert.equal(g.panel?.text, menu(g.story).text)
+  g = press(g, `note:${offerNote}`)
+  assert.deepEqual(g.story, textBuild(g), `a4_offer:${offerNote} parity`)
+
+  // a4_wire (only on fake) — freshly re-entered at hotelLunch door so Wade walks up to Ashby's booth again!
+  if (offerNote === 'fake') {
+    assert.equal(g.story.scene, 'a4_wire')
+    assert.equal(g.space, 'hotelLunch')
+    assert.deepEqual(g.pos, HOTEL_SPAWN, 'second lunch starts at the dining room door')
+    assert.equal(g.panel, undefined)
+    assert.equal(doubleAgentWorks(g.story), true)
+    g = interact(approach(g, ASHBY_BOOTH_SPOT))
+    assert.equal(g.panel?.text, menu(g.story).text)
+    g = press(g, 'note:continue')
+    assert.deepEqual(g.story, textBuild(g), 'a4_wire parity')
+  }
+
+  // a4_curly in breakupTown
+  assert.equal(g.story.scene, 'a4_curly')
+  assert.equal(g.space, 'breakupTown')
+  assert.deepEqual(g.pos, TOWN_SPAWN)
+  assert.equal(g.panel, undefined)
+  assert.deepEqual(available(g).map((s) => s.id), [CURLY_VISIT_SPOT.id])
+  g = interact(approach(g, CURLY_VISIT_SPOT))
+  assert.equal(g.panel?.text, menu(g.story).text)
+  g = press(g, 'note:continue')
+  assert.deepEqual(g.story, textBuild(g), 'a4_curly parity')
+
+  // a4_jake in breakupTown (fresh spawn, walking up to Jake)
+  assert.equal(g.story.scene, 'a4_jake')
+  assert.equal(g.space, 'breakupTown')
+  assert.deepEqual(g.pos, TOWN_SPAWN)
+  assert.equal(g.panel, undefined)
+  assert.deepEqual(available(g).map((s) => s.id), [JAKE_VISIT_SPOT.id])
+  g = interact(approach(g, JAKE_VISIT_SPOT))
+  assert.equal(g.panel?.text, menu(g.story).text)
+  g = press(g, 'note:continue')
+  assert.deepEqual(g.story, textBuild(g), 'a4_jake parity')
+
+  // Step through the ice-jam scenes in iceJam until a4_testify.
+  for (let n = 0; g.story.scene !== 'a4_testify'; n++) {
+    assert.ok(n < 20, `stuck before a4_testify at ${g.story.scene}`)
+    assert.equal(g.space, 'iceJam')
+    if (!g.panel) {
+      const spot = available(g)[0]
+      assert.ok(spot, `interactable available at ${g.story.scene}`)
+      g = interact(approach(g, spot))
+    }
+    assert.ok(g.panel?.buttons[0], `panel open at ${g.story.scene}`)
+    g = press(g, g.panel.buttons[0].id)
+  }
+
+  // a4_testify on the courthouse steps
+  assert.equal(g.story.scene, 'a4_testify')
+  assert.equal(g.space, 'courthouse')
+  assert.deepEqual(g.pos, COURTHOUSE_SPAWN)
+  assert.equal(g.panel, undefined)
+  assert.equal(inWorld(g), true)
+  const atSteps = approach(g, COURTHOUSE_STEPS_SPOT)
+  assert.ok(footY(atSteps) > 0, `Wade climbs the courthouse steps (footY=${footY(atSteps)})`)
+  g = interact(atSteps)
+  assert.equal(g.panel?.title, menu(g.story).title)
+  assert.equal(g.panel?.text, menu(g.story).text)
+  assert.deepEqual(
+    g.panel?.buttons.map((b) => b.id),
+    menu(g.story).options.map((o) => `note:${o.note}`),
+    'no step-back button on final testimony decision',
+  )
+  g = press(g, `note:${testifyNote}`)
+  assert.equal(g.story.scene, 'end')
+  assert.deepEqual(g.story, textBuild(g), `a4_testify:${testifyNote} parity`)
+  return g
+}
+
+for (const offerNote of ['take', 'refuse', 'fake'] as const) {
+  for (const testifyNote of ['testify', 'silent'] as const) {
+    test(`full Act 4 walk parity: offer=${offerNote}, testify=${testifyNote}`, () => {
+      const end = playAct4Branch(offerNote, testifyNote)
+      assert.equal(end.story.offer, offerNote)
+      assert.equal(end.story.testified, testifyNote === 'testify')
+    })
+  }
+}
+
+test('unbacked wire (doubleAgentWorks === false) plays in hotelLunch with exact story text and parity', () => {
+  const s = at('a4_wire', { afterConfession: 'walk', offer: 'fake' })
+  assert.equal(doubleAgentWorks(s), false)
+  const g = resume(s, [1])
+  assert.equal(g.space, 'hotelLunch')
+  const opened = interact(approach(g, ASHBY_BOOTH_SPOT))
+  assert.equal(opened.panel?.text, menu(s).text)
+  const next = press(opened, 'note:continue')
+  assert.equal(next.story.scene, 'a4_curly')
+})
+
+test('a4_curly and a4_jake reflect both story outcomes without duplicating gates', () => {
+  for (const curlyPlan of ['warn', 'ignore'] as const) {
+    const s = at('a4_curly', { curlyPlan })
+    assert.equal(curlyTalks(s), curlyPlan === 'warn')
+    const g = resume(s, [1])
+    assert.equal(g.space, 'breakupTown')
+    const opened = interact(approach(g, CURLY_VISIT_SPOT))
+    assert.equal(opened.panel?.text, menu(s).text)
+    const next = press(opened, 'note:continue')
+    assert.equal(next.story.scene, 'a4_jake')
+    assert.equal(next.story.evidence.includes('curlyNamesAshby'), curlyPlan === 'warn')
+  }
+  for (const sharedWreck of [true, false] as const) {
+    const s = at('a4_jake', { sharedWreck })
+    assert.equal(councilmanFlips(s), sharedWreck)
+    const g = resume(s, [1])
+    assert.equal(g.space, 'breakupTown')
+    const opened = interact(approach(g, JAKE_VISIT_SPOT))
+    assert.equal(opened.panel?.text, menu(s).text)
+    const next = press(opened, 'note:continue')
+    assert.equal(next.story.scene, 'a4_icejam')
+    assert.equal(next.story.evidence.includes('councilmanFlips'), sharedWreck)
+  }
+})
+
+// --- Parity ratchet verification ---
+
+test('the notes ratchet sends all 9 Act 4 town/wire/courthouse notes from their exact spaces and spots', () => {
+  const expected: Readonly<Record<string, readonly [string, string]>> = {
+    'a4_news:continue': ['breakupTown', NEWS_SPOT.id],
+    'a4_offer:take': ['hotelLunch', ASHBY_BOOTH_SPOT.id],
+    'a4_offer:refuse': ['hotelLunch', ASHBY_BOOTH_SPOT.id],
+    'a4_offer:fake': ['hotelLunch', ASHBY_BOOTH_SPOT.id],
+    'a4_wire:continue': ['hotelLunch', ASHBY_BOOTH_SPOT.id],
+    'a4_curly:continue': ['breakupTown', CURLY_VISIT_SPOT.id],
+    'a4_jake:continue': ['breakupTown', JAKE_VISIT_SPOT.id],
+    'a4_testify:silent': ['courthouse', COURTHOUSE_STEPS_SPOT.id],
+    'a4_testify:testify': ['courthouse', COURTHOUSE_STEPS_SPOT.id],
+  }
+  const senders = engineSenders(walk()).filter((s) => ACT4_TOWN_SCENES.some((sc) => s.key.startsWith(`${sc}:`)))
+  for (const [key, [space, spot]] of Object.entries(expected)) {
+    const hitsForKey = senders.filter((s) => s.key === key)
+    assert.ok(hitsForKey.length > 0, `ratchet sends ${key}`)
+    hitsForKey.forEach((s) => assert.deepEqual([s.space, s.spot], [space, spot], key))
+  }
+})

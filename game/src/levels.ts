@@ -38,8 +38,9 @@ import { curlysHangar } from './curlysHangar.ts'
 import { iceJam } from './iceJam.ts'
 import type { ConfessionSpace } from './confession.ts'
 import { confessionSpaces } from './confession.ts'
+import { breakupTown, courthouse, hotelLunch } from './act4Town.ts'
 
-export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'records' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | ConfessionSpace | 'story'
+export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'records' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | ConfessionSpace | 'breakupTown' | 'hotelLunch' | 'courthouse' | 'story'
 
 export type Prop = Readonly<{
   box: Box
@@ -421,7 +422,7 @@ const owensCamp: Space = { id: 'owensCamp', ...owensCampSpace }
 // comes down onto it, and the long night plays over it.
 const wreck: Space = { id: 'wreck', ...wreckSpace }
 
-export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, records, search, wreck, owensCamp, curlysHangar, iceJam, hall, ...confessionSpaces, story }
+export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, records, search, wreck, owensCamp, curlysHangar, iceJam, hall, ...confessionSpaces, breakupTown, hotelLunch, courthouse, story }
 
 // What a space shows in a season: its own props, the town's seasonal layer (freezeup.ts) on downtown and on the
 // flooded streets and the officer's stop on Second (officerStop.ts) that are built from it, the help tent's dressing

@@ -563,8 +563,38 @@ const iceJam: Soundscape = {
 const barracks: Soundscape = { ...airbase, ground: { surface: 'concrete', regions: [] } }
 const post: Soundscape = { ...cell, events: cell.events.filter((e) => e.spot === 'knock') }
 
+// Act 4 spring breakup town: muddy streets, melt breeze, occasional passing car and raven.
+const breakupTown: Soundscape = {
+  ground: { surface: 'mud', regions: [] },
+  layers: [...wind(0.14)],
+  events: [
+    { spot: 'car', bus: 'ambience', every: [8, 22], spread: 10 },
+    { spot: 'raven', bus: 'ambience', every: [14, 36], spread: 12 },
+  ],
+}
+
+// Hotel dining room in Act 4: hushed lunchroom murmur and silverware clinking at nearby tables.
+const hotelLunch: Soundscape = {
+  ground: { surface: 'wood', regions: [] },
+  layers: [
+    walla(0.7, 4),
+    { kind: 'noise', bus: 'ambience', color: 'brown', filter: 'lowpass', freq: 150, gain: 0.2 },
+  ],
+  events: [{ spot: 'clink', bus: 'ambience', every: [1.5, 5.0], at: vec(3.2, -1.6), spread: 2.5 }],
+}
+
+// Fairbanks courthouse steps in spring breakup: concrete steps, spring breeze, traffic on the avenue.
+const courthouse: Soundscape = {
+  ground: { surface: 'concrete', regions: [] },
+  layers: [...wind(0.16)],
+  events: [
+    { spot: 'car', bus: 'ambience', every: [9, 24], spread: 12 },
+    { spot: 'raven', bus: 'ambience', every: [16, 40], spread: 14 },
+  ],
+}
+
 // The spaces built so far. An Act 1, 2 or 3 bed joins here when its space is added to levels.ts.
-export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, records, search: slope, wreck: crash, owensCamp, curlysHangar, iceJam, hall, tollivers: icefog, winterKitchen: kitchen, barracks, post, story }
+export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, records, search: slope, wreck: crash, owensCamp, curlysHangar, iceJam, hall, tollivers: icefog, winterKitchen: kitchen, barracks, post, breakupTown, hotelLunch, courthouse, story }
 
 // Curly's routine clock at the camp (curly.ts): refueling is its first beat.
 export const refueling = (t: number): boolean => beatOf(t) === 'refuel'

@@ -55,10 +55,16 @@ export const act4Beats: readonly SceneId[] = [
 export const isBeat = (before: Game | undefined, now: Game): boolean =>
   act4Beats.includes(now.story.scene) && before?.story.scene !== now.story.scene
 
-// Act 4 spaces in levels.ts: the breakup river ice jam (`iceJam`).
+// The Act 4 spaces are levels.ts's spaces of that act.
 export const act4Spaces: readonly SpaceId[] = Object.values(spaces)
   .filter((s) => s.act === 'Act 4: Breakup')
   .map((s) => s.id)
 
 // The probe pose each space Act 4 plays in has its frame taken from (src/probe.ts).
-export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = { story: 'story', iceJam: 'iceJam' }
+export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
+  story: 'story',
+  iceJam: 'iceJam',
+  breakupTown: 'breakupTown',
+  hotelLunch: 'hotelLunch',
+  courthouse: 'courthouse',
+}

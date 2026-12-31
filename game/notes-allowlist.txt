@@ -16,12 +16,3 @@ theRashPlan:safe
 theRashPlan:stayedOut
 theWreck:notShown
 theWreck:shown
-a4_news:continue
-a4_offer:take
-a4_offer:refuse
-a4_offer:fake
-a4_curly:continue
-a4_wire:continue
-a4_jake:continue
-a4_testify:silent
-a4_testify:testify

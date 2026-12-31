@@ -132,3 +132,18 @@ const iceJamStages: Readonly<Partial<Record<SceneId, IceJamStage>>> = {
 }
 
 export const iceJamStage = (s: State): IceJamStage | undefined => iceJamStages[s.scene]
+
+// Act 4 town, hotel-lunch, and courthouse beats (read-only lookup so the engine never hardcodes scene ids).
+export type Act4TownStage = 'news' | 'offer' | 'wire' | 'curly' | 'jake' | 'testify'
+
+export const ACT4_TOWN_STAGE_SCENES: Readonly<Record<Act4TownStage, SceneId>> = {
+  news: 'a4_news',
+  offer: 'a4_offer',
+  wire: 'a4_wire',
+  curly: 'a4_curly',
+  jake: 'a4_jake',
+  testify: 'a4_testify',
+}
+
+export const act4TownStage = (s: State): Act4TownStage | undefined =>
+  (Object.keys(ACT4_TOWN_STAGE_SCENES) as Act4TownStage[]).find((k) => ACT4_TOWN_STAGE_SCENES[k] === s.scene)

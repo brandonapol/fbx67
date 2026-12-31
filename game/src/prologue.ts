@@ -68,6 +68,7 @@ import { crossedLead, entryFor as iceJamEntry, fuseLit, iceJamSpot, useIceJamSpo
 import { hallClose, hallNote, hallSpot, standFor } from './chiefsMeeting.ts'
 import { confessing, confessionEntry, confessionSpot, isConfessionSpace } from './confession.ts'
 import { OPEN_FOLDER, folderPanel, leafOf } from './folder.ts'
+import { act4TownBack, act4TownSpot, isAct4TownSpace } from './act4Town.ts'
 
 import { lightingFor } from './lighting.ts'
 import type { Body, ClipId, Motion } from './cast.ts'
@@ -309,6 +310,7 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'iceJam') return iceJamSpot(g.story, i.id)
     if (g.space === 'hall') return hallSpot(g.story, i.id)
     if (isConfessionSpace(g.space)) return confessionSpot(g.story, i.id)
+    if (isAct4TownSpace(g.space)) return act4TownSpot(g.story, g.space, i.id)
     return true
   })
 
@@ -389,7 +391,7 @@ const arrive = (g: Game): Game => {
   // The Major's cabinet plays on the base: in the hall outside his office, or at the cabinet already open.
   const cab = cabinetArrival(g.story)
   if (cab) return { ...enter(g, 'eielson', cab.at, cab.facing), cabinet: cab.cabinet }
-  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam' || isConfessionSpace(g.space))) return arrive(enter(g, 'story'))
+  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam' || isConfessionSpace(g.space) || isAct4TownSpace(g.space))) return arrive(enter(g, 'story'))
   if (r.to === 'text') return { ...g, panel: undefined, holding: undefined, handoff: true }
   const rashScene = rash.beginsAtScene(g.story)
   if (rashScene) return withRash(g.space === 'story' ? g : enter(g, 'story'), rashScene)
@@ -469,6 +471,9 @@ const arrive = (g: Game): Game => {
     const moved = at === into.pos ? into : { ...into, pos: at, vel: zero }
     return { ...moved, panel: storyPanel(g.story, [], [close(hallClose(g.story))]) }
   }
+  // Act 4 breakup town, hotel lunches, and courthouse steps: each scene starts at its space's spawn so Wade walks up
+  // to the radio, Ashby's booth, the visiting window, Jake, or Barnette on the steps (act4Town.ts).
+  if (isAct4TownSpace(r.space)) return enter(g, r.space)
   if (r.space !== g.space) {
     // Back in a space with nothing to walk to, the scene plays as its menu. From the tent, Wade comes back down into
     // the town where he went up.
@@ -954,6 +959,11 @@ export const interact = (g: Game): Game => {
   }
   // At the café counter Dottie's read and the scene's menu come up (dottiesCafe.ts).
   if (g.space === 'cafe' && id === COUNTER_SPOT.id) return { ...g, panel: storyPanel(g.story, allNotes(g.story), [close('Step back.')]) }
+  // Act 4 breakup town, Ashby's hotel lunches, and the courthouse steps open the story's own menu (act4Town.ts).
+  if (isAct4TownSpace(g.space)) {
+    const back = act4TownBack(g.story)
+    return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story), back ? [close(back)] : []) }
+  }
   // At Jake, once the bundle is found, the scene's own text and its way home come up.
   if (g.space === 'owensCamp' && id === JAKE) return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
   // Lucy says it, and decision 5 is Wade's: her folder to read first, no way to walk off from her and no clock. In his

@@ -73,7 +73,7 @@ test('all twelve breakup ice-jam scenes route to the iceJam space, and neighbors
     assert.deepEqual(route(at(scene), 'story'), { to: 'space', space: 'iceJam' }, scene)
   })
   assert.notEqual(route(at('a4_jake'), 'story'), { to: 'space', space: 'iceJam' })
-  assert.equal(route(at('a4_testify'), 'iceJam').to, 'menu')
+  assert.deepEqual(route(at('a4_testify'), 'iceJam'), { to: 'space', space: 'courthouse' })
 })
 
 test('the iceJam space uses breakup daylight, river-ice soundscape, probe pose, and walkable ice pans', () => {
@@ -115,7 +115,7 @@ test('blown branch: Wade watches from the bluff, Eli and the Major are absent, a
   assert.ok(g.panel)
   g = press(g, 'note:continue')
   assert.equal(g.story.scene, 'a4_testify')
-  assert.equal(g.space, 'story')
+  assert.equal(g.space, 'courthouse')
   const text = replayPath(g.path.join(','))
   assert.ok(!('error' in text))
   assert.deepEqual(g.story, text.story)
@@ -211,7 +211,7 @@ for (const chase of CHASE_BRANCHES) {
         g = walkAndUse(g, AFTERMATH_SPOT.id)
         g = press(g, 'note:continue')
         assert.equal(g.story.scene, 'a4_testify')
-        assert.equal(g.space, 'story')
+        assert.equal(g.space, 'courthouse')
 
         // Exact --choices parity with text-game.
         const text = replayPath(g.path.join(','))
