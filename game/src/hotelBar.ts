@@ -24,8 +24,10 @@ const D = 10
 const DOOR = 1.2
 const DOOR_X = -4
 
-export const SPAWN = vec(DOOR_X, -D / 2 + 0.8)
-export const SPAWN_FACING = 0
+// Far enough in from the door that the camera's arm stands in the room, turned a little off the bar to the stools and
+// the back of the room.
+export const SPAWN = vec(DOOR_X, -3)
+export const SPAWN_FACING = 0.4
 
 // --- The booth, and the staging rule for the quiet man ---
 
@@ -326,6 +328,7 @@ export const hotelBar: Space = {
   size: { w: W, d: D },
   ground: '#4a3a2c',
   spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props,
   figures,
   spots: stoolSpots,

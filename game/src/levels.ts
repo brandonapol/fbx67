@@ -5,12 +5,12 @@ import type { Act, Clock, Place, SceneId, State } from '../../text-game/src/type
 import type { Season } from '../../text-game/src/story.ts'
 import { season } from '../../text-game/src/story.ts'
 import { N } from '../../text-game/src/names.ts'
-import { CENTER, SIZE, doorSpots, gaps, pieces, spawnAt } from './downtown.ts'
+import { CENTER, SIZE, doorSpots, gaps, pieces, spawnAt, yawOf } from './downtown.ts'
 import { standing, townLayer } from './freezeup.ts'
 import { streetSigns } from './streetSigns.ts'
 import { jail } from './jail.ts'
 import { helpTent, tentProps } from './hospital.ts'
-import { FLOOD_AT, highWater, indoors } from './highwater.ts'
+import { FLOOD_AT, FLOOD_FACING, highWater, indoors } from './highwater.ts'
 import { BOARD_AT, SKIFF } from './skiff.ts'
 import { office } from './landoffice.ts'
 import { line } from './searchEli.ts'
@@ -27,7 +27,7 @@ import { cabin } from './cabinRide.ts'
 import { dockFigures, dockProps, postBoxSpot } from './floatDock.ts'
 import { camp } from './camp.ts'
 import { COUNTER, dressing } from './silverPan.ts'
-import { HANK_SPOT, WADE_STOOL, figures as panFigures } from './barfight.ts'
+import { FACING_HANK, HANK_SPOT, WADE_STOOL, figures as panFigures } from './barfight.ts'
 import { searchSpace } from './skiing.ts'
 import { wreckSpace } from './engineOut.ts'
 import { owensCamp as owensCampSpace } from './owensCamp.ts'
@@ -93,6 +93,9 @@ export type Space = Readonly<{
   interior: boolean
   ground: string
   spawn: Vec
+  // Which way the player faces, and the camera with them, on arriving at the spawn: into the room or down the way on.
+  // North when unset. An arrival somewhere else (a door between spaces, a seat) brings its own.
+  spawnFacing?: number
   props: readonly Prop[]
   figures: readonly Figure[]
   spots: readonly Interactable[]
@@ -172,6 +175,7 @@ export const pan: Space = {
   back: undefined,
   ground: '#4a3a28',
   spawn: WADE_STOOL,
+  spawnFacing: FACING_HANK,
   props: [...bar.props, ...dressing],
   figures: panFigures,
   spots: [HANK_SPOT],
@@ -217,7 +221,7 @@ export const boarding: Space = {
   interior: true,
   size: { w: 16, d: 14 },
   ground: '#6b5641',
-  spawn: vec(0, 6.2),
+  spawn: vec(0, 5),
   props: [
     ...wallX(-7, -8, 8, plaster),
     ...wallX(7, -8, 8, plaster),
@@ -286,7 +290,7 @@ export const room: Space = {
   interior: true,
   size: { w: 6, d: 6 },
   ground: '#6b5641',
-  spawn: vec(0, 1.2),
+  spawn: vec(0, 1),
   props: [
     ...walls(6, 6, '#8c7a62'),
     { box: { x: 0, z: 2.9, w: 0.9, d: 0.12 }, h: 2.1, color: '#3a2a1e' },
@@ -345,6 +349,7 @@ export const flood: Space = {
   center: CENTER,
   ground: '#4a4234',
   spawn: FLOOD_AT,
+  spawnFacing: FLOOD_FACING,
   props: [...pieces, ...standing, ...streetSigns, ...highWater],
   figures: [{ id: 'hooded', at: SKIFF.bow, facing: SKIFF.heading, coat: '#c9a73a', skin: '#c9a73a', hair: '#c9a73a', height: 1.8, hood: true }],
   spots: [{ id: 'skiff', x: BOARD_AT.x, z: BOARD_AT.z, r: 1.4, prompt: 'Get in the skiff' }],
@@ -364,6 +369,7 @@ export const downtown: Space = {
   center: CENTER,
   ground: '#6c665a',
   spawn: vec(secondAve.x, secondAve.z),
+  spawnFacing: yawOf(secondAve.facing),
   props: [...pieces, ...standing, ...streetSigns, ...dockProps],
   figures: dockFigures,
   spots: [...doorSpots, postBoxSpot],

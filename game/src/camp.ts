@@ -2,7 +2,7 @@ import type { CacheSpot } from '../../text-game/src/types.ts'
 import type { ClipId } from './cast.ts'
 import type { Prop, Space } from './levels.ts'
 import type { Box, Vec } from './world.ts'
-import { distance, hits, vec } from './world.ts'
+import { angleTo, distance, hits, vec } from './world.ts'
 import { CREEK_FAR, CREEK_NEAR, SPRUCE_IN_CAMP, WILLOWS, groundY, hash, surfaceAt } from './campGround.ts'
 
 // The survey camp (#49), Prologue, place surveyCamp: a gravel bar on a clearwater creek (campGround.ts), Curly's
@@ -23,6 +23,11 @@ export const MARKER = vec(1.8, -8.1)
 // The cook tent: a wall tent, door to the south, the stove just inside the door.
 export const TENT = Object.freeze({ x: 6, z: -2.4, w: 3.6, d: 3.0, wall: 1.3, ridge: 2.3 })
 export const STOVE_AT = vec(5.5, -1.4)
+// Where Owen comes up the bar, a few steps past the nose of Curly's plane (flight.ts, PARKED), facing the cook tent: the
+// camera hangs behind him short of the plane, its hull and wing out of the frame.
+export const SPAWN = vec(-7, 1)
+export const SPAWN_FACING = angleTo(SPAWN, vec(TENT.x, TENT.z))
+
 // The meat cache: a box on four poles, the ladder up its south face.
 export const CACHE_BOX = Object.freeze({ x: 9.2, z: 5.2, w: 1.8, d: 1.6, legs: 1.9, h: 1.2 })
 export const LADDER_FOOT = vec(9.2, 3.95)
@@ -76,7 +81,8 @@ export const camp: Space = {
   interior: false,
   size: { w: 28, d: 24 },
   ground: '#6f7a4a',
-  spawn: vec(-8.2, 3.6),
+  spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props: campProps,
   figures: [{ id: 'curly', cast: 'curly', at: vec(-6.4, 5.4), facing: -Math.PI / 2, height: 1.75 }],
   spots: [
@@ -186,7 +192,7 @@ const distToSegment = (p: Vec, a: Vec, b: Vec): number => {
 // Walk corridors kept clear of dressing props (both the prologue's routes in drive.ts and Act 3's ways in owensCamp.ts).
 const WALK_SEGMENTS: readonly (readonly [Vec, Vec])[] = [
   // Prologue routes from camp.spawn / back through [-6, 2] -> [-2, -1.5] to each hide spot.
-  [vec(-8.2, 3.6), vec(-6, 2)],
+  [SPAWN, vec(-6, 2)],
   [vec(-7.4, 3.8), vec(-6, 2)],
   [vec(-6, 2), vec(-2, -1.5)],
   [vec(-2, -1.5), vec(5.6, 0.5)],

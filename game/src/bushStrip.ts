@@ -3,7 +3,7 @@ import { menu, offers, place } from '../../text-game/src/story.ts'
 import type { Figure, Prop, Space } from './levels.ts'
 import type { Shot } from './render.ts'
 import type { Interactable, Vec } from './world.ts'
-import { add, vec } from './world.ts'
+import { add, angleTo, vec } from './world.ts'
 
 // Curly's November, a2_curly to a2_flight (#131, #182, #183), as its first pass plays it: three gray-box Act 2 spaces.
 //
@@ -137,6 +137,7 @@ export const strip: Space = {
   size: { w: STRIP_W, d: STRIP_D },
   ground: snow,
   spawn: STRIP_SPAWN,
+  spawnFacing: STRIP_FACING,
   props: stripProps,
   figures: [curly],
   // Curly first: a player who walks to the first thing to use talks to him.
@@ -155,8 +156,10 @@ export const tieShot = (look: string | undefined, space: string): Shot | undefin
 const PAN_W = 12
 const PAN_D = 10
 
-export const PAN_SPAWN = vec(0, PAN_D / 2 - 0.7)
+// In from the door, facing Curly's booth.
+export const PAN_SPAWN = vec(0, 2.9)
 export const BOOTH_AT = vec(3.2, 0.4)
+export const PAN_FACING = angleTo(PAN_SPAWN, BOOTH_AT)
 const CURLY_SEAT = vec(BOOTH_AT.x, BOOTH_AT.z - 0.7)
 export const ROLL_AT = vec(BOOTH_AT.x - 0.25, BOOTH_AT.z - 0.15)
 
@@ -207,6 +210,7 @@ export const steak: Space = {
   size: { w: PAN_W, d: PAN_D },
   ground: '#5a3d2b',
   spawn: PAN_SPAWN,
+  spawnFacing: PAN_FACING,
   props: panProps,
   figures: panFigures,
   spots: [BOOTH_SPOT],

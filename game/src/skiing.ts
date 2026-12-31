@@ -351,6 +351,7 @@ export const searchSpace: Omit<Space, 'id'> = {
   interior: false,
   ground: '#e9edf1',
   spawn: startOf('ridge').at,
+  spawnFacing: startOf('ridge').facing,
   props: [...bounds, ...sides(ROUTES.ridge), ...sides(ROUTES.creek), ...wreck],
   figures: [],
   spots: [],

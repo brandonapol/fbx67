@@ -357,7 +357,7 @@ const play = async ({ page, errors, initial }: Opened): Promise<void> => {
   lap('leg 1 to the boarding house')
   await snap(page, '05-hall', 10)
   await capture(page, 'parlor')
-  await tour(page, [0, 6.2], [0, 1.5])
+  await tour(page, [0, 5], [0, 1.5])
   lap('parlor')
   await walk(page, HALL)
   await aim(page, Math.PI, 0)
@@ -366,7 +366,7 @@ const play = async ({ page, errors, initial }: Opened): Promise<void> => {
   assert.equal((await game(page)).space, 'room')
   await snap(page, '05-room', 10)
   lap('hall')
-  await tour(page, [0, 1.2], [0.6, -1.0])
+  await tour(page, [0, 1], [0.6, -1.0])
   await page.keyboard.press('e')
   assert.equal((await game(page)).panel?.kind, 'letter')
   await snap(page, '06-letter')
@@ -412,7 +412,7 @@ const play = async ({ page, errors, initial }: Opened): Promise<void> => {
   await snap(page, '08-camp', 10)
 
   lap('dock')
-  await tour(page, [-8.2, 3.6], [-6, 2])
+  await tour(page, [-7, 1], [-6, 2])
   await walk(page, [[-2, -1.5], [0, -6], [1.8, -7.5]], true)
   // The establishing shot is held to the target frame's grade (docs/art/README.md#target-frames, look.ts).
   const established = lookOf(PNG.sync.read(await capture(page, 'camp')))
@@ -466,7 +466,7 @@ const play = async ({ page, errors, initial }: Opened): Promise<void> => {
   // The camera-volume check: on the porch and in the skiff the live camera never stands ahead of the hooded man's back.
   lap('flood house')
   const watch = faceWatch(page)
-  await tour(page, [135.4, 97.5], [140, 97.5])
+  await tour(page, [135.4, 98], [140, 98])
   lap('porch tour')
   await walk(page, FLOOD_WALK.porch)
   await aim(page, 0, 0)

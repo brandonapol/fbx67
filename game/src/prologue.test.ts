@@ -287,7 +287,8 @@ test('indoors, run held never plays the run clip and Owen stays at or under the 
   })
   assert.ok(Math.abs(length(steps[steps.length - 1].vel) - INDOOR_PACE) < 1e-6)
   const walking: Input = { ...north, run: false }
-  const camp = { ...atCamp(), pos: vec(-2, -1.5) }
+  // Already facing the way he walks, as in the bar, so neither has to turn first.
+  const camp = { ...atCamp(), pos: vec(-2, -1.5), facing: bar.facing }
   assert.ok(length(run(bar, walking, 4).vel) < length(run(camp, walking, 4).vel), 'indoors Owen starts gentler than outdoors')
 })
 

@@ -1,6 +1,6 @@
 import type { Figure, Prop, Space } from './levels.ts'
 import type { Vec } from './world.ts'
-import { distance, vec } from './world.ts'
+import { angleTo, distance, vec } from './world.ts'
 
 // The land office on Second, the morning after the water peaked (place `landOffice`; docs/town-map.md, a 14 m lot,
 // two floors, its door on Second at the north). Local x east, z south. The ground floor has 0.30 m of river in it
@@ -17,7 +17,6 @@ const D = 10
 export const WATER = 0.3
 
 export const SPAWN = vec(0, -4.1)
-export const SPAWN_FACING = 0
 
 // The staircase runs up the east wall from the room toward the back, STEPS treads of RISE each to the dry floor.
 export const STAIR_X = 4.6
@@ -27,6 +26,8 @@ const TREAD = 0.5
 const STAIR_FOOT_Z = -1.6
 
 export const LUCY_AT = vec(STAIR_X, -2.3)
+// In from the door, toward Lucy at the foot of the stair.
+export const SPAWN_FACING = angleTo(SPAWN, LUCY_AT)
 export const PILE_AT = vec(-3.5, -1.6)
 
 // How close Lucy has to be to take a lit cigarette out of Wade's mouth: as close as she is to talk to.
@@ -278,6 +279,7 @@ export const office: Space = {
   size: { w: W, d: D },
   ground: '#4a4234',
   spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props: [
     wall(-(W / 2 + DOOR / 2) / 2, -D / 2, W / 2 - DOOR / 2, 0.3, plaster),
     wall((W / 2 + DOOR / 2) / 2, -D / 2, W / 2 - DOOR / 2, 0.3, plaster),

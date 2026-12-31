@@ -18,6 +18,8 @@ const D = 8
 export const BARS_X = -1.5
 
 export const CELL_SPAWN = vec(-3.6, 1.4)
+// Toward the bars and Barnette at them, turned enough off the wall behind that the camera's arm stands clear of it.
+export const CELL_FACING = Math.PI * 0.75
 
 // Where Wade stands once he is let out, by the cell door, facing the desk.
 export const LET_OUT_AT = vec(-0.4, 1.6)
@@ -87,6 +89,7 @@ export const jail: Space = {
   size: { w: W, d: D },
   ground: '#5e5d58',
   spawn: CELL_SPAWN,
+  spawnFacing: CELL_FACING,
   props: [
     wall(0, -D / 2, W, 0.3, block),
     wall(0, D / 2, W, 0.3, block),
