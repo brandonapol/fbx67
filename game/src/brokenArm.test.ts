@@ -76,7 +76,7 @@ test('the fall and the splint play to each note, and every state is the --choice
     assert.deepEqual(home.path, [...ARM_PATH, 1, n])
     assert.deepEqual(home.story, replay(home.path).at(-1))
     assert.deepEqual(home.story, sendMission(start.story, ending))
-    assert.equal(home.space, 'story')
+    assert.equal(home.space, 'hospital')
     assert.equal(home.arm, undefined)
     assert.equal(hurtOf(home.story, home.arm)?.sling, true, 'the sling stays on')
   }
