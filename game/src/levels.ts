@@ -487,9 +487,25 @@ export const figureBox = (f: Figure): Box => ({ x: f.at.x, z: f.at.z, w: FIGURE_
 
 export const present = (f: Figure, story?: State, path?: readonly number[]): boolean => story === undefined || (f.when?.(story, path) ?? true)
 
-// What stops the player: solid props, and the figures in the space at the story's state (every figure without one).
+// Invisible boundary boxes along an interior room's perimeter so open doorways never let the player walk into the void.
+const perimeter = (s: Space): readonly Box[] => {
+  if (!s.interior) return []
+  const c = centerOf(s)
+  const hw = s.size.w / 2
+  const hd = s.size.d / 2
+  return [
+    { x: c.x, z: c.z - hd - 0.5, w: s.size.w + 2, d: 1 },
+    { x: c.x, z: c.z + hd + 0.5, w: s.size.w + 2, d: 1 },
+    { x: c.x - hw - 0.5, z: c.z, w: 1, d: s.size.d + 2 },
+    { x: c.x + hw + 0.5, z: c.z, w: 1, d: s.size.d + 2 },
+  ]
+}
+
+// What stops the player: solid props, interior room perimeter bounds, and the figures in the space at the story's state
+// (every figure without one).
 export const solids = (s: Space, story?: State, path?: readonly number[]): readonly Box[] => [
   ...s.props.filter((p) => p.solid).map((p) => p.box),
+  ...perimeter(s),
   ...s.figures.filter((f) => present(f, story, path)).map(figureBox),
 ]
 

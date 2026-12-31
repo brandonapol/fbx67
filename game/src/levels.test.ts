@@ -5,7 +5,7 @@ import { sceneIds } from '../../text-game/src/sceneIds.ts'
 import { clock, season } from '../../text-game/src/story.ts'
 import type { Clock, SceneId, State } from '../../text-game/src/types.ts'
 import { castFor } from './cast.ts'
-import { propsIn, solids, spaces } from './levels.ts'
+import { centerOf, propsIn, solids, spaces } from './levels.ts'
 import { timeOf } from './lighting.ts'
 import { stageOf, townLayer } from './freezeup.ts'
 import { place } from '../../text-game/src/story.ts'
@@ -13,7 +13,7 @@ import { spaceFor } from './router.ts'
 import { PILE_AT, STAIR_X } from './landoffice.ts'
 import { startFrom } from './start.ts'
 import { walk } from './drive.ts'
-import { blocked, vec } from './world.ts'
+import { blocked, distance, move, vec } from './world.ts'
 
 const at = (scene: SceneId): State => ({ ...initialState, scene })
 
@@ -126,4 +126,78 @@ test('a figure is either a cast model or a gray box, never both', () => {
     else assert.equal(castFor(f.id), undefined, `${where} is a cast member but does not name its model`)
   })
   assert.ok(figures.some(({ f }) => f.cast !== undefined))
+})
+
+// #582: no interior room lets the player walk out through an open doorway or missing perimeter wall into the void,
+// while every spawn and interactive spot stays unblocked and reachable.
+test('every interior space keeps the player inside its perimeter and keeps spawns and spots reachable', () => {
+  const interiors = Object.values(spaces).filter((s) => s.interior && s.id !== 'story')
+  assert.ok(interiors.length > 0)
+  const dirs = [vec(1, 0), vec(-1, 0), vec(0, 1), vec(0, -1)]
+  interiors.forEach((s) => {
+    const c = centerOf(s)
+    const minX = c.x - s.size.w / 2
+    const maxX = c.x + s.size.w / 2
+    const minZ = c.z - s.size.d / 2
+    const maxZ = c.z + s.size.d / 2
+    const boxes = solids(s)
+
+    assert.equal(blocked(s.spawn, boxes), false, `${s.id} spawn is blocked`)
+    assert.ok(
+      s.spawn.x >= minX && s.spawn.x <= maxX && s.spawn.z >= minZ && s.spawn.z <= maxZ,
+      `${s.id} spawn is outside its perimeter`,
+    )
+
+    // Every point along the perimeter is blocked so open doorways cannot be crossed into the void.
+    for (let x = minX; x <= maxX + 1e-6; x += 0.25) {
+      assert.equal(blocked(vec(x, minZ), boxes), true, `${s.id} north perimeter leaks at x=${x}`)
+      assert.equal(blocked(vec(x, maxZ), boxes), true, `${s.id} south perimeter leaks at x=${x}`)
+    }
+    for (let z = minZ; z <= maxZ + 1e-6; z += 0.25) {
+      assert.equal(blocked(vec(minX, z), boxes), true, `${s.id} west perimeter leaks at z=${z}`)
+      assert.equal(blocked(vec(maxX, z), boxes), true, `${s.id} east perimeter leaks at z=${z}`)
+    }
+
+    // BFS from spawn on a 0.25m grid: walking outward from any reachable point cannot cross the perimeter,
+    // and every interactive spot (except jail's corridor-only Ashby spot) is reachable within its interact radius.
+    const step = 0.25
+    const seen = new Set<string>(['0,0'])
+    const queue: [number, number][] = [[0, 0]]
+    const reachable: ReturnType<typeof vec>[] = []
+    while (queue.length) {
+      const [ix, iz] = queue.shift()!
+      const p = vec(s.spawn.x + ix * step, s.spawn.z + iz * step)
+      reachable.push(p)
+      assert.ok(p.x >= minX && p.x <= maxX && p.z >= minZ && p.z <= maxZ, `${s.id} escaped perimeter at (${p.x}, ${p.z})`)
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const key = `${ix + dx},${iz + dz}`
+        if (seen.has(key)) continue
+        const np = vec(p.x + dx * step, p.z + dz * step)
+        if (!blocked(np, boxes)) {
+          seen.add(key)
+          queue.push([ix + dx, iz + dz])
+        }
+      }
+    }
+
+    // Walking straight outward from interior points cannot leave the room.
+    for (let i = 0; i < reachable.length; i += 8) {
+      const p = reachable[i]!
+      for (const d of dirs) {
+        const end = move(p, d, 5, boxes)
+        assert.ok(
+          end.x >= minX && end.x <= maxX && end.z >= minZ && end.z <= maxZ,
+          `${s.id} walked outside perimeter from (${p.x},${p.z}) to (${end.x},${end.z})`,
+        )
+      }
+    }
+
+    s.spots.forEach((spot) => {
+      if (s.id === 'jail' && spot.id === 'ashby') return
+      assert.ok(
+        reachable.some((p) => distance(p, spot) <= spot.r),
+        `${s.id} spot '${spot.id}' is not reachable from spawn`,
+      )
+    })
+  })
 })
