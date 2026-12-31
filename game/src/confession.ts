@@ -8,7 +8,6 @@ import { add, angleTo, scale, vec } from './world.ts'
 import { eielson, spawnAt } from './eielson.ts'
 import { yawOf } from './downtown.ts'
 import { SPAWN as KITCHEN_DOOR, SPAWN_FACING as KITCHEN_FACING, TABLE_AT, kitchen } from './kitchen.ts'
-import { barnetteLook } from './roadsideStop.ts'
 
 // Lucy's confession (design.md, "Lucy's Confession"; #148) and what comes of it. She stops Wade where his rash plan
 // left him: on the street short of Tolliver's office, on the cabin road, or outside his house (`tollivers`, three sets
@@ -126,8 +125,6 @@ const stops: Readonly<Record<Interception, Readonly<{ wade: Vec; lucy: Vec }>>> 
 
 const HEAR_HER = 'Hear Lucy out'
 
-const lucyLook = { coat: '#5a3f34', skin: '#a8754f', hair: '#16130f', height: 1.62 } as const
-
 const intercepted = Object.entries(stops) as readonly (readonly [Interception, (typeof stops)[Interception]])[]
 
 const interceptions = Object.fromEntries(
@@ -137,7 +134,14 @@ const interceptions = Object.fromEntries(
   ]),
 ) as Readonly<Record<Interception, Entry>>
 
-const lucys: readonly Figure[] = intercepted.map(([where, { wade, lucy }]) => ({ ...lucyLook, id: `lucy:${where}`, at: lucy, facing: angleTo(lucy, wade), activity: 'stand' }))
+const lucys: readonly Figure[] = intercepted.map(([where, { wade, lucy }]) => ({
+  id: `lucy:${where}`,
+  cast: 'lucy',
+  at: lucy,
+  facing: angleTo(lucy, wade),
+  height: 1.66,
+  activity: 'stand',
+}))
 
 // Held out in front of her at the waist, toward Wade.
 const held = intercepted.flatMap(([, { wade, lucy }]) => {
@@ -237,7 +241,7 @@ export const post: Space = {
     { box: { x: -POST_W / 2 + 0.4, z: -1.6, w: 0.6, d: 1.5 }, h: 1.35, color: '#5e6264', solid: true },
     { box: { x: -1.4, z: -POST_D / 2 + 0.13, w: 1.3, d: 0.06 }, h: 1, y: 1.1, color: '#8fa0bd', glow: true },
   ],
-  figures: [{ ...barnetteLook, id: 'barnette', at: vec(DESK.x, DESK.z - 0.9), facing: 0, activity: 'stand' }],
+  figures: [{ id: 'barnette', cast: 'barnette', at: vec(DESK.x, DESK.z - 0.9), facing: 0, height: 1.82, activity: 'stand' }],
   spots: [POST_SPOT],
 }
 

@@ -192,9 +192,6 @@ export const LIGHT_BAR: Readonly<Record<'red' | 'blue', Prop>> = {
   blue: { box: { x: 0.45, z: -0.2, w: 0.5, d: 0.3 }, h: 0.2, y: 1.72, color: '#4a6ab5', roughness: 0.46, glow: true },
 }
 
-// How Barnette looks out on the road, and at his own desk in Act 3 (confession.ts).
-export const barnetteLook = { coat: '#3a3a30', skin: '#d9b08a', hair: '#5a4a3a', height: 1.85 } as const
-
 const figures: readonly Figure[] = [
   // Barnette, where the view does not stand him itself: at the window, and only on the road when he stops Wade.
   { id: 'barnette', cast: 'barnette', at: WINDOW_AT, facing: EAST, height: 1.82, when: stops },
