@@ -10,7 +10,7 @@ import type { Figure, Prop, Space } from './levels.ts'
 import { JAKE_HEIGHT } from './bushStrip.ts'
 import { bushSkiPlane, placeProps } from './heroVehicles.ts'
 import type { Exposure, Failure, Run } from './survival.ts'
-import { begin, expose, failure, handTime, reach, retry } from './survival.ts'
+import { begin, expose, failure, handTime, lightLeft, reach, retry } from './survival.ts'
 import type { Box, Interactable, Vec } from './world.ts'
 import { angleTo, vec } from './world.ts'
 import { aidSeconds, canTend, cured } from './lucyAid.ts'
@@ -195,6 +195,23 @@ export const step = (d: Dig, e: Exposure, dt: number): Readonly<{ dig: Dig; fail
   const moved: Dig = { ...d, body: expose(d.body, e, dt), played: d.played + dt }
   const f = failure(moved)
   return f ? { dig: retry(moved), failed: f } : { dig: moved }
+}
+
+// How much of the daylight the dig began with is spent, from 0 stepping off the plane to 1 when the light is gone
+// (survival.ts, lightOf): the sky darkens by it (lighting.ts, dusk), and it is the only clock Lucy has. In DUSK_STEPS
+// steps, each too small to see, so the sky is repainted every few seconds and not every frame.
+export const DUSK_STEPS = 96
+
+// The light a dig starts with, kept for the start it was last asked for: finding it walks the day a minute at a time.
+const day: { start?: Dig['start']; left: number } = { left: 0 }
+const lightFrom = (start: Dig['start']): number => {
+  if (day.start !== start) Object.assign(day, { start, left: lightLeft(start) })
+  return day.left
+}
+
+export const lightSpent = (d: Dig): number => {
+  const left = lightFrom(d.start)
+  return left <= 0 ? 1 : Math.round(Math.min(1, d.played / left) * DUSK_STEPS) / DUSK_STEPS
 }
 
 // A spot dug to the bottom. At a3_camp the spot is the scene's note, whatever it holds, and the dig reaches its second
