@@ -833,7 +833,8 @@ const save = (g: Game): void => {
 const offGame = (dt: number): void => {
   if (live.screen !== 'title') return
   const g = live.g
-  const turn = reduced(live.prefs, reducedMotion.matches) ? 0 : TITLE_TURN * dt
+  const reduce = reduced(live.prefs, reducedMotion.matches)
+  const turn = reduce ? 0 : TITLE_TURN * dt
   const next = follow(live.rig, spaces[g.space], g.pos, g.facing, { yaw: turn, pitch: 0 }, dt, 0, playerBody(g).eye + footY(g), undefined)
   live.rig = next.rig
   view.sync(g, dt, next.pose)

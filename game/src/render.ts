@@ -21,6 +21,8 @@ import { footY, hiding, inWorld, playerBody, playerClip, shows } from './prologu
 import { OFFICER, placed } from './barfight.ts'
 import type { CampView } from './campView.ts'
 import { buildCamp } from './campView.ts'
+import type { IceJamView } from './iceJamView.ts'
+import { buildIceJam } from './iceJamView.ts'
 import { DUSK_STEPS, SEASON as CAMP_WINTER, lightSpent } from './owensCamp.ts'
 import { EMBERS, EMBER_SIZE, GLOW_HEIGHT, GLOW_RANGE, emberAt, firelight } from './fireGlow.ts'
 import type { SkylineView, SpotterPlaneView } from './skiView.ts'
@@ -341,6 +343,8 @@ type Built = Readonly<{
   spotter?: SpotterPlaneView
   // Deep-winter atmospheric optics: sun dogs, 22° halo, light pillars, diamond dust, and spindrift (winterOptics.ts).
   winterOptics?: WinterOpticsView
+  // The breakup river & ice jam's painterly ice pans, flowing lead, slabs, snags and fuse ember (iceJamView.ts).
+  iceJam?: IceJamView
   rain: readonly pc.Entity[]
   // The rain falls in a box that goes where the player goes, so it is overhead anywhere in a town-sized space.
   rainRoot: pc.Entity
@@ -643,9 +647,10 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const space = spaces[g.space]
     const root = new pc.Entity(space.id)
     const c = centerOf(space)
-    // The camp, summer or winter, draws its own ground (campView.ts); the search's is the slope's own shape (skiView.ts).
+    // The camp, summer or winter, draws its own ground (campView.ts); the search's is the slope's own shape (skiView.ts);
+    // the breakup ice jam draws its own silty river channel and painterly ice pans (iceJamView.ts).
     if (space.id === 'search') buildSlope(app, root)
-    else if (space.id !== 'camp' && space.id !== 'owensCamp') primitive(root, 'box', space.ground, [c.x, -0.05, c.z], [space.size.w + 40, 0.1, space.size.d + 40], { shadows: false })
+    else if (space.id !== 'camp' && space.id !== 'owensCamp' && space.id !== 'iceJam') primitive(root, 'box', space.ground, [c.x, -0.05, c.z], [space.size.w + 40, 0.1, space.size.d + 40], { shadows: false })
     const spaceProps = propsIn(space, t.season, t.clock)
     const toggles = spaceProps.flatMap((p) => {
       const e = addProp(root, p, bindMesh, bindTexture)
@@ -660,6 +665,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     if (custodian) primitive(custodian, 'cylinder', '#fff0c0', [0.2, 1.0, 0.35], [0.1, 0.04, 0.1], { glow: true, shadows: false })
     const camp = space.id === 'camp' ? buildCamp(app, root, base) : space.id === 'owensCamp' ? buildCamp(app, root, base, CAMP_WINTER) : undefined
     const spotter = space.id === 'search' ? buildSpotterPlane(root) : undefined
+    const iceJam = space.id === 'iceJam' ? buildIceJam(app, root) : undefined
     const boat = space.id === 'flood' || space.id === 'cabin' ? new pc.Entity('boat') : undefined
     if (boat) {
       boatIn(space.id).hull.forEach((p) => addProp(boat, p))
@@ -690,7 +696,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       : []
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen, custodian }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen, custodian }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -705,6 +711,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     )
     b.camp?.dispose()
     b.winterOptics?.dispose()
+    b.iceJam?.dispose()
     b.root.destroy()
     mats.forEach((m) => m.destroy())
   }
@@ -874,6 +881,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     }
     b.camp?.sync(g, flying(g.flight) ? undefined : b.figures.get('curly'), cast, state.cone, state.reduced)
     b.spotter?.sync(g.story, g.t, state.reduced)
+    b.iceJam?.sync(g, dt, state.reduced)
     // The duty airman walks his round while the Major's cabinet run is on (majorsCabinet.ts).
     const lab = [...figuresOf(g.lab), ...(g.cabinet ? [{ id: 'duty', pose: dutyPose(g.cabinet.clock) }] : [])]
     b.labMen.forEach((e, id) => {
