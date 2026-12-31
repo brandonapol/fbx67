@@ -35,7 +35,7 @@ test('everyone has boots, legs, a coat, a collar, arms, hands, a neck and a head
 test('everyone the wardrobe names is someone in the game, so nobody goes without their hat', () => {
   const known = new Set([...Object.keys(wants), ...Object.values(spaces).flatMap((s) => s.figures.map((f) => f.id)), 'lab-clerk', 'lab-airman', 'lab-sergeant', 'lab-duty'])
   assert.deepEqual(Object.keys(wears).filter((id) => !known.has(id)), [])
-  assert.ok(partsOf(OFFICER, { ...OFFICER_LOOK }).some((p) => p.name === 'visor'), 'the officer has his cap')
+  assert.ok(partsOf(OFFICER, { coat: '#1f2740', skin: '#c99b7a', hair: '#2e241c', height: OFFICER_LOOK.height }).some((p) => p.name === 'visor'), 'the officer has his cap')
 })
 
 test('wool and canvas are matte and muted', () => {
