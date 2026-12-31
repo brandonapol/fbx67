@@ -143,12 +143,9 @@ const wardProps: readonly Prop[] = [
   ...Object.values(wardPieces).flat(),
 ]
 
-const eliLook = { coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76 } as const
-const joanLook = { coat: '#e8e4d8', skin: '#e6c0a0', hair: '#6b4a2e', height: 1.66 } as const
-
 const wardFigures: readonly Figure[] = [
-  { id: 'eli', at: ELI_WARD_AT, facing: 0.35, ...eliLook, when: (s) => place(s) === 'hospital' && handFor(s) === undefined },
-  { id: 'joan', at: JOAN_WARD_AT, facing: Math.PI / 2, ...joanLook },
+  { id: 'eli', cast: 'eli', at: ELI_WARD_AT, facing: 0.35, height: 1.8, when: (s) => place(s) === 'hospital' && handFor(s) === undefined },
+  { id: 'joan', cast: 'joan', at: JOAN_WARD_AT, facing: Math.PI / 2, height: 1.66 },
   {
     id: 'jake',
     cast: 'jake',
@@ -336,7 +333,7 @@ export const lotPieces: Readonly<Record<string, readonly Prop[]>> = {
 
 const lotProps: readonly Prop[] = Object.values(lotPieces).flat()
 
-const lotFigures: readonly Figure[] = [{ id: 'eli', at: ELI_LOT_AT, facing: Math.PI, ...eliLook }]
+const lotFigures: readonly Figure[] = [{ id: 'eli', cast: 'eli', at: ELI_LOT_AT, facing: Math.PI, height: 1.8 }]
 
 export const hospitalLot: Space = {
   id: 'hospitalLot',
