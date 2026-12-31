@@ -6,7 +6,8 @@ import type { Document } from '@gltf-transform/core'
 import type { Rest } from './retarget.ts'
 import { checkJoints, footHeights, ground, legScale, restOf, retarget } from './retarget.ts'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { dedup, prune, quantize, textureCompress } from '@gltf-transform/functions'
+import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/functions'
+import { MeshoptEncoder } from 'meshoptimizer'
 import sharp from 'sharp'
 import { cachedFetcher } from './fetchCache.ts'
 
@@ -24,7 +25,7 @@ const manifestPath = join(here, '..', 'assets', 'characters.json')
 const cacheDir = join(here, '..', '.cache', 'characters')
 const outDir = join(here, '..', 'public', 'characters')
 
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder })
 
 const fetchTo = cachedFetcher()
 
@@ -89,7 +90,7 @@ const character = async (id: string, c: Character): Promise<string> => {
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [2048, 2048], slots: /^baseColor/ }),
     prune(),
     dedup(),
-    quantize({ quantizeNormal: 10, quantizeTexcoord: 14, quantizePosition: 14 }),
+    meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
   )
   const out = join(outDir, `${id}.glb`)
   await io.write(out, doc)
@@ -106,7 +107,11 @@ const clip = async (id: string, c: Clip, who: string, target: Rest): Promise<str
   const scale = legScale(rest, target)
   const wanted = footHeights(pinned, rest).map((h) => h * scale)
   const shaped = ground(retarget(pinned, rest, target, scale, 'Hips'), target, wanted, 'Hips')
-  await shaped.transform(prune({ keepLeaves: true }), dedup())
+  await shaped.transform(
+    prune({ keepLeaves: true }),
+    dedup(),
+    meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
+  )
   const out = join(outDir, 'anims', who, `${id}.glb`)
   await mkdir(dirname(out), { recursive: true })
   await io.write(out, shaped)
