@@ -18,6 +18,30 @@ export const qmul = (a: Quat, b: Quat): Quat => [
 
 export const qinv = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]]
 
+export const qnorm = (q: Quat): Quat => {
+  const n = Math.hypot(q[0], q[1], q[2], q[3])
+  return n > 0 ? [q[0] / n, q[1] / n, q[2] / n, q[3] / n] : [0, 0, 0, 1]
+}
+
+export const qslerp = (a: Quat, b: Quat, t: number): Quat => {
+  let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+  const q: Quat = dot < 0 ? [-b[0], -b[1], -b[2], -b[3]] : b
+  dot = Math.min(1, Math.abs(dot))
+  if (dot > 0.9995) {
+    return qnorm([
+      a[0] + t * (q[0] - a[0]),
+      a[1] + t * (q[1] - a[1]),
+      a[2] + t * (q[2] - a[2]),
+      a[3] + t * (q[3] - a[3]),
+    ])
+  }
+  const theta = Math.acos(dot)
+  const s = Math.sin(theta)
+  const wa = Math.sin((1 - t) * theta) / s
+  const wb = Math.sin(t * theta) / s
+  return [wa * a[0] + wb * q[0], wa * a[1] + wb * q[1], wa * a[2] + wb * q[2], wa * a[3] + wb * q[3]]
+}
+
 const IDENTITY: Quat = [0, 0, 0, 1]
 
 type Vec3 = readonly [number, number, number]
@@ -166,5 +190,187 @@ export const retarget = (doc: Document, source: Rest, target: Rest, scale: numbe
       }
     }),
   )
+  return doc
+}
+
+// --- Cervical (neck + Head) bone mechanics.
+// Meshy's generic clips often pitch `neck` backward (-27 deg) while pitching `Head` forward (+22 deg) in walk/jog
+// (an S-curve gooseneck), or dump 50+ deg yaw / 30+ deg roll onto `Head` alone in idle/sneak, causing candy-wrapper
+// neck collapse. Combining both joints' world deltas cancels opposite-sign bends, clamping enforces human cervical
+// limits, a light 3-tap filter removes single-frame snaps, and splitting 40% neck / 60% Head keeps both joints bending
+// smoothly together regardless of per-rig rest orientations (e.g. Wade's 90-degree Head rest pose).
+
+const DEG = Math.PI / 180
+const clampVal = (lo: number, hi: number, x: number): number => Math.min(hi, Math.max(lo, x))
+
+// Extract intrinsic YXZ Euler angles (yaw about Y, pitch about X, roll about Z) from a unit quaternion, clamp to
+// anatomical cervical limits, and reconstruct the unit quaternion.
+export const clampCervicalDelta = (
+  q: Quat,
+  maxPitchDeg = 22,
+  maxYawDeg = 34,
+  maxRollDeg = 12,
+): Quat => {
+  const [x, y, z, w] = qnorm(q)
+  const sinPitch = clampVal(-1, 1, 2 * (w * x - y * z))
+  const pitch = clampVal(-maxPitchDeg * DEG, maxPitchDeg * DEG, Math.asin(sinPitch))
+  const yaw = clampVal(
+    -maxYawDeg * DEG,
+    maxYawDeg * DEG,
+    Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y)),
+  )
+  const roll = clampVal(
+    -maxRollDeg * DEG,
+    maxRollDeg * DEG,
+    Math.atan2(2 * (w * z + x * y), 1 - 2 * (x * x + z * z)),
+  )
+  const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2)
+  const cx = Math.cos(pitch / 2), sx = Math.sin(pitch / 2)
+  const cz = Math.cos(roll / 2), sz = Math.sin(roll / 2)
+  // q = qy * qx * qz
+  return qnorm(qmul(qmul([0, sy, 0, cy], [sx, 0, 0, cx]), [0, 0, sz, cz]))
+}
+
+// Combines, clamps, lightly smooths, and redistributes `neck` (40%) and `Head` (60%) rotations in world-delta space.
+export const stabilizeNeckHead = (doc: Document, rest: Rest, neckShare = 0.4): Document => {
+  const nRest = rest.rotations.get('neck')
+  const hRest = rest.rotations.get('Head')
+  const nParent = rest.parents.get('neck')
+  const hParent = rest.parents.get('Head')
+  if (!nRest || !hRest || !nParent || !hParent) return doc
+
+  doc.getRoot().listAnimations().forEach((anim) => {
+    const chs = anim.listChannels()
+    const nCh = chs.find((c) => c.getTargetPath() === 'rotation' && c.getTargetNode()?.getName() === 'neck')
+    const hCh = chs.find((c) => c.getTargetPath() === 'rotation' && c.getTargetNode()?.getName() === 'Head')
+    const nOut = nCh?.getSampler()?.getOutput()
+    const hOut = hCh?.getSampler()?.getOutput()
+    const nArr = nOut?.getArray()
+    const hArr = hOut?.getArray()
+    if (!nOut || !hOut || !nArr || !hArr || nArr.length !== hArr.length) return
+
+    const count = nArr.length / 4
+    const clamped: Quat[] = Array.from({ length: count }, (_, i) => {
+      const qn: Quat = [nArr[i * 4], nArr[i * 4 + 1], nArr[i * 4 + 2], nArr[i * 4 + 3]]
+      const qh: Quat = [hArr[i * 4], hArr[i * 4 + 1], hArr[i * 4 + 2], hArr[i * 4 + 3]]
+      const dn = qmul(qmul(nParent, qmul(qn, qinv(nRest))), qinv(nParent))
+      const dh = qmul(qmul(hParent, qmul(qh, qinv(hRest))), qinv(hParent))
+      return clampCervicalDelta(qmul(dn, dh))
+    })
+
+    // One 3-tap binomial smoothing pass ([0.25, 0.5, 0.25]) to remove single-frame whip snaps while preserving endpoints.
+    const smoothed: Quat[] = clamped.map((cur, i) => {
+      if (count < 3) return cur
+      const prev = clamped[i === 0 ? 0 : i - 1]
+      const next = clamped[i === count - 1 ? count - 1 : i + 1]
+      return qslerp(cur, qslerp(prev, next, 0.5), 0.5)
+    })
+
+    const nextNeck: number[] = []
+    const nextHead: number[] = []
+    smoothed.forEach((total) => {
+      const dnNew = qslerp(IDENTITY, total, neckShare)
+      const dhNew = qslerp(IDENTITY, total, 1 - neckShare)
+      const qnNew = qnorm(qmul(qmul(qmul(qinv(nParent), dnNew), nParent), nRest))
+      const qhNew = qnorm(qmul(qmul(qmul(qinv(hParent), dhNew), hParent), hRest))
+      nextNeck.push(...qnNew)
+      nextHead.push(...qhNew)
+    })
+    nOut.setArray(new Float32Array(nextNeck))
+    hOut.setArray(new Float32Array(nextHead))
+  })
+  return doc
+}
+
+// Fixes Meshy auto-rig skin-weight bleed across the collar, neck, and skull:
+// 1) Collapses static Head child joints (`head_end`, `headfront`) onto `Head`.
+// 2) Keeps the cranium rigid on `Head` above `headY + 0.03 m` (stops skull taffy-stretch on Wade/Owen).
+// 3) Removes stray `Head` bleed below the collar (`neckY - 0.01 m`) so turning the head never yanks the shirt/shoulders.
+// 4) Smoothly blends cervical weight (`neck` + `Head`) across the neck band using smoothstep.
+export const cleanNeckWeights = (doc: Document): Document => {
+  const skin = doc.getRoot().listSkins()[0]
+  if (!skin) return doc
+  const joints = skin.listJoints()
+  const indexOf = (name: string): number => joints.findIndex((j) => j.getName() === name)
+  const iSpine = indexOf('Spine')
+  const iNeck = indexOf('neck')
+  const iHead = indexOf('Head')
+  if (iNeck < 0 || iHead < 0) return doc
+  const headChildren = new Set([indexOf('head_end'), indexOf('headfront')].filter((i) => i >= 0))
+
+  const worldY = (idx: number): number => {
+    let y = 0
+    let cur: Node | null = joints[idx]
+    while (cur) {
+      y = y * cur.getScale()[1] + cur.getTranslation()[1]
+      cur = cur.getParentNode()
+    }
+    return y
+  }
+  const neckY = worldY(iNeck)
+  const headY = worldY(iHead)
+  const collarY = neckY - 0.01
+  const skullY = headY + 0.03
+  const span = Math.max(0.02, skullY - collarY)
+  const smoothstep = (t: number): number => t * t * (3 - 2 * t)
+
+  doc.getRoot().listMeshes().forEach((mesh) => {
+    mesh.listPrimitives().forEach((prim) => {
+      const posAcc = prim.getAttribute('POSITION')
+      const jAcc = prim.getAttribute('JOINTS_0')
+      const wAcc = prim.getAttribute('WEIGHTS_0')
+      if (!posAcc || !jAcc || !wAcc) return
+      const pos = posAcc.getArray()
+      const jArr = jAcc.getArray()
+      const wArr = wAcc.getArray()
+      if (!pos || !jArr || !wArr) return
+
+      const nextJ = new Uint16Array(jArr.length)
+      const nextW = new Float32Array(wArr.length)
+      const verts = pos.length / 3
+      for (let v = 0; v < verts; v++) {
+        const y = pos[v * 3 + 1]
+        const map = new Map<number, number>()
+        for (let k = 0; k < 4; k++) {
+          let ji = jArr[v * 4 + k]
+          const wi = wArr[v * 4 + k]
+          if (wi <= 0) continue
+          if (headChildren.has(ji)) ji = iHead
+          map.set(ji, (map.get(ji) ?? 0) + wi)
+        }
+        const wNeck = map.get(iNeck) ?? 0
+        const wHead = map.get(iHead) ?? 0
+        const wCerv = wNeck + wHead
+        if (wCerv > 0) {
+          map.delete(iNeck)
+          map.delete(iHead)
+          if (y >= skullY) {
+            map.set(iHead, wCerv)
+          } else if (y <= collarY) {
+            if (wHead > 0 && y < neckY - 0.04 && iSpine >= 0) {
+              map.set(iSpine, (map.get(iSpine) ?? 0) + wHead)
+              if (wNeck > 0) map.set(iNeck, wNeck)
+            } else {
+              map.set(iNeck, wCerv)
+            }
+          } else {
+            const t = smoothstep(Math.min(1, Math.max(0, (y - collarY) / span)))
+            const h = wCerv * t
+            const n = wCerv - h
+            if (n > 1e-4) map.set(iNeck, n)
+            if (h > 1e-4) map.set(iHead, h)
+          }
+        }
+        const top = [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)
+        const sum = top.reduce((s, [, w]) => s + w, 0) || 1
+        for (let k = 0; k < 4; k++) {
+          nextJ[v * 4 + k] = top[k]?.[0] ?? 0
+          nextW[v * 4 + k] = top[k] ? top[k][1] / sum : 0
+        }
+      }
+      jAcc.setArray(nextJ)
+      wAcc.setArray(nextW)
+    })
+  })
   return doc
 }

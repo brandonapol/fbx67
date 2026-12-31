@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import type { Node } from '@gltf-transform/core'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { MeshoptDecoder } from 'meshoptimizer'
 import * as pc from 'playcanvas'
 import type { ClipId } from './cast.ts'
 import { clipIds, clipUrl, modelUrl } from './cast.ts'
@@ -13,7 +14,7 @@ import { applyPose, holdArms, inFrame, oneHandedOn, slingOf } from './slingRig.t
 
 // The one-handed poses on Wade's own rig and clips, read from the files the game ships: no canvas, only the bones.
 
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
 const read = (url: string) => io.read(fileURLToPath(new URL(`../public${url}`, import.meta.url)))
 
 const nodeOf = (n: Node): pc.GraphNode => {
