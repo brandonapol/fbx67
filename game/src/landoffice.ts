@@ -56,11 +56,13 @@ export const stairs: readonly Prop[] = [
   ...Array.from({ length: STEPS }, (_, i): Prop => ({
     box: { x: STAIR_X, z: STAIR_FOOT_Z + TREAD * (i + 0.5), w: 1.2, d: TREAD },
     h: RISE * (i + 1),
-    color: oak,
+    color: '#9a8268',
     solid: true,
+    texture: 'textures/wood-floor-albedo.webp',
+    tile: [1, 1],
   })),
   // The dry floor the stair comes up to, and its rail.
-  { box: { x: STAIR_X - 0.4, z: STAIR_FOOT_Z + TREAD * STEPS + 0.7, w: 2.6, d: 1.4 }, h: 0.15, y: RISE * STEPS, color: '#6b5a42' },
+  { box: { x: STAIR_X - 0.4, z: STAIR_FOOT_Z + TREAD * STEPS + 0.7, w: 2.6, d: 1.4 }, h: 0.15, y: RISE * STEPS, color: '#b8a48a', texture: 'textures/wood-floor-albedo.webp', tile: [2, 1] },
   { box: { x: STAIR_X - 0.62, z: STAIR_FOOT_Z + (TREAD * STEPS) / 2, w: 0.06, d: TREAD * STEPS }, h: 0.06, y: RISE * STEPS * 0.55 + 0.9, color: '#3e2f20' },
 ]
 
@@ -183,12 +185,19 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
       flat(x, z, 0.22, 0.28, i % 2 ? paper : wetPaper, WATER + 0.005),
     ),
   ],
-  // The high-water line on every wall, above the water standing in the room now.
+  // The high-water line and damp flood-silt foundation trim along the lower walls, below the peak mark.
   waterline: [
-    flat(0, NORTH + 0.005, W - 0.3, 0.01, '#5a5444', 0.62),
-    flat(0, SOUTH - 0.005, W - 0.3, 0.01, '#5a5444', 0.62),
-    flat(EAST - 0.005, 0, 0.01, D - 0.3, '#5a5444', 0.62),
-  ].map((p) => ({ ...p, h: 0.06 })),
+    ...[
+      flat(0, NORTH + 0.005, W - 0.3, 0.01, '#5a5444', 0.62),
+      flat(0, SOUTH - 0.005, W - 0.3, 0.01, '#5a5444', 0.62),
+      flat(EAST - 0.005, 0, 0.01, D - 0.3, '#5a5444', 0.62),
+    ].map((p) => ({ ...p, h: 0.06 })),
+    { ...flat(-3.2, NORTH + 0.01, 5.2, 0.02, '#a8a294', 0), h: 0.62, texture: 'textures/flood-concrete-albedo.webp', tile: [3, 1] },
+    { ...flat(3.2, NORTH + 0.01, 5.2, 0.02, '#a8a294', 0), h: 0.62, texture: 'textures/flood-concrete-albedo.webp', tile: [3, 1] },
+    { ...flat(0, SOUTH - 0.01, W - 0.32, 0.02, '#a8a294', 0), h: 0.62, texture: 'textures/flood-concrete-albedo.webp', tile: [6, 1] },
+    { ...flat(WEST + 0.01, 0, 0.02, D - 0.32, '#a8a294', 0), h: 0.62, texture: 'textures/flood-concrete-albedo.webp', tile: [5, 1] },
+    { ...flat(EAST - 0.01, 0, 0.02, D - 0.32, '#a8a294', 0), h: 0.62, texture: 'textures/flood-concrete-albedo.webp', tile: [5, 1] },
+  ],
   // The public counter: ledgers opened to dry, the wire trays, the stamp rack, the bell, a kerosene lamp, the power off.
   counter: [
     ...[-5.0, -4.3, -3.6, -2.9].map((x, i) => on(x, 0.6, 0.5, 0.36, COUNTER_TOP, 0.03 + (i % 2) * 0.02, i % 2 ? wetPaper : paper)),
@@ -198,15 +207,15 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     on(-1.3, 0.55, 0.36, 0.28, COUNTER_TOP, 0.12, steel),
     on(-0.6, 0.75, 0.26, 0.14, COUNTER_TOP, 0.18, '#3e2f20'),
     can(0.2, 0.5, 0.1, 0.06, brass, COUNTER_TOP),
-    { ...can(1.1, 0.6, 0.16, 0.3, '#ffc27a', COUNTER_TOP), glow: true },
+    { ...can(1.1, 0.6, 0.16, 0.3, '#ffc27a', COUNTER_TOP), glow: true, light: { color: '#ffb877', intensity: 1.1, range: 4.5 } },
     on(0.5, 0.65, 0.42, 0.3, COUNTER_TOP, 0.2, cardboard),
   ],
   // The ledgers still on the upper shelves, above the water, and the empty lower shelves streaked with silt.
   shelfLedgers: SHELF_ROWS.flatMap((y, row) =>
     RUNS.filter((_, i) => (i + row) % 3 !== 0).map(([z, len], i) => on(SHELF_FACE, z, 0.2, len, y, 0.34, leather[(i + row) % leather.length])),
   ),
-  silt: [flat(SHELF_FACE + 0.02, 1.5, 0.02, 5.2, '#6a5f48', 0.5)].map((p) => ({ ...p, h: 0.2 })),
-  // The clerk's desk behind the counter: the chair, the typewriter, the telephone, the blotter, the trays.
+  silt: [{ ...flat(SHELF_FACE + 0.02, 1.5, 0.02, 5.2, '#8a8272', 0.5), h: 0.2, texture: 'textures/flood-concrete-albedo.webp', tile: [3, 1] }],
+  // The clerk's desk behind the counter: the chair, the typewriter, the telephone, the blotter, the trays, and a desk lamp.
   clerkDesk: [
     ...chair(-2.5, 3.5, 1),
     on(-2.5, 2.7, 0.45, 0.35, DESK_TOP, 0.18, '#3a3c38'),
@@ -215,6 +224,10 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     on(-2.0, 3.0, 0.32, 0.26, DESK_TOP, 0.12, '#5b3a2a'),
     flat(-2.5, 3.0, 0.6, 0.4, '#3d4a3a', DESK_TOP + 0.005),
     can(-3.6, 3.3, 0.28, 0.32, steel),
+    can(-3.05, 2.55, 0.14, 0.04, brass, DESK_TOP),
+    can(-3.05, 2.55, 0.03, 0.32, brass, DESK_TOP + 0.04),
+    on(-3.05, 2.55, 0.22, 0.14, DESK_TOP + 0.34, 0.09, '#4a644e'),
+    { ...can(-3.05, 2.55, 0.1, 0.08, '#ffb877', DESK_TOP + 0.27), glow: true, light: { color: '#ffb877', intensity: 1.2, range: 4.5 } },
   ],
   // The second desk, toward the counter gap, and its chair.
   secondDesk: [
@@ -226,12 +239,16 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     on(0.3, 2.2, 0.18, 0.18, DESK_TOP, 0.3, '#3a3a36'),
     can(-0.2, 2.25, 0.16, 0.12, '#6e6a5e', DESK_TOP),
   ],
-  // The plat table under the window light from the counter gap, a sheet spread on it, its stool.
+  // The plat table under the window light from the counter gap, a sheet spread on it, its stool, and a drafting lamp.
   platTable: [
     solid(on(2.6, 2.4, 1.4, 1.0, 0, 0.95, '#6b5a42')),
     { ...on(2.6, 2.4, 1.1, 0.8, 0.95, 0.02, '#f0ebe0'), texture: 'textures/land-office-plat.webp' },
     on(2.3, 2.2, 0.5, 0.04, 0.96, 0.02, '#8a7e66'),
     can(2.6, 3.25, 0.36, 0.65, '#3e2f20'),
+    can(3.1, 2.05, 0.14, 0.04, '#3a3a36', 0.95),
+    can(3.1, 2.05, 0.03, 0.38, '#5a5a54', 0.99),
+    on(3.02, 2.1, 0.22, 0.14, 1.35, 0.09, '#4a644e'),
+    { ...can(3.02, 2.1, 0.1, 0.08, '#ffb877', 1.28), glow: true, light: { color: '#ffb877', intensity: 1.2, range: 4.5 } },
   ],
   // The file cabinets along the south wall, their bottom drawers pulled to drain, boxes of records on top.
   cabinets: [
@@ -245,11 +262,14 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     on(-1.9, 4.0, 5.6, 0.02, 2.05, 0.02, '#c8c0aa'),
     ...Array.from({ length: 12 }, (_, i) => on(-4.5 + i * 0.47, 4.0, 0.22, 0.01, 1.72 + (i % 3) * 0.04, 0.3 - (i % 3) * 0.04, i % 2 ? wetPaper : paper)),
   ],
-  // The township plat and the office's photographs on the south wall, over the cabinets.
+  // The township plat and the office's framed aerial survey photographs on the south wall, over the cabinets.
   southWall: [
     on(-4.05, SOUTH - 0.01, 2.2, 0.03, 1.9, 1.0, '#3e2f20'),
     { ...on(-4.05, SOUTH - 0.03, 2.0, 0.02, 1.95, 0.9, '#f0ebe0'), texture: 'textures/land-office-plat.webp' },
-    ...[-2.0, -1.2, 0.4, 1.2].map((x) => on(x, SOUTH - 0.01, 0.4, 0.03, 1.7, 0.5, '#2e2a24')),
+    ...[-2.0, -1.2, 0.4, 1.2].flatMap((x) => [
+      on(x, SOUTH - 0.01, 0.44, 0.03, 1.68, 0.54, '#2e2a24'),
+      { ...on(x, SOUTH - 0.03, 0.36, 0.02, 1.72, 0.46, '#e8e2d4'), texture: 'textures/land-office-survey-photo.webp' },
+    ]),
   ],
   // Boxes of records carried in from the vault, stacked off the floor on the clerk's side.
   boxes: [
@@ -295,8 +315,10 @@ export const office: Space = {
     wall(0, D / 2, W, 0.3, plaster),
     wall(-W / 2, 0, 0.3, D, plaster),
     wall(W / 2, 0, 0.3, D, plaster),
+    // Silt-tracked linoleum on the ground floor beneath the standing river water.
+    { box: { x: 0, z: 0, w: W - 0.3, d: D - 0.3 }, h: 0.02, color: '#c8c4b4', flat: true, texture: 'textures/flooded-linoleum-albedo.webp', tile: [6, 5] },
     // Second Avenue through the open door, so the room does not end in black.
-    { box: { x: 0, z: -D / 2 - 0.6, w: DOOR + 0.6, d: 0.6 }, h: 0.02, color: '#6c665a', flat: true },
+    { box: { x: 0, z: -D / 2 - 0.6, w: DOOR + 0.6, d: 0.6 }, h: 0.02, color: '#b8b2a4', flat: true, texture: 'textures/flood-concrete-albedo.webp', tile: [2, 1] },
     // The public counter, the shelves the ledgers came off, a file cabinet, the clerk's desk behind the counter.
     { box: { x: -2.1, z: 0.6, w: 7.2, d: 0.7 }, h: 1.05, color: oak, solid: true, occludes: true },
     { box: { x: -5.6, z: 1.5, w: 0.5, d: 5.4 }, h: 2.4, color: '#4e3f2c', solid: true, occludes: true },
