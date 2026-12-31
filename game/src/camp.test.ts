@@ -21,9 +21,9 @@ import { JOG_SPEED, WALK_SPEED, clipIds, clipUrl } from './cast.ts'
 import type { ClipId } from './cast.ts'
 import { ALARM_GLANCE, BEATS, CURLY_AT, LOOK_FROM, beatStart, calm, curlyCampAnim, curlyFirePose, curlyPose, listen } from './curly.ts'
 import { flyNorth, holdWhenSafe, routes, talk, toBed, toRoom, walk, walkLeg, writeLetter } from './drive.ts'
-import { HUB, SPAWN as WINTER_SPAWN, WAYS } from './owensCamp.ts'
+import { HUB, SEASON as CAMP_WINTER, SPAWN as WINTER_SPAWN, WAYS } from './owensCamp.ts'
 import { curlyNow, playerClip, playerMotion, start } from './prologue.ts'
-import { buildSurfaceFields, glossFromField, normalFromHeight } from './campView.ts'
+import { buildPlantGeometry, buildSnowFields, buildSurfaceFields, glossFromField, normalFromHeight, terrainMaterialSpec } from './campView.ts'
 import type { Vec } from './world.ts'
 import { distance, hits, vec } from './world.ts'
 
@@ -289,4 +289,61 @@ test('every survey camp clip referenced for Curly and Owen exists in characters.
 
   checkAll('curly', curlyClips)
   checkAll('owen', owenClips)
+})
+
+// #547: winter camp snow must not bind summer cobble maps, must keep matte roughness >= 0.80,
+// and winter spruce must carry snow-loaded upper bough caps.
+test('winter camp terrain selects wind-drifted snow maps with matte roughness >= 0.80 instead of summer cobbles', () => {
+  const summer = terrainMaterialSpec()
+  const winter = terrainMaterialSpec(CAMP_WINTER)
+  assert.equal(summer.kind, 'cobble')
+  assert.equal(winter.kind, 'snow')
+  assert.ok(winter.bumpiness < summer.bumpiness, 'snow drift ripples are gentler than cobble stone relief')
+  assert.ok(1 - winter.gloss >= 0.8, `base winter snow roughness ${(1 - winter.gloss).toFixed(2)} < 0.80`)
+
+  const n = 64
+  const { albedo, height, smooth } = buildSnowFields(n)
+  const normal = normalFromHeight(height, n, 0.9)
+  const gloss = glossFromField(smooth, n, winter.glossRange[0], winter.glossRange[1])
+
+  let minAlbedo = 255
+  let minNx = 255
+  let maxNx = 0
+  let minNz = 255
+  let maxG = 0
+  let minG = 255
+  for (let k = 0; k < n * n; k++) {
+    const o = k * 4
+    minAlbedo = Math.min(minAlbedo, albedo[o]!, albedo[o + 1]!, albedo[o + 2]!)
+    minNx = Math.min(minNx, normal[o]!)
+    maxNx = Math.max(maxNx, normal[o]!)
+    minNz = Math.min(minNz, normal[o + 2]!)
+    minG = Math.min(minG, gloss[o + 1]!)
+    maxG = Math.max(maxG, gloss[o + 1]!)
+  }
+
+  assert.ok(minAlbedo >= 220, `snow albedo has dark crack-like texels (min ${minAlbedo})`)
+  assert.ok(maxNx - minNx >= 4, `snow normal map drift ripples too flat: ${minNx}..${maxNx}`)
+  assert.ok(minNz > 128, `snow tangent-space normal z must stay positive (min ${minNz})`)
+  assert.ok(maxG - minG >= 40, `snow gloss map needs matte/sparkle breakup (${minG}..${maxG})`)
+  const minRoughness = 1 - (maxG / 255) * winter.gloss
+  assert.ok(minRoughness >= 0.8, `winter snow effective roughness ${minRoughness.toFixed(3)} < 0.80`)
+})
+
+test('winter spruce geometry adds snow-loaded bough caps over summer bare spruce', () => {
+  const summer = buildPlantGeometry('spruce')
+  const winter = buildPlantGeometry('spruce', CAMP_WINTER)
+
+  assert.ok(winter.positions.length > summer.positions.length, 'winter spruce includes extra bough snow-cap geometry')
+
+  const brightCount = (colors: readonly number[]): number => {
+    let count = 0
+    for (let i = 0; i < colors.length; i += 4) {
+      if (colors[i]! > 0.5 && colors[i + 1]! > 0.5 && colors[i + 2]! > 0.5) count++
+    }
+    return count
+  }
+
+  assert.equal(brightCount(summer.colors), 0, 'summer spruce has no snow-bright vertices')
+  assert.ok(brightCount(winter.colors) > 0, 'winter spruce carries bright snow-loaded upper boughs')
 })

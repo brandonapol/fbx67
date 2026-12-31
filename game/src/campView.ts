@@ -178,31 +178,33 @@ const LAYER: Readonly<Record<'gravel' | 'sand' | 'moss' | 'silt', Rgb>> = {
   silt: rgb('#57493a'),
 }
 
-const rgbaTexture = (device: pc.GraphicsDevice, n: number, data: Uint8Array): pc.Texture => {
-  const tex = new pc.Texture(device, { width: n, height: n, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT })
+const rgbaTexture = (device: pc.GraphicsDevice, n: number, data: Uint8Array, name?: string): pc.Texture => {
+  const tex = new pc.Texture(device, { name, width: n, height: n, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT })
   const px = tex.lock() as Uint8Array
   px.set(data)
   tex.unlock()
   return tex
 }
 
-// Seamless periodic value noise on a tiling integer grid of `freq` cells.
-const tileNoise = (u: number, v: number, freq: number, seed: number): number => {
-  const x = u * freq
-  const y = v * freq
+// Seamless periodic value noise on a tiling integer grid of `fx` x `fy` cells.
+const tileNoise2 = (u: number, v: number, fx: number, fy: number, seed: number): number => {
+  const x = u * fx
+  const y = v * fy
   const xi = Math.floor(x)
   const yi = Math.floor(y)
   const xf = x - xi
   const yf = y - yi
   const sx = xf * xf * (3 - 2 * xf)
   const sy = yf * yf * (3 - 2 * yf)
-  const h = (ix: number, iy: number): number => hash(((ix % freq) + freq) % freq + seed * 37, ((iy % freq) + freq) % freq + seed * 19)
+  const h = (ix: number, iy: number): number => hash(((ix % fx) + fx) % fx + seed * 37, ((iy % fy) + fy) % fy + seed * 19)
   const a = h(xi, yi)
   const b = h(xi + 1, yi)
   const c = h(xi, yi + 1)
   const d = h(xi + 1, yi + 1)
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy
 }
+
+const tileNoise = (u: number, v: number, freq: number, seed: number): number => tileNoise2(u, v, freq, freq, seed)
 
 // Builds a tiling tangent-space RGBA normal map from a scalar heightfield [0, 1].
 export const normalFromHeight = (height: Float32Array, n: number, strength: number): Uint8Array => {
@@ -237,12 +239,26 @@ export const glossFromField = (field: Float32Array, n: number, lo: number, hi: n
 }
 
 type PbrSet = Readonly<{ normal: pc.Texture; gloss: pc.Texture }>
-type CobbleSet = Readonly<{ albedo: pc.Texture; normal: pc.Texture; gloss: pc.Texture }>
+type GroundSet = Readonly<{ albedo: pc.Texture; normal: pc.Texture; gloss: pc.Texture }>
+
+export type TerrainMaterialSpec = Readonly<{
+  kind: 'cobble' | 'snow'
+  bumpiness: number
+  gloss: number
+  glossRange: readonly [number, number]
+}>
+
+// Winter snowpack uses soft wind-drifted snow maps with matte roughness >= 0.80 (effective gloss <= 0.20)
+// instead of summer gravel cobble pavers.
+export const terrainMaterialSpec = (winter?: Season): TerrainMaterialSpec =>
+  winter
+    ? { kind: 'snow', bumpiness: 0.22, gloss: 0.18, glossRange: [0.2, 0.88] }
+    : { kind: 'cobble', bumpiness: 0.45, gloss: 0.34, glossRange: [0.25, 0.75] }
 
 // Cobbles: each texel takes the nearest of a jittered grid of stone centers (wrapping, so the texture tiles), lit on
 // its upper side and dark in the cracks between, each stone its own shade, over a fine grit; height drives normal and
 // roughness breakup so the gravel bar is never flat plastic.
-const cobbleMaps = (device: pc.GraphicsDevice): CobbleSet => {
+const cobbleMaps = (device: pc.GraphicsDevice): GroundSet => {
   const n = 128
   const albedo = new Uint8Array(n * n * 4)
   const height = new Float32Array(n * n)
@@ -280,10 +296,49 @@ const cobbleMaps = (device: pc.GraphicsDevice): CobbleSet => {
       height[k] = dome * 0.75 + grit * 2.5
       smooth[k] = Math.max(0, Math.min(1, dome * 0.65 + 0.35 * stoneHash - grit * 2))
     }
+  const [lo, hi] = terrainMaterialSpec().glossRange
   return {
-    albedo: rgbaTexture(device, n, albedo),
-    normal: rgbaTexture(device, n, normalFromHeight(height, n, 2.4)),
-    gloss: rgbaTexture(device, n, glossFromField(smooth, n, 0.25, 0.75)),
+    albedo: rgbaTexture(device, n, albedo, 'cobble-albedo'),
+    normal: rgbaTexture(device, n, normalFromHeight(height, n, 2.4), 'cobble-normal'),
+    gloss: rgbaTexture(device, n, glossFromField(smooth, n, lo, hi), 'cobble-gloss'),
+  }
+}
+
+// Wind-drifted interior snowpack: gentle anisotropic sastrugi ripples and fine crystalline grain with zero stone
+// cracks, paired with a matte roughness range (>= 0.80) and faint ice-crystal sparkle breakup.
+export const buildSnowFields = (n = 128): Readonly<{ albedo: Uint8Array; height: Float32Array; smooth: Float32Array }> => {
+  const albedo = new Uint8Array(n * n * 4)
+  const height = new Float32Array(n * n)
+  const smooth = new Float32Array(n * n)
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const [u, v] = [i / n, j / n]
+      const drift = tileNoise2(u, v, 2, 6, 11)
+      const ripple = tileNoise2(u, v, 5, 14, 12)
+      const grain = tileNoise2(u, v, 24, 24, 13)
+      const h = 0.55 * drift + 0.3 * ripple + 0.15 * grain
+      const sparkle = hash(i + 31, j + 47) > 0.96 ? 1 : 0
+      const k = j * n + i
+      height[k] = h
+      smooth[k] = Math.max(0, Math.min(1, 0.35 * drift + 0.35 * (1 - ripple) + 0.15 * grain + 0.15 * sparkle))
+      const tone = 0.93 + 0.065 * h + 0.005 * sparkle
+      const o = k * 4
+      albedo[o] = Math.round(255 * Math.min(1, tone * 0.97))
+      albedo[o + 1] = Math.round(255 * Math.min(1, tone * 0.985))
+      albedo[o + 2] = Math.round(255 * Math.min(1, tone))
+      albedo[o + 3] = 255
+    }
+  return { albedo, height, smooth }
+}
+
+const snowMaps = (device: pc.GraphicsDevice): GroundSet => {
+  const n = 128
+  const { albedo, height, smooth } = buildSnowFields(n)
+  const [lo, hi] = terrainMaterialSpec({ snow: '#dfe3e6', ice: '#b4c4cc' }).glossRange
+  return {
+    albedo: rgbaTexture(device, n, albedo, 'snow-albedo'),
+    normal: rgbaTexture(device, n, normalFromHeight(height, n, 0.9), 'snow-normal'),
+    gloss: rgbaTexture(device, n, glossFromField(smooth, n, lo, hi), 'snow-gloss'),
   }
 }
 
@@ -466,17 +521,22 @@ const structures = (b: Builder): void => {
 
 // --- Plants, instanced. Each kind is a small vertex-colored mesh, unit size; the instance scales and turns it. ---
 
-const plantMesh = (device: pc.GraphicsDevice, kind: Kind): pc.Mesh => {
+export const buildPlantGeometry = (kind: Kind, winter?: Season): Builder => {
   const b = builder()
   if (kind === 'spruce') {
-    // Black spruce: a spindly trunk, short drooping tiers, a clump at the top.
+    // Black spruce: a spindly trunk, short drooping tiers, a clump at the top. In winter each bough tier carries
+    // a snow-loaded upper cap over frost-dulled needles so the trees sit in the deep-winter snowpack.
     box(b, 0, 0, 0, 0.12, 5.2, 0.12, '#3a2e24')
+    const snowCap = winter ? mix(rgb(winter.snow), rgb('#eef3f7'), 0.35) : undefined
     Array.from({ length: 7 }).forEach((_, i) => {
       const y = 0.6 + i * 0.62
       const r = 1.0 - i * 0.12
-      frustum(b, at(0, y, 0, i * 0.7), r, 0.7, r, mix(rgb('#38462e'), rgb('#455539'), (i % 3) / 2), 0.15, 1.3)
+      const needle = mix(rgb('#38462e'), rgb('#455539'), (i % 3) / 2)
+      frustum(b, at(0, y, 0, i * 0.7), r, 0.7, r, winter ? mix(needle, rgb(winter.snow), 0.18) : needle, 0.15, 1.3)
+      if (snowCap) frustum(b, at(0, y + 0.32, 0, i * 0.7), r * 0.72, 0.36, r * 0.72, snowCap, 0.18, 0.92)
     })
-    frustum(b, at(0, 4.9, 0), 0.45, 0.6, 0.45, rgb('#2a3622'), 0.2)
+    frustum(b, at(0, 4.9, 0), 0.45, 0.6, 0.45, winter ? mix(rgb('#2a3622'), rgb(winter.snow), 0.25) : rgb('#2a3622'), 0.2)
+    if (snowCap) frustum(b, at(0, 5.18, 0), 0.34, 0.32, 0.34, snowCap, 0.2, 0.92)
   } else if (kind === 'willow' || kind === 'alder') {
     const tall = kind === 'alder' ? 2.6 : 1.6
     const leaf = kind === 'alder' ? ['#36462a', '#3e4e30'] : ['#43562e', '#4c6036']
@@ -501,8 +561,10 @@ const plantMesh = (device: pc.GraphicsDevice, kind: Kind): pc.Mesh => {
       box(b, Math.cos(a) * 0.12, 0.15, Math.sin(a) * 0.12, 0.03, 0.32, 0.12, i % 2 ? '#716e42' : '#615f37', a, 0.5)
     })
   }
-  return toMesh(device, b, true)
+  return b
 }
+
+const plantMesh = (device: pc.GraphicsDevice, kind: Kind, winter?: Season): pc.Mesh => toMesh(device, buildPlantGeometry(kind, winter), true)
 
 type Instanced = Readonly<{ kind: Kind; plants: readonly Plant[]; data: Float32Array; vb: pc.VertexBuffer; swaying: boolean }>
 
@@ -512,13 +574,13 @@ const writePlant = (data: Float32Array, i: number, p: Plant, lean: readonly [num
   data.set(m.data, i * 16)
 }
 
-const instanced = (device: pc.GraphicsDevice, root: pc.Entity, kind: Kind, material: pc.Material): Instanced => {
+const instanced = (device: pc.GraphicsDevice, root: pc.Entity, kind: Kind, material: pc.Material, winter?: Season): Instanced => {
   const list = plants[kind]
   const data = new Float32Array(list.length * 16)
   const [m, q, s, v] = [new pc.Mat4(), new pc.Quat(), new pc.Vec3(), new pc.Vec3()]
   list.forEach((p, i) => writePlant(data, i, p, [0, 0], m, q, s, v))
   const vb = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), list.length, { usage: pc.BUFFER_DYNAMIC, data })
-  const mi = new pc.MeshInstance(plantMesh(device, kind), material)
+  const mi = new pc.MeshInstance(plantMesh(device, kind, winter), material)
   mi.setInstancing(vb, false)
   const e = new pc.Entity(kind)
   e.addComponent('render', { meshInstances: [mi], castShadows: kind !== 'tussock', receiveShadows: true })
@@ -658,15 +720,25 @@ export const buildCamp = (app: pc.Application, root: pc.Entity, base: string, wi
   }
   const textures: pc.Texture[] = []
 
-  const cobble = cobbleMaps(device)
+  const groundSpec = terrainMaterialSpec(winter)
+  const groundPbr = groundSpec.kind === 'snow' ? snowMaps(device) : cobbleMaps(device)
   const surface = surfaceMaps(device)
   const creekPbr = waterMaps(device, Boolean(winter))
-  textures.push(cobble.albedo, cobble.normal, cobble.gloss, surface.normal, surface.gloss, creekPbr.normal, creekPbr.gloss)
+  textures.push(groundPbr.albedo, groundPbr.normal, groundPbr.gloss, surface.normal, surface.gloss, creekPbr.normal, creekPbr.gloss)
 
   const ground = meshEntity(
     'terrain',
     terrain(device, winter),
-    keep(vertexMaterial({ map: cobble.albedo, normal: cobble.normal, glossMap: cobble.gloss, bumpiness: 0.45, gloss: 0.34, tiling: 1 })),
+    keep(
+      vertexMaterial({
+        map: groundPbr.albedo,
+        normal: groundPbr.normal,
+        glossMap: groundPbr.gloss,
+        bumpiness: groundSpec.bumpiness,
+        gloss: groundSpec.gloss,
+        tiling: 1,
+      }),
+    ),
     { cast: false, receive: true },
   )
   root.addChild(ground)
@@ -704,7 +776,7 @@ export const buildCamp = (app: pc.Application, root: pc.Entity, base: string, wi
   const leaf = keep(vertexMaterial({ normal: surface.normal, glossMap: surface.gloss, bumpiness: 0.25, gloss: 0.22, twoSided: true }))
   // In winter the willow, alder, fireweed and tussocks are bare and under the snow: only the spruce stand out of it.
   const kinds: readonly Kind[] = winter ? ['spruce'] : ['spruce', 'willow', 'alder', 'fireweed', 'tussock']
-  const groves = kinds.map((k) => instanced(device, root, k, leaf))
+  const groves = kinds.map((k) => instanced(device, root, k, leaf, winter))
   const haze = winter ? undefined : specks(device, root, campMat)
 
   // What moves when Owen hides: the loose floorboard behind the stove, the cache's hatch, the trenching tool.

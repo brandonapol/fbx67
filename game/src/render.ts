@@ -26,8 +26,9 @@ import type { CampView } from './campView.ts'
 import { buildCamp } from './campView.ts'
 import type { IceJamView } from './iceJamView.ts'
 import { buildIceJam } from './iceJamView.ts'
-import { DUSK_STEPS, SEASON as CAMP_WINTER, lightSpent } from './owensCamp.ts'
+import { DUSK_STEPS, PLANE_EXHAUST, SEASON as CAMP_WINTER, lightSpent } from './owensCamp.ts'
 import { EMBERS, EMBER_SIZE, GLOW_HEIGHT, GLOW_RANGE, emberAt, firelight } from './fireGlow.ts'
+import { CRUISER_EXHAUST } from './officerStop.ts'
 import type { DrawPrimitive, SkisView, SkylineView, SpotterPlaneView } from './skiView.ts'
 import { attachSkis, buildSkyline, buildSlope, buildSpotterPlane, skiPose } from './skiView.ts'
 import { gradeAt, terrainOf } from './skiing.ts'
@@ -298,18 +299,22 @@ export const addFigure = (root: pc.Entity, space: Space, f: Figure, cast: Cast):
   return e
 }
 
-// The fog of a breath: soft ragged puffs that face the camera, off until a survival run draws them. The texture is a few
-// lobes (center and radius, in the texture's width) run together.
+// Soft ragged multi-lobe vapor alpha texture shared by cold breath and vehicle exhaust plumes.
 const BREATH_TEX = 64
 const LOBES = [[0.5, 0.52, 0.3], [0.34, 0.42, 0.22], [0.66, 0.38, 0.2], [0.6, 0.66, 0.24], [0.36, 0.68, 0.18], [0.76, 0.56, 0.14]] as const
-const buildBreath = (app: pc.Application): readonly Readonly<{ e: pc.Entity; m: pc.StandardMaterial }>[] => {
+
+const softVaporTexture = (device: pc.GraphicsDevice): pc.Texture => {
   const n = BREATH_TEX
   const px = new Uint8Array(n * n * 4).map((_, i) => {
     const [x, y] = [((Math.floor(i / 4) % n) + 0.5) / n, (Math.floor(i / 4 / n) + 0.5) / n]
     return i % 4 < 3 ? 255 : Math.round(255 * Math.min(1, LOBES.reduce((sum, [lx, ly, r]) => sum + 0.5 * Math.max(0, 1 - Math.hypot(x - lx, y - ly) / r), 0)))
   })
-  const soft = new pc.Texture(app.graphicsDevice, { name: 'breath', width: n, height: n, format: pc.PIXELFORMAT_RGBA8, mipmaps: false, levels: [px] })
-  return Array.from({ length: PUFFS }, () => {
+  return new pc.Texture(device, { name: 'vapor', width: n, height: n, format: pc.PIXELFORMAT_RGBA8, mipmaps: false, levels: [px] })
+}
+
+// The fog of a breath: soft ragged puffs that face the camera, off until a survival run draws them.
+const buildBreath = (app: pc.Application, soft: pc.Texture): readonly Readonly<{ e: pc.Entity; m: pc.StandardMaterial }>[] =>
+  Array.from({ length: PUFFS }, () => {
     const m = material('#eef3f8', { opacity: 0, unlit: true })
     m.opacityMap = soft
     m.opacityMapChannel = 'a'
@@ -321,7 +326,184 @@ const buildBreath = (app: pc.Application): readonly Readonly<{ e: pc.Entity; m: 
     app.root.addChild(e)
     return { e, m }
   })
+
+// --- Rain streaks: slender, low-opacity, wind-angled instanced quads (1 draw call for all 220 streaks). ---
+
+export const RAIN_STYLE = {
+  count: 220,
+  width: 0.008,
+  length: 0.62,
+  color: '#c4d2e0',
+  opacity: 0.24,
+  tiltDeg: 11,
+  fallSpeed: 12,
+  windX: 2.3,
+  spanX: 24,
+  spanZ: 18,
+  ceiling: 9,
+} as const
+
+export type RainDrop = { x: number; y: number; z: number; scale: number; speed: number }
+
+export const initRainDrops = (count: number = RAIN_STYLE.count): RainDrop[] =>
+  Array.from({ length: count }, (_, i) => ({
+    x: ((i * 7.31) % RAIN_STYLE.spanX) - RAIN_STYLE.spanX / 2,
+    y: (i * 3.7) % RAIN_STYLE.ceiling,
+    z: ((i * 5.17) % RAIN_STYLE.spanZ) - RAIN_STYLE.spanZ / 2,
+    scale: 0.85 + ((i * 19) % 10) * 0.03,
+    speed: 0.9 + ((i * 13) % 7) * 0.035,
+  }))
+
+export const stepRainDrop = (d: Readonly<RainDrop>, dt: number, reducedMotion = false): RainDrop => {
+  if (reducedMotion || dt <= 0) return { ...d }
+  const halfX = RAIN_STYLE.spanX / 2
+  let y = d.y - dt * RAIN_STYLE.fallSpeed * d.speed
+  let x = d.x + dt * RAIN_STYLE.windX * d.speed
+  while (y < 0) y += RAIN_STYLE.ceiling
+  while (x > halfX) x -= RAIN_STYLE.spanX
+  while (x < -halfX) x += RAIN_STYLE.spanX
+  return { ...d, x, y }
 }
+
+export const createRainMaterial = (): pc.StandardMaterial => {
+  const m = material(RAIN_STYLE.color, { opacity: RAIN_STYLE.opacity, unlit: true })
+  m.gloss = 0.05
+  m.cull = pc.CULLFACE_NONE
+  m.update()
+  return m
+}
+
+const buildRainMesh = (device: pc.GraphicsDevice): pc.Mesh => {
+  const hw = RAIN_STYLE.width / 2
+  const hh = RAIN_STYLE.length / 2
+  // Two crossed vertical quads so every streak reads as a thin translucent line from any viewing azimuth.
+  const positions = [
+    -hw, -hh, 0, hw, -hh, 0, hw, hh, 0, -hw, hh, 0,
+    0, -hh, -hw, 0, -hh, hw, 0, hh, hw, 0, hh, -hw,
+  ]
+  const normals = [
+    0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1,
+    1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0,
+  ]
+  const indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]
+  const mesh = new pc.Mesh(device)
+  mesh.setPositions(positions)
+  mesh.setNormals(normals)
+  mesh.setIndices(indices)
+  mesh.update()
+  return mesh
+}
+
+type RainView = Readonly<{
+  drops: RainDrop[]
+  data: Float32Array
+  vb: pc.VertexBuffer
+  mesh: pc.Mesh
+  dispose: () => void
+}>
+
+const writeRain = (rain: RainView, m: pc.Mat4, q: pc.Quat, s: pc.Vec3, v: pc.Vec3): void => {
+  // Tilt along the fall direction (+windX, -fallSpeed) so streaks slant with the wind.
+  q.setFromEulerAngles(0, 0, -RAIN_STYLE.tiltDeg)
+  rain.drops.forEach((d, i) => {
+    m.setTRS(v.set(d.x, d.y, d.z), q, s.set(1, d.scale, 1))
+    rain.data.set(m.data, i * 16)
+  })
+  rain.vb.setData(rain.data)
+}
+
+const buildRain = (device: pc.GraphicsDevice, parent: pc.Entity): RainView => {
+  const drops = initRainDrops()
+  const data = new Float32Array(drops.length * 16)
+  const vb = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), drops.length, { usage: pc.BUFFER_DYNAMIC, data })
+  const mesh = buildRainMesh(device)
+  const mat = createRainMaterial()
+  const mi = new pc.MeshInstance(mesh, mat)
+  mi.setInstancing(vb, false)
+  const e = new pc.Entity('rain-streaks')
+  e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false })
+  parent.addChild(e)
+  const view: RainView = {
+    drops,
+    data,
+    vb,
+    mesh,
+    dispose: () => {
+      vb.destroy()
+      mesh.destroy()
+    },
+  }
+  writeRain(view, new pc.Mat4(), new pc.Quat(), new pc.Vec3(), new pc.Vec3())
+  return view
+}
+
+// --- Cold vehicle exhaust plumes: soft layered rising vapor puffs replacing static cylinders. ---
+
+export type ExhaustSource = Readonly<{
+  at: readonly [number, number, number]
+  drift: readonly [number, number, number]
+  scale?: number
+}>
+
+export type ExhaustPuff = Readonly<{
+  x: number
+  y: number
+  z: number
+  size: number
+  alpha: number
+  spin: number
+}>
+
+export const EXHAUST_PUFFS = 6
+export const EXHAUST_CYCLE = 2.8
+
+export const exhaustSourcesFor = (id: Space['id']): readonly ExhaustSource[] =>
+  id === 'street' ? [CRUISER_EXHAUST] : id === 'owensCamp' ? [PLANE_EXHAUST] : []
+
+// Layered billowing exhaust puffs for an idling engine in sub-zero air: staggered along a continuous rise-and-expand
+// cycle so the plume reads as soft rising vapor. Under reduced motion the puffs hold steady in a softer fixed trail.
+export const exhaustAt = (src: ExhaustSource, t: number, reducedMotion = false): readonly ExhaustPuff[] => {
+  const s = src.scale ?? 1
+  const [ox, oy, oz] = src.at
+  const [dx, dy, dz] = src.drift
+  return Array.from({ length: EXHAUST_PUFFS }, (_, i) => {
+    const phase = reducedMotion ? (i + 0.5) / EXHAUST_PUFFS : (((t / EXHAUST_CYCLE + i / EXHAUST_PUFFS) % 1) + 1) % 1
+    const sway = Math.sin(phase * Math.PI * 2 + i * 1.7) * 0.08 * phase * s
+    const rise = phase ** 0.85
+    const fadeIn = Math.min(1, phase / 0.16)
+    const fadeOut = (1 - phase) ** 1.35
+    const alpha = 0.44 * fadeIn * fadeOut * (reducedMotion ? 0.72 : 1)
+    return {
+      x: ox + dx * phase * s + sway,
+      y: oy + dy * rise * s,
+      z: oz + dz * phase * s - sway * 0.6,
+      size: (0.2 + 0.62 * phase) * s,
+      alpha,
+      spin: i * 67 + (reducedMotion ? 0 : phase * 40),
+    }
+  })
+}
+
+type ExhaustPlume = Readonly<{
+  src: ExhaustSource
+  puffs: readonly Readonly<{ e: pc.Entity; m: pc.StandardMaterial }>[]
+}>
+
+const buildExhaust = (root: pc.Entity, sources: readonly ExhaustSource[], soft: pc.Texture): readonly ExhaustPlume[] =>
+  sources.map((src, si) => ({
+    src,
+    puffs: Array.from({ length: EXHAUST_PUFFS }, (_, pi) => {
+      const m = material('#dfe6ec', { opacity: 0, unlit: true })
+      m.opacityMap = soft
+      m.opacityMapChannel = 'a'
+      m.update()
+      const e = new pc.Entity(`exhaust-${si}-${pi}`)
+      e.addComponent('render', { type: 'plane', castShadows: false, receiveShadows: false })
+      if (e.render) e.render.material = m
+      root.addChild(e)
+      return { e, m }
+    }),
+  }))
 
 // The sky cubemap's face size: big enough that the sun's halo is a smooth gradient, small enough to build per space.
 const SKY_FACE = 128
@@ -454,9 +636,11 @@ type Built = Readonly<{
   winterOptics?: WinterOpticsView
   // The breakup river & ice jam's painterly ice pans, flowing lead, slabs, snags and fuse ember (iceJamView.ts).
   iceJam?: IceJamView
-  rain: readonly pc.Entity[]
+  rain?: RainView
   // The rain falls in a box that goes where the player goes, so it is overhead anywhere in a town-sized space.
   rainRoot: pc.Entity
+  // Layered rising exhaust vapor plumes for idling vehicles in sub-zero spaces.
+  exhaust: readonly ExhaustPlume[]
   // The skiff in the flood, which carries the hooded man and, once he climbs in, Owen; Eli's riverboat to the cabin.
   boat?: pc.Entity
   // Curly's floatplane: moored at the float downtown, and on the flight north over town and down at the camp.
@@ -594,7 +778,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   lamp.addComponent('light', { type: 'omni', castShadows: false })
   app.root.addChild(lamp)
 
-  const breath = buildBreath(app)
+  const vaporTex = softVaporTexture(app.graphicsDevice)
+  const breath = buildBreath(app, vaporTex)
 
   pc.basisInitialize(basisConfig(base))
 
@@ -822,14 +1007,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const winterOptics = buildWinterOptics(app, root, skylineLayer, space, t, l, spaceProps)
     const rainRoot = new pc.Entity('rain')
     root.addChild(rainRoot)
-    const rain = l.rain
-      ? Array.from({ length: 220 }, (_, i) => {
-          const r = primitive(rainRoot, 'box', '#c8d0da', [((i * 7.31) % 24) - 12, (i * 3.7) % 9, ((i * 5.17) % 18) - 9], [0.02, 0.5, 0.02], {
-            shadows: false,
-          })
-          return r
-        })
-      : []
+    const rain = l.rain ? buildRain(app.graphicsDevice, rainRoot) : undefined
+    const exhaust = buildExhaust(root, exhaustSourcesFor(space.id), vaporTex)
     const smoke = chimneysFor(space.id, t.season).flatMap((ch) =>
       Array.from({ length: SMOKE_PUFFS_PER_CHIMNEY }, (_, idx) => {
         const s = new pc.Entity(`smoke-${ch.id}-${idx}`)
@@ -841,7 +1020,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     )
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, labMen, custodian, breath: l.breath, smoke, fight }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, exhaust, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, labMen, custodian, breath: l.breath, smoke, fight }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -857,6 +1036,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     b.camp?.dispose()
     b.winterOptics?.dispose()
     b.iceJam?.dispose()
+    b.rain?.dispose()
     b.root.destroy()
     mats.forEach((m) => m.destroy())
   }
@@ -892,6 +1072,26 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       e.setLocalScale(p.size, 1, p.size)
       m.opacity = p.alpha
       m.update()
+    })
+  }
+
+  const [rainMat, rainQuat, rainScale, rainPos] = [new pc.Mat4(), new pc.Quat(), new pc.Vec3(), new pc.Vec3()]
+
+  const syncExhaust = (plumes: readonly ExhaustPlume[], t: number, reducedMotion: boolean): void => {
+    plumes.forEach(({ src, puffs }) => {
+      const states = exhaustAt(src, t, reducedMotion)
+      puffs.forEach(({ e, m }, i) => {
+        const p = states[i]
+        e.enabled = p !== undefined && p.alpha > 0.005
+        if (!p || !e.enabled) return
+        e.setLocalPosition(p.x, p.y, p.z)
+        e.setRotation(camera.getRotation())
+        e.rotateLocal(90, 0, 0)
+        e.rotateLocal(0, p.spin, 0)
+        e.setLocalScale(p.size, 1, p.size)
+        m.opacity = p.alpha
+        m.update()
+      })
     })
   }
 
@@ -1064,11 +1264,10 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     b.toggles.forEach(([e, w]) => {
       e.enabled = shows(g, w)
     })
-    b.rain.forEach((r) => {
-      const p = r.getLocalPosition()
-      const y = p.y - dt * 11
-      r.setLocalPosition(p.x, y < 0 ? 9 : y, p.z)
-    })
+    if (b.rain && !reduced) {
+      for (let i = 0; i < b.rain.drops.length; i++) b.rain.drops[i] = stepRainDrop(b.rain.drops[i]!, dt, false)
+      writeRain(b.rain, rainMat, rainQuat, rainScale, rainPos)
+    }
     const bp = b.breath && inWorld(g) ? breathPuff(g.t, g.pos, g.facing, footY(g) + playerBody(g).eye) : undefined
     breathEntity.enabled = bp !== undefined
     if (bp) {
@@ -1098,6 +1297,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       syncCeilings(b, cam.eye)
     }
     breathe(g, cold, player)
+    syncExhaust(b.exhaust, g.t, reduced)
   }
 
   const groundAt = (x: number, y: number): Readonly<{ x: number; z: number }> | undefined => {

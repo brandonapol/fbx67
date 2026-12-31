@@ -52,6 +52,13 @@ export const DRIFTS: readonly Box[] = [
   { x: TENT.x + TENT.w / 2 + 0.3, z: TENT.z - 0.6, w: 0.6, d: 2.0 },
 ]
 
+// Jake's plane idling on the frozen creek: cowling exhaust drawn as a rising vapor plume in render.ts.
+export const PLANE_EXHAUST = {
+  at: [PLANE.x + 0.4, 0.85, PLANE.z - 3.0] as const,
+  drift: [0.35, 1.55, 0.55] as const,
+  scale: 1.15,
+} as const
+
 // The winter over the camp, on top of the prologue's props. The kicked-over stove and the plane on the ice stop Lucy;
 // the rest is cover.
 export const winter: readonly Prop[] = [
@@ -68,7 +75,8 @@ export const winter: readonly Prop[] = [
   ...CRATES.map((c, i): Prop => ({ box: { x: c.at.x - 0.7, z: c.at.z + 0.3 * (i - 1), w: 0.6, d: 0.04 }, h: 0.02, color: '#7a6248', flat: true })),
   { box: { x: 7.3, z: -0.7, w: 0.5, d: 0.35 }, h: 0.05, color: '#c9c0a8', flat: true },
   { box: { x: 7.9, z: -0.3, w: 0.3, d: 0.4 }, h: 0.05, color: '#8a7c5a', flat: true },
-  // Jake's plane on the ice: on winter skis, high braced wing, cowling exhaust smoking in the cold.
+  // Jake's plane on the ice: on winter skis, high braced wing; cowling exhaust is drawn as a rising vapor plume in
+  // render.ts (PLANE_EXHAUST).
   ...placeProps(
     bushSkiPlane({
       cabinFloor: 0.45,
@@ -79,7 +87,6 @@ export const winter: readonly Prop[] = [
       skiY: -0.1,
       skiTrackHalf: 0.7,
       skiZ: 0.4,
-      exhaust: true,
     }),
     PLANE,
     'north',

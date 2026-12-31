@@ -858,7 +858,7 @@ const offGame = (dt: number): void => {
   const turn = reduce ? 0 : TITLE_TURN * dt
   const next = follow(live.rig, spaces[g.space], g.pos, g.facing, { yaw: turn, pitch: 0 }, dt, 0, playerBody(g).eye + footY(g), undefined)
   live.rig = next.rig
-  view.sync(g, dt, next.pose)
+  view.sync(g, dt, next.pose, undefined, access().reduced)
   syncCold(overlayOf(g, access()))
 }
 
