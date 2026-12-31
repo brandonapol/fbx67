@@ -9,7 +9,8 @@ import { spaces } from './levels.ts'
 import { spawnAt, yawOf } from './downtown.ts'
 import { start } from './prologue.ts'
 import { vec } from './world.ts'
-import { clipIds, coreCastIds } from './cast.ts'
+import type { Season } from '../../text-game/src/story.ts'
+import { clipIds, coreCastIds, extraRigs } from './cast.ts'
 import { replayPath } from './start.ts'
 
 // The frame around the game (issue #51): title, loading, pause, the objective line and the journal. Pure: main.ts and
@@ -246,9 +247,10 @@ export const fallbackPromptBottom = (helpShown: boolean, helpHeight: number, hel
 
 // --- Loading: the cast streams in as one model and one file per clip each; the bar fills as those files arrive.
 
-export const castFiles = coreCastIds.length * (1 + clipIds.length)
+// How many a game opening in a season waits for: the core cast, and in the cold their winter clothes.
+export const castFiles = (season: Season): number => (coreCastIds.length + extraRigs(season).length) * (1 + clipIds.length)
 
-export const loadShare = (done: number, total: number = castFiles): number => (total <= 0 ? 1 : Math.min(1, Math.max(0, done / total)))
+export const loadShare = (done: number, total: number): number => (total <= 0 ? 1 : Math.min(1, Math.max(0, done / total)))
 
 export const isCastFile = (url: string): boolean => /\/characters\/.*\.glb(\?|$)/.test(url)
 

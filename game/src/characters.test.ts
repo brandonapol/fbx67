@@ -1,14 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import * as pc from 'playcanvas'
-import { castIds, clipIds, clipUrl, coreCastIds, modelUrl } from './cast.ts'
-import type { ClipId } from './cast.ts'
+import type { CastId, ClipId, RigId } from './cast.ts'
+import { castIds, clipIds, clipUrl, coreCastIds, modelUrl, rigIds, winterRigs } from './cast.ts'
 import { blendTime, crossfade } from './characters.ts'
 import type { AnimLike } from './probe.ts'
 import { freezeAnims } from './probe.ts'
 
-// Loading the cast needs a browser, so loadCast is not run here. What it consumes is data: every cast member loads one model and one clip per clip id, from the urls cast.ts builds. A
+// Loading the cast needs a browser, so loadCast is not run here. What it consumes is data: every rig, winter clothes
+// included, loads one model and one clip per clip id, from the urls cast.ts builds. A
 // missing file would fail the whole cast load at startup, so the files are checked on disk.
 
 const PUBLIC = new URL('../public/', import.meta.url)
@@ -21,16 +22,48 @@ test('core cast is a subset of castIds, and the Act 2-4 cast is present', () => 
   )
 })
 
-test('every cast member has a model and every clip file the loader asks for', () => {
-  castIds.forEach((who) => {
-    assert.ok(onDisk(modelUrl('/', who)), modelUrl('/', who))
-    clipIds.forEach((clip) => assert.ok(onDisk(clipUrl('/', who, clip)), clipUrl('/', who, clip)))
+test('every rig has a model and every clip file the loader asks for', () => {
+  rigIds.forEach((rig) => {
+    assert.ok(onDisk(modelUrl('/', rig)), modelUrl('/', rig))
+    clipIds.forEach((clip) => assert.ok(onDisk(clipUrl('/', rig, clip)), clipUrl('/', rig, clip)))
   })
 })
 
 test('model and clip urls are unique, so no two loads share an asset', () => {
-  const urls = castIds.flatMap((who) => [modelUrl('/', who), ...clipIds.map((c) => clipUrl('/', who, c))])
-  assert.equal(new Set(urls).size, castIds.length * (clipIds.length + 1))
+  const urls = rigIds.flatMap((rig) => [modelUrl('/', rig), ...clipIds.map((c) => clipUrl('/', rig, c))])
+  assert.equal(new Set(urls).size, rigIds.length * (clipIds.length + 1))
+})
+
+type Gltf = Readonly<{
+  nodes: readonly Readonly<{ name: string }>[]
+  skins?: readonly Readonly<{ joints: readonly number[] }>[]
+  animations?: readonly Readonly<{ channels: readonly Readonly<{ target: Readonly<{ node: number }> }>[] }>[]
+}>
+
+// The JSON chunk of a .glb: its length is at byte 12 and it starts at byte 20.
+const gltf = (url: string): Gltf => {
+  const b = readFileSync(new URL(url.replace(/^\//, ''), PUBLIC))
+  return JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))) as Gltf
+}
+
+const joints = (rig: RigId): readonly string[] => {
+  const g = gltf(modelUrl('/', rig))
+  return (g.skins ?? []).flatMap((s) => s.joints.map((j) => g.nodes[j].name)).sort()
+}
+
+// So the shared clips, and anything hung on a bone (Wade's sling, #220), work the same whichever clothes are on.
+test('a winter rig has the same skeleton as its summer one, and every clip moves only bones it has', () => {
+  ;(Object.entries(winterRigs) as [CastId, RigId][]).forEach(([who, rig]) => {
+    const bones = joints(rig)
+    assert.ok(bones.length > 0, rig)
+    assert.deepEqual(bones, joints(who), rig)
+    clipIds.forEach((clip) => {
+      const g = gltf(clipUrl('/', rig, clip))
+      const moved = (g.animations ?? []).flatMap((a) => a.channels.map((c) => g.nodes[c.target.node].name))
+      assert.ok(moved.length > 0, `${rig} ${clip}`)
+      moved.forEach((n) => assert.ok(bones.includes(n), `${rig} ${clip} moves ${n}`))
+    })
+  })
 })
 
 test('every change of clip blends, quickest to a stop, and a first clip or reduced motion snaps', () => {

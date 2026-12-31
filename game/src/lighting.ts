@@ -354,6 +354,12 @@ const firstAt = (p: Place): State | undefined => datedScenes().find((x) => place
 // The nearest scene at or before this one, in play order, that has a clock: an undated scene is in its season.
 const lastDated = (s: State): State | undefined => datedScenes().findLast((x) => sceneIndex(x.scene) <= sceneIndex(s.scene))
 
+// The story's own season, wherever the player stands: an undated scene is in the last dated one's.
+export const storySeason = (s: State): LitSeason => {
+  const dated = lastDated(s)
+  return (dated && season(dated)) ?? 'summer'
+}
+
 // When a space is lit: the story's clock, and the season from it (docs/story-api.md, "Where, when and what next").
 // The season is always the story's: a scene with no clock is in the season of the last dated scene before it, and
 // takes the default sun. A space the story has left, with no path to read, is in the season of its place's first
@@ -361,10 +367,10 @@ const lastDated = (s: State): State | undefined => datedScenes().findLast((x) =>
 export const timeOf = (space: Space, s: State, path: readonly number[] = []): Time => {
   if (space.id === 'story') return { season: BACKDROP }
   const here = sceneHere(space, s, path)
-  const dated = here ? lastDated(here) : space.place && firstAt(space.place)
+  const shown = here ?? (space.place && firstAt(space.place))
   const at = here && clock(here)
   // An Act 4 space whose scenes have no clock yet lights in spring breakup daylight rather than winter's last clock.
-  const lit = at === undefined && space.act === 'Act 4: Breakup' ? 'breakup' : ((dated && season(dated)) ?? 'summer')
+  const lit: LitSeason = at === undefined && space.act === 'Act 4: Breakup' ? 'breakup' : shown ? storySeason(shown) : 'summer'
   return at === undefined ? { season: lit } : { season: lit, clock: at }
 }
 

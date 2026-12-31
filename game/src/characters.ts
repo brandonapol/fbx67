@@ -1,10 +1,15 @@
 import * as pc from 'playcanvas'
-import type { CastId, ClipId } from './cast.ts'
-import { clipIds, clipUrl, coreCastIds, modelUrl } from './cast.ts'
+import type { Season } from '../../text-game/src/story.ts'
+import type { CastId, ClipId, RigId } from './cast.ts'
+import { clipIds, clipUrl, coreCastIds, extraRigs, modelUrl, rigFor } from './cast.ts'
 import { loadContainer } from './props.ts'
 
 export type Cast = Readonly<{
-  spawn: (who: CastId) => pc.Entity
+  spawn: (rig: RigId) => pc.Entity
+  // Starts loading the season's clothes, once; safe to call every frame.
+  dress: (season: Season) => void
+  // The rig a cast member wears in a season, or their own until its clothes have loaded.
+  worn: (who: CastId, season: Season) => RigId
   play: (e: pc.Entity, clip: ClipId, rate: number) => void
   // Reduced motion (frontEnd.ts, reduced): clips change at once instead of blending.
   reduceMotion: (on: boolean) => void
@@ -33,10 +38,10 @@ export const crossfade = (anim: Player, from: ClipId | undefined, to: ClipId, ra
 
 type Loaded = Readonly<{ model: pc.Asset; clips: ReadonlyMap<ClipId, pc.AnimTrack> }>
 
-const loadOne = async (app: pc.Application, base: string, who: CastId): Promise<Loaded> => {
+const loadOne = async (app: pc.Application, base: string, rig: RigId): Promise<Loaded> => {
   const [model, ...clipAssets] = await Promise.all([
-    loadContainer(app, modelUrl(base, who)),
-    ...clipIds.map((clip) => loadContainer(app, clipUrl(base, who, clip))),
+    loadContainer(app, modelUrl(base, rig)),
+    ...clipIds.map((clip) => loadContainer(app, clipUrl(base, rig, clip))),
   ])
   const clips = new Map(
     clipIds.map((clip, i) => [clip, (clipAssets[i].resource as pc.ContainerResource).animations[0].resource as pc.AnimTrack] as const),
@@ -48,11 +53,12 @@ const playing = new WeakMap<pc.Entity, ClipId>()
 const wanted = new WeakMap<pc.Entity, Readonly<{ clip: ClipId; rate: number }>>()
 const destroyed = new WeakSet<pc.Entity>()
 
-export const loadCast = async (app: pc.Application, base: string): Promise<Cast> => {
-  // Preload the prologue's core cast at startup so the initial download stays within budget; later-act characters load
-  // on demand the first time a space spawns them.
-  const loaded = new Map<CastId, Loaded>(await Promise.all(coreCastIds.map(async (who) => [who, await loadOne(app, base, who)] as const)))
-  const pending = new Map<CastId, Promise<Loaded>>()
+export const loadCast = async (app: pc.Application, base: string, season: Season): Promise<Cast> => {
+  // Preload the prologue's core cast (and in the cold, its winter clothes) at startup so the initial download stays
+  // within budget; later-act characters load on demand the first time a space spawns them.
+  const loaded = new Map<RigId, Loaded>()
+  const pending = new Map<RigId, Promise<Loaded>>()
+  const asked = new Set<RigId>()
   const motion = { reduced: false }
 
   const attach = (root: pc.Entity, l: Loaded): void => {
@@ -67,34 +73,55 @@ export const loadCast = async (app: pc.Application, base: string): Promise<Cast>
     playing.set(root, want.clip)
   }
 
-  const ensure = (who: CastId): Promise<Loaded> => {
-    const have = loaded.get(who)
+  const ensure = (rig: RigId): Promise<Loaded> => {
+    const have = loaded.get(rig)
     if (have) return Promise.resolve(have)
-    const inflight = pending.get(who)
+    const inflight = pending.get(rig)
     if (inflight) return inflight
-    const job = loadOne(app, base, who).then(
+    const job = loadOne(app, base, rig).then(
       (l) => {
-        loaded.set(who, l)
-        pending.delete(who)
+        loaded.set(rig, l)
+        pending.delete(rig)
         return l
       },
       (err) => {
-        pending.delete(who)
+        pending.delete(rig)
         throw err
       },
     )
-    pending.set(who, job)
+    pending.set(rig, job)
     return job
   }
 
-  const spawn = (who: CastId): pc.Entity => {
-    const root = new pc.Entity(who)
+  // A game that opens in the cold has its clothes from the first frame.
+  await Promise.all(
+    [...coreCastIds, ...extraRigs(season)].map((rig) => {
+      asked.add(rig)
+      return ensure(rig)
+    }),
+  )
+
+  const dress = (s: Season): void =>
+    extraRigs(s)
+      .filter((rig) => !asked.has(rig))
+      .forEach((rig) => {
+        asked.add(rig)
+        void ensure(rig).catch((e: unknown) => console.error(`${rig} did not load; keeping summer clothes`, e))
+      })
+
+  const worn = (who: CastId, s: Season): RigId => {
+    const rig = rigFor(who, s)
+    return loaded.has(rig) ? rig : who
+  }
+
+  const spawn = (rig: RigId): pc.Entity => {
+    const root = new pc.Entity(rig)
     root.tags.add('cast')
     root.once('destroy', () => destroyed.add(root))
     wanted.set(root, { clip: 'idle', rate: 1 })
-    const l = loaded.get(who)
+    const l = loaded.get(rig)
     if (l) attach(root, l)
-    else void ensure(who).then((got) => attach(root, got))
+    else void ensure(rig).then((got) => attach(root, got))
     return root
   }
 
@@ -114,5 +141,5 @@ export const loadCast = async (app: pc.Application, base: string): Promise<Cast>
     while (pending.size > 0) await Promise.all([...pending.values()])
   }
 
-  return { spawn, play, reduceMotion, ready }
+  return { spawn, play, dress, worn, reduceMotion, ready }
 }

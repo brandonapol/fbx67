@@ -203,9 +203,11 @@ test('fallback and low-anchored prompt clearance sits cleanly above #help when v
 })
 
 test('loading fills by the cast files that have arrived', () => {
-  assert.equal(loadShare(0), 0)
-  assert.equal(loadShare(castFiles), 1)
-  assert.equal(loadShare(castFiles * 2), 1)
+  const files = castFiles('summer')
+  assert.equal(loadShare(0, files), 0)
+  assert.equal(loadShare(files, files), 1)
+  assert.equal(loadShare(files * 2, files), 1)
+  assert.ok(castFiles('winter') > files, 'a game opening in the cold waits for the winter clothes too')
   assert.ok(isCastFile('http://x/fbx67/play/characters/anims/owen/walk.glb'))
   assert.ok(isCastFile('http://x/fbx67/play/characters/owen.glb'))
   assert.ok(!isCastFile('http://x/fbx67/play/props/crate.glb'))

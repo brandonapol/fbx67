@@ -72,7 +72,9 @@ Officer Tom Peter (`officer`) is flagged for consultant review alongside his con
 
 Wade (winter parka), `wadeWinter`: Higgsfield `image_to_3d`, job `a4e25813-90d0-4b3a-b76f-65d56559a222`, from reference image
 `fb3b3a92-4e0e-4d7d-8201-d9e7c8bcdab2`. Prompt: winter-parka Wade, A-pose, plain grey background. Retargeted with the
-shared clips like the rest of the cast. Nothing selects it by season yet; it is available as an asset only.
+shared clips like the rest of the cast. `winterRigs` in
+`game/src/cast.ts` puts him in it when the story's `season(state)` is freeze-up or winter (#214); it loads then, not at
+startup.
 
 Reference prompt pattern: "Character turnaround reference for 3D modeling, single figure, full body from head to
 boots, straight-on front view, symmetrical A-pose with arms angled about 45 degrees away from the body, hands open

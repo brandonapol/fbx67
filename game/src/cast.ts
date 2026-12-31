@@ -1,4 +1,4 @@
-import type { Pov } from '../../text-game/src/story.ts'
+import type { Pov, Season } from '../../text-game/src/story.ts'
 import { lucy } from './lucy.ts'
 
 export const coreCastIds = ['owen', 'curly', 'wade', 'hank'] as const
@@ -6,6 +6,27 @@ export const coreCastIds = ['owen', 'curly', 'wade', 'hank'] as const
 export const castIds = [...coreCastIds, 'jake', 'officer', 'dekker'] as const
 
 export type CastId = (typeof castIds)[number]
+
+// Who has a second rig for the cold: the same person, skeleton and clips, dressed for it. Anyone not here wears the one
+// rig they have all year. A new winter rig in game/assets/characters.json is one entry here.
+export const winterRigs = { wade: 'wadeWinter' } as const satisfies Partial<Record<CastId, string>>
+
+// A model and clip set on disk: a cast member, or one of them in winter clothes.
+export type RigId = CastId | (typeof winterRigs)[keyof typeof winterRigs]
+
+export const rigIds: readonly RigId[] = [...castIds, ...Object.values(winterRigs)]
+
+// Freeze-up and deep winter, Acts 2 and 3. The layers come off again at breakup.
+const COLD: readonly Season[] = ['freezeup', 'winter']
+
+const inWinter: Partial<Record<CastId, RigId>> = winterRigs
+
+// The rig a cast member wears in the story's season (season(state), through timeOf in lighting.ts).
+export const rigFor = (who: CastId, season: Season): RigId => (COLD.includes(season) ? inWinter[who] : undefined) ?? who
+
+// What a season's clothes add to the cast every game loads: nothing until the cold, so the summer acts never pay for it.
+export const extraRigs = (season: Season): readonly RigId[] =>
+  castIds.map((who) => rigFor(who, season)).filter((rig) => !(castIds as readonly RigId[]).includes(rig))
 
 export const clipIds = ['idle', 'walk', 'jog', 'run', 'sneak', 'sit', 'sitDrink', 'drink', 'talk', 'wave'] as const
 
@@ -48,9 +69,9 @@ export const playbackRate = (clip: ClipId, speed: number): number => {
   return clip === 'walk' || clip === 'sneak' ? clamp(0.5, 1.6, speed / authored) : clamp(0.7, 1.4, speed / authored)
 }
 
-export const clipUrl = (base: string, who: CastId, clip: ClipId): string => `${base}characters/anims/${who}/${clip}.glb`
+export const clipUrl = (base: string, rig: RigId, clip: ClipId): string => `${base}characters/anims/${rig}/${clip}.glb`
 
-export const modelUrl = (base: string, who: CastId): string => `${base}characters/${who}.glb`
+export const modelUrl = (base: string, rig: RigId): string => `${base}characters/${rig}.glb`
 
 // Who the player is, by the story's pov(state): the model and clip set, the camera's eye height (the pivot the arm
 // hangs from) and the footstep voice (tread: a pitch and a weight). Wade is nineteen, taller and lighter than Owen: a higher eye, a lighter, quicker

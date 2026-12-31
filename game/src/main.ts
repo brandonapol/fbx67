@@ -14,6 +14,7 @@ import type { Letter } from './letters.ts'
 import { sheet } from './letters.ts'
 import { renderLetter } from './letterView.ts'
 import { createView } from './render.ts'
+import { storySeason } from './lighting.ts'
 import { createAudio } from './audio.ts'
 import { cover, overheard } from './hotelBar.ts'
 import { mountSoundPanel } from './sound-panel.ts'
@@ -63,6 +64,7 @@ import {
   SAVE_KEY,
   TITLE_TURN,
   back,
+  castFiles,
   emptyLog,
   fallbackPromptBottom,
   firstScreen,
@@ -123,6 +125,10 @@ const knobEl = $('stick-knob')
 const helpEl = $('help')
 const subtitleEl = $('subtitle')
 
+const firstShown = firstScreen(window.location.hash, window.location.search)
+const first = firstShown === 'title' ? titleScene() : startFrom(window.location.hash, window.location.search)
+const opensIn = storySeason(first.story)
+
 // The front end (frontEnd.ts): its handler is filled in below, once the game exists; until then the loading bar is up.
 const onFront: { go: (a: FrontEndAction) => void } = { go: () => undefined }
 const front = mountFrontEnd((a) => onFront.go(a))
@@ -133,10 +139,10 @@ const watcher =
     ? undefined
     : new PerformanceObserver((list) => {
         arrived.n += list.getEntries().filter((e) => isCastFile(e.name)).length
-        front.loading(loadShare(arrived.n))
+        front.loading(loadShare(arrived.n, castFiles(opensIn)))
       })
 watcher?.observe({ type: 'resource', buffered: true })
-const view = await loadOrReport(() => createView(canvas, import.meta.env.BASE_URL), front.failed)
+const view = await loadOrReport(() => createView(canvas, import.meta.env.BASE_URL, opensIn), front.failed)
 const syncSigns = mountSigns(document.body)
 watcher?.disconnect()
 front.loading(undefined)
@@ -148,8 +154,6 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 type Drag = Readonly<{ id: number; origin: Stick; at: Stick }>
 
-const firstShown = firstScreen(window.location.hash, window.location.search)
-const first = firstShown === 'title' ? titleScene() : startFrom(window.location.hash, window.location.search)
 const savedAt = (): string | undefined => savedPath(store.read(SAVE_KEY))
 
 const live: {
