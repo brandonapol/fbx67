@@ -25,6 +25,8 @@ import { DUSK_STEPS, SEASON as CAMP_WINTER, lightSpent } from './owensCamp.ts'
 import { EMBERS, EMBER_SIZE, GLOW_HEIGHT, GLOW_RANGE, emberAt, firelight } from './fireGlow.ts'
 import type { SkylineView, SpotterPlaneView } from './skiView.ts'
 import { buildSkyline, buildSlope, buildSpotterPlane } from './skiView.ts'
+import type { WinterOpticsView } from './winterOpticsView.ts'
+import { buildWinterOptics } from './winterOpticsView.ts'
 import { boatIn } from './cabinRide.ts'
 import { CRUISER_HULL, LIGHT_BAR, TRUCK_HULL, barnetteAt, cruiserAt, lightColor, truckAt } from './roadsideStop.ts'
 import { closeUp } from './knot.ts'
@@ -336,6 +338,8 @@ type Built = Readonly<{
   skyline?: SkylineView
   // The bush spotter plane circling Lucy's stamped X during the Act 3 ski search (skiView.ts, spotterPlane.ts).
   spotter?: SpotterPlaneView
+  // Deep-winter atmospheric optics: sun dogs, 22° halo, light pillars, diamond dust, and spindrift (winterOptics.ts).
+  winterOptics?: WinterOpticsView
   rain: readonly pc.Entity[]
   // The rain falls in a box that goes where the player goes, so it is overhead anywhere in a town-sized space.
   rainRoot: pc.Entity
@@ -435,6 +439,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   layers.removeOpaque(skyboxLayer)
   layers.insertOpaque(skyboxLayer, 0)
   layers.insertOpaque(skylineLayer, 1)
+  layers.insertTransparent(skylineLayer, 2)
 
   const camera = new pc.Entity('camera')
   camera.addComponent('camera', {
@@ -628,6 +633,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       haloMat.opacity = halo.opacity
       haloMat.update()
     }
+    state.built?.winterOptics?.setLighting(l)
   }
 
   const build = (g: Game, t: Time): Built => {
@@ -637,7 +643,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     // The camp, summer or winter, draws its own ground (campView.ts); the search's is the slope's own shape (skiView.ts).
     if (space.id === 'search') buildSlope(app, root)
     else if (space.id !== 'camp' && space.id !== 'owensCamp') primitive(root, 'box', space.ground, [c.x, -0.05, c.z], [space.size.w + 40, 0.1, space.size.d + 40], { shadows: false })
-    const toggles = propsIn(space, t.season, t.clock).flatMap((p) => {
+    const spaceProps = propsIn(space, t.season, t.clock)
+    const toggles = spaceProps.flatMap((p) => {
       const e = addProp(root, p, bindMesh, bindTexture)
       return e && p.while ? [[e, p.while] as const] : []
     })
@@ -664,6 +671,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const spent = spentIn(g)
     const l = lightOf(g, t, spent)
     const skyline = space.id === 'search' ? buildSkyline(app, root, skylineLayer, l) : undefined
+    const winterOptics = buildWinterOptics(app, root, skylineLayer, space, t, l, spaceProps)
     const rainRoot = new pc.Entity('rain')
     root.addChild(rainRoot)
     const rain = l.rain
@@ -676,7 +684,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       : []
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -690,6 +698,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       (b.root.findComponents('render') as pc.RenderComponent[]).filter((r) => !isCast(r.entity)).flatMap((r) => r.meshInstances.flatMap((mi) => (mi.material ? [mi.material] : []))),
     )
     b.camp?.dispose()
+    b.winterOptics?.dispose()
     b.root.destroy()
     mats.forEach((m) => m.destroy())
   }
@@ -698,6 +707,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     camera.setPosition(shot.eye[0], shot.eye[1], shot.eye[2])
     camera.lookAt(shot.at[0], shot.at[1], shot.at[2])
     state.built?.skyline?.sync(shot.eye)
+    state.built?.winterOptics?.sync(shot.eye, 0, 0, state.reduced)
   }
 
   // The breath leaves the player's mouth: at the model's head, which leans and crouches with its clip, or under the eyes
@@ -882,6 +892,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       camera.setPosition(cam.eye[0], cam.eye[1], cam.eye[2])
       camera.lookAt(cam.target[0], cam.target[1], cam.target[2])
       b.skyline?.sync(cam.eye)
+      b.winterOptics?.sync(cam.eye, footY(g), g.t, state.reduced)
     }
     breathe(g, cold, player)
   }
