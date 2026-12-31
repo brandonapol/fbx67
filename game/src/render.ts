@@ -58,7 +58,7 @@ export type View = Readonly<{
   sync: (g: Game, dt: number, cam: Pose, cold?: Tells) => void
   pose: (shot: Shot | undefined) => void
   reset: () => void
-  // Resolves once every async prop mesh bound into the current space has attached (probe.ts waits before capturing).
+  // Resolves once every async prop mesh and prop texture bound into the current space has attached (probe.ts waits before capturing).
   ready: () => Promise<void>
   // The accessibility option that keeps Curly's sight cone on the ground at the survey camp (frontEnd.ts, Prefs).
   cone: (on: boolean) => void
@@ -530,9 +530,6 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     pendingProps.add(task)
     task.finally(() => pendingProps.delete(task)).catch(() => {})
   }
-  const ready = async (): Promise<void> => {
-    while (pendingProps.size > 0) await Promise.all([...pendingProps])
-  }
   // Cache loaded diffuse textures for textured props (framed photos, survey plats, painterly floor albedos).
   const textures = new Map<string, Promise<pc.Texture>>()
   const loadTexture = (path: string): Promise<pc.Texture> => {
@@ -547,16 +544,27 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     textures.set(path, p)
     return p
   }
+  const pendingTextures = new Set<Promise<void>>()
   const bindTexture = (mat: pc.StandardMaterial, path: string, tile?: readonly [number, number]): void => {
-    void loadTexture(path).then((tex) => {
-      if (tile) {
-        tex.addressU = pc.ADDRESS_REPEAT
-        tex.addressV = pc.ADDRESS_REPEAT
-        mat.diffuseMapTiling = new pc.Vec2(tile[0], tile[1])
-      }
-      mat.diffuseMap = tex
-      mat.update()
-    })
+    const p = loadTexture(path)
+      .then((tex) => {
+        if (tile) {
+          tex.addressU = pc.ADDRESS_REPEAT
+          tex.addressV = pc.ADDRESS_REPEAT
+          mat.diffuseMapTiling = new pc.Vec2(tile[0], tile[1])
+        }
+        mat.diffuseMap = tex
+        mat.update()
+      })
+      .finally(() => {
+        pendingTextures.delete(p)
+      })
+    pendingTextures.add(p)
+  }
+  const ready = async (): Promise<void> => {
+    while (pendingProps.size > 0 || pendingTextures.size > 0) {
+      await Promise.all([...pendingProps, ...pendingTextures])
+    }
   }
   // One entity per cast member the player has been; only the story's pov is in the world.
   const players = new Map<CastId, pc.Entity>()

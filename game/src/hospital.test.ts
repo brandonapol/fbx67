@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { replay } from '../../text-game/src/engine.ts'
 import { clock, menu, place } from '../../text-game/src/story.ts'
 import { seasonOn } from '../../text-game/src/queries.ts'
@@ -187,4 +188,17 @@ test("collision: the hospital's furniture is solid against the canvas, and Wade 
 test("Owen's cot stays bare of dressing, so the tarp is the only thing on it", () => {
   const onCot = (dressing.flood ?? []).filter((p) => (p.y ?? 0) >= 0.42 && hits(OWEN_COT_AT, p.box, 0.9))
   assert.deepEqual(onCot, [])
+})
+
+test('every texture referenced by the help tent exists under game/public/', () => {
+  const all = [...tent.props, ...Object.values(dressing).flat()]
+  const textured = all.filter((p) => p.texture !== undefined)
+  assert.ok(textured.length >= 7, `expected canvas walls, flap, plank floor, and duckboards to be textured; got ${textured.length}`)
+  const paths = new Set(textured.map((p) => p.texture))
+  assert.ok(paths.has('textures/help-tent-canvas-albedo.webp'), 'canvas texture is wired')
+  assert.ok(paths.has('textures/wood-floor-albedo.webp'), 'wood floor texture is wired')
+  for (const p of textured) {
+    const file = new URL(`../public/${p.texture}`, import.meta.url)
+    assert.ok(existsSync(file), `missing texture ${p.texture}`)
+  }
 })

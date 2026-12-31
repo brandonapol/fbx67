@@ -114,7 +114,7 @@ const page = () => {
   const g = globalThis as unknown as Record<string, unknown>
   g.document = { head: { append: () => {} }, body: { dataset: {} }, createElement: () => ({}) }
   g.window = {}
-  const view = { app, pose: () => {}, reset: () => {} } as unknown as View
+  const view = { app, pose: () => {}, reset: () => {}, ready: () => Promise.resolve() } as unknown as View
   return { app, view, emit: (e: string) => [...(handlers[e] ?? [])].forEach((h) => h()) }
 }
 
@@ -179,7 +179,7 @@ test('the brawl pose holds the Silver Pan at the barfight’s peak: all ten figh
   assert.deepEqual(posed(pan, poses.pan!).brawl, undefined, 'the Pan’s own pose stays before the shove')
 })
 
-test('capture waits for view.ready() before rendering its settled frames so async prop meshes cannot race the shot', async () => {
+test('capture waits for view.ready() before rendering its settled frames so async prop meshes and textures cannot race the shot', async () => {
   const { view, emit } = page()
   let resolveReady!: () => void
   const gate = new Promise<void>((r) => {
@@ -228,7 +228,7 @@ test('capture waits for view.ready() before rendering its settled frames so asyn
 
   for (let i = 0; i < 5; i++) await step()
   assert.equal(readyCalls, 1, 'capture asks view.ready() after the rebuild frame')
-  assert.equal(captured, false, 'capture does not resolve while async prop meshes are still loading')
+  assert.equal(captured, false, 'capture does not resolve while async prop meshes or textures are still loading')
 
   resolveReady()
   await new Promise((r) => setImmediate(r))
