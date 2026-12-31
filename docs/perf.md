@@ -53,11 +53,12 @@ to Act 4's first scene, every choice the first, with the steps `game/smoke/act3P
 dig has a space, `owensCamp` (the prologue's camp in winter, `game/src/owensCamp.ts`), which the run digs at the stove
 and, where Owen hid his notes elsewhere, at the spot his letter names. The crash
 and the long night have a space, `wreck` (the hillside, `game/src/engineOut.ts`), where the run plays the crash out and
-the night as its live panel (`game/src/survivalPlay.ts`), Lucy walking between its places; the ski search has one,
+the night as its live panel (`game/src/survivalPlay.ts`), Lucy walking between its places, and later walks Wade in to
+his fall and waits out the splint (`game/src/brokenArm.ts`); the ski search has one,
 `search` (the slope, `game/src/skiing.ts`), which the run skis by the ridge; Lucy's confession has two, `tollivers`
 (where each rash plan was headed) and `winterKitchen`, and walking away and turning on her one each, `barracks` and
 `post` (`game/src/confession.ts`); the rest of the act plays as panels over
-`story`, Wade at the wreck and the rash plans as their mission menus. Its beats are the story's places: at the first scene at each
+`story`, the rash plans as their mission menu. Its beats are the story's places: at the first scene at each
 place it captures the frame of the space it plays in, in each moral-weather band, into `game/smoke/baselines/act3/`.
 It then visits each Act 3 space (`owensCamp`, `wreck`, `search`, `tollivers`, `winterKitchen`, `barracks`, `post`) from the Act 3 start, samples it and captures its frame in each band, and
 fails on it with no frames or no row below. The prologue run samples `search` from the `a3_ski_down` start, Wade on skis on the ridge,

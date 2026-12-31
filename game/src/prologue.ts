@@ -71,7 +71,9 @@ import { confessing, confessionEntry, confessionSpot, isConfessionSpace } from '
 import { OPEN_FOLDER, folderPanel, leafOf } from './folder.ts'
 import { act4TownBack, act4TownSpot, isAct4TownSpace } from './act4Town.ts'
 import type { Wreck, WreckLook } from './wreck.ts'
-import { CLUE_DETAIL, JAKE_SPOT, WADE_FACING, WADE_SPAWN, allExamined, atFall, examine, examining, freshWreck, isClue, wreckSpot } from './wreck.ts'
+import { CLUE_DETAIL, JAKE_SPOT, WADE_FACING, WADE_SPAWN, allExamined, examine, freshWreck, isClue, wreckSpot } from './wreck.ts'
+import type { Arm } from './brokenArm.ts'
+import { COME_IN, COME_IN_FACING, REACH, afterFall, armSpot, atFall, atWreck, playing, skipSpot as skipArm, stanceOf, timeOf } from './brokenArm.ts'
 
 import { lightingFor } from './lighting.ts'
 import type { Body, ClipId, Motion } from './cast.ts'
@@ -174,6 +176,9 @@ export type Game = Readonly<{
   folder?: number
   // Wade's morning at the wreck (wreck.ts): which engine clues he has examined one-handed before waking Jake.
   wreck?: Wreck
+  // Wade's fall at the wreck, or Lucy splinting his arm, and how far into it (brokenArm.ts); held at its end while the
+  // scene's menu is up.
+  arm?: Arm
 }>
 
 // The fight's verbs, pressed this frame (fightControls.ts); only the barfight reads them.
@@ -253,6 +258,7 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
   crouching: undefined,
   folder: undefined,
   wreck: undefined,
+  arm: undefined,
 })
 
 export const start = (): Game => ({
@@ -320,13 +326,13 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'hall') return hallSpot(g.story, i.id)
     if (isConfessionSpace(g.space)) return confessionSpot(g.story, i.id)
     if (isAct4TownSpace(g.space)) return act4TownSpot(g.story, g.space, i.id)
-    if (g.space === 'wreck') return wreckSpot(g.story, g.wreck, i.id)
+    if (g.space === 'wreck') return armSpot(g.story, g.arm, i.id) || (g.arm === undefined && wreckSpot(g.story, g.wreck, i.id))
     return true
   })
 
 // In the air the one thing to do is skip to the camp.
 export const focus = (g: Game): Interactable | undefined =>
-  g.panel ? undefined : flying(g.flight) ? skipSpot(g.pos) : crashing(g.crash) ? skipCrash(g.pos) : g.space === 'highway' && staged(g.story, g.stop) ? skipAt(g.pos) : pick(g.pos, g.view, g.facing, available(g))
+  g.panel ? undefined : flying(g.flight) ? skipSpot(g.pos) : crashing(g.crash) ? skipCrash(g.pos) : playing(g.arm) ? skipArm(g.arm) : g.space === 'highway' && staged(g.story, g.stop) ? skipAt(g.pos) : pick(g.pos, g.view, g.facing, available(g))
 
 export const label = (g: Game, i: Interactable): string =>
   (i.note ? menu(g.story).options.find((o) => o.note === i.note)?.label : i.prompt) ?? i.id
@@ -463,18 +469,15 @@ const arrive = (g: Game): Game => {
   // On the Richardson Highway Wade is at the wheel of the borrowed truck from the first frame: the stop, or the quiet
   // drive, plays before the scene's menu comes up (roadsideStop.ts).
   if (r.space === 'highway' && g.space !== 'highway') return atWheel(enter(g, 'highway'), 0)
-  // On the search the prompt (which way: the ridge or the creek) plays as its menu on the slope; once a route is picked
-  // Wade is on skis where the team split, and the top of the slope sends the scene's `follow` (skiing.ts).
   // Engine out: at the night's start the crash plays from the engine's first cough, and Lucy comes to in the wreck to
   // the story's order prompt (engineOut.ts).
   if (r.space === 'wreck' && g.space !== 'wreck' && night.starts(g.story)) return inCrash({ ...enter(g, 'wreck'), crash: 0 }, 0)
-  // Wade's morning at the wreck (wreck.ts): the fall opens a3_arm's menu on the hillside, and after the yell Wade
-  // stands by the fire ready to examine the engine one-handed.
-  if (r.space === 'wreck' && atFall(g.story)) return menuPanel(g.space === 'wreck' ? g : enter(g, 'wreck', WADE_SPAWN, WADE_FACING))
-  if (r.space === 'wreck' && examining(g.story)) {
-    const into = g.space === 'wreck' ? { ...g, panel: undefined } : enter(g, 'wreck', WADE_SPAWN, WADE_FACING)
-    return { ...into, wreck: into.wreck ?? freshWreck() }
-  }
+  // Wade at the wreck: he comes in off the slope to reach for Lucy; after the fall's note she splints his arm
+  // (brokenArm.ts), then he stands by the fire to examine the engine one-handed (wreck.ts).
+  if (r.space === 'wreck' && atFall(g.story)) return enter(g, 'wreck', COME_IN, COME_IN_FACING)
+  if (r.space === 'wreck' && afterFall(g.story)) return inArm(g.space === 'wreck' ? g : enter(g, 'wreck'), { beat: 'splint', t: 0 })
+  // On the search the prompt (which way: the ridge or the creek) plays as its menu on the slope; once a route is picked
+  // Wade is on skis where the team split, and the top of the slope sends the scene's `follow` (skiing.ts).
   if (r.space === 'search') {
     const into = g.space === 'search' ? g : enter(g, 'search')
     const way = routeOf(g.path)
@@ -549,6 +552,18 @@ const inCrash = (g: Game, t: number): Game => {
 }
 
 const comeTo = (g: Game): Game => menuPanel({ ...g, crash: undefined, pos: COME_TO, facing: COME_TO_FACING, view: COME_TO_FACING, vel: zero })
+
+// The fall or the splint, so far in: Wade is where the beat has him, and at its end the scene's own menu comes up over
+// him there (brokenArm.ts).
+const inArm = (g: Game, a: Arm): Game => {
+  const arm = { ...a, t: Math.min(a.t, timeOf(a.beat)) }
+  if (a.beat === 'splint' && !playing(arm)) {
+    return { ...g, arm: undefined, wreck: g.wreck ?? freshWreck(), pos: WADE_SPAWN, facing: WADE_FACING, view: WADE_FACING, vel: zero, panel: undefined, holding: undefined }
+  }
+  const s = stanceOf(arm)
+  const at = { ...g, arm, pos: s.at, facing: s.facing, view: s.facing, vel: zero, panel: undefined, holding: undefined }
+  return playing(arm) ? at : menuPanel(at)
+}
 
 // A night button: the verb, the signal or the retry. Faded back past the first checkpoint, the night is gone and the
 // story's own order prompt comes up again.
@@ -882,7 +897,7 @@ export const shows = (g: Game, w: Mark | undefined): boolean =>
               : w === 'wrecked'
                 ? !gliding(g.crash)
                 : w === 'burning'
-                  ? (g.night?.run.fire !== undefined && burning(g.night.run.fire)) || (g.space === 'wreck' && pov(g.story) === 'wade')
+                  ? atWreck(g.story) || (g.night?.run.fire !== undefined && burning(g.night.run.fire))
                   : w === 'stamped'
                     ? g.night?.run.carried.signal === 'stampX' && g.night.run.carried.signalled
                     : w === 'fuseLit'
@@ -906,6 +921,7 @@ const leafed = (g: Game, button: string): Game => {
 export const interact = (g: Game): Game => {
   if (flying(g.flight)) return touchDown(g)
   if (crashing(g.crash)) return comeTo(g)
+  if (playing(g.arm)) return inArm(g, { ...g.arm, t: timeOf(g.arm.beat) })
   // In the hotel bar, mid-song, interact is the strum (hotelBar.ts).
   if (g.space === 'hotelBar' && g.bar?.song) return { ...g, bar: strum(g.bar) }
   const target = focus(g)
@@ -994,6 +1010,8 @@ export const interact = (g: Game): Game => {
   // Lucy says it, and decision 5 is Wade's: her folder to read first, no way to walk off from her and no clock. In his
   // room or at Barnette's desk the scene's own text and its one note come up.
   if (isConfessionSpace(g.space)) return { ...g, vel: zero, panel: confessing(g.story) ? confessionPanel(g.story) : storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
+  // At the wreck's hatch Wade reaches down for Lucy, and the snow gives (brokenArm.ts).
+  if (g.space === 'wreck' && id === REACH) return inArm(g, { beat: 'fall', t: 0 })
   // At the wreck, Wade examines each engine clue one-handed; once all three are examined, waking Jake opens a3_wreck's
   // own menu (wreck.ts).
   if (g.space === 'wreck' && g.wreck && isClue(id)) {
@@ -1250,6 +1268,7 @@ export const tick = (g: Game, input: Input, dt: number): Game => {
   if (g.rash) return rashTick({ ...g, t }, g.rash, dt)
   if (crashing(g.crash)) return inCrash({ ...g, t }, g.crash + dt)
   if (g.panel) return { ...g, vel: zero, t: g.space === 'camp' ? g.t : t }
+  if (playing(g.arm)) return inArm({ ...g, t }, { ...g.arm, t: g.arm.t + dt })
   if (flying(g.flight)) return fly({ ...g, t }, dt)
   if (riding(g.ride)) return ride({ ...g, t }, dt)
   // On the highway Wade stays at the wheel: the stage plays, then he sits parked and only looks around.
@@ -1279,7 +1298,7 @@ export const inWorld = (g: Game): boolean =>
 // On the stool at the Silver Pan's counter, where ordering puts Owen (barTalk.ts), until he walks off it.
 export const onStool = (g: Game): boolean => g.space === 'bar' && g.pos.x === ORDER_STOOL.x && g.pos.z === ORDER_STOOL.z
 
-const sitting = (g: Game): boolean => onStool(g) || riding(g.ride) || flying(g.flight) || gliding(g.crash) || g.space === 'highway' || (g.space === 'pan' && (!g.brawl || wade(g.brawl).stance === 'seated')) || (g.space === 'hotelBar' && g.bar?.song !== undefined)
+const sitting = (g: Game): boolean => onStool(g) || riding(g.ride) || flying(g.flight) || gliding(g.crash) || (g.arm !== undefined && stanceOf(g.arm).seated) || g.space === 'highway' || (g.space === 'pan' && (!g.brawl || wade(g.brawl).stance === 'seated')) || (g.space === 'hotelBar' && g.bar?.song !== undefined)
 
 const skiSpeed = (g: Game): number => {
   if (!g.ski || g.ski.down > 0) return 0
@@ -1323,15 +1342,17 @@ export const footY = (g: Game): number =>
     ? seatAt(g.flight, OWEN_SEAT).y
     : gliding(g.crash)
       ? lucySeat(g.crash ?? 0).y
-      : riding(g.ride)
-        ? boatIn(g.space).deck
-        : g.space === 'camp' || g.space === 'owensCamp'
-          ? groundY(g.pos.x, g.pos.z)
-          : g.space === 'search'
-            ? heightAt(g.pos)
-            : g.space === 'line'
-              ? standAt(spaces.line, g.pos) - wadeSink(g.pos, standAt(spaces.line, g.pos))
-              : standAt(spaces[g.space], g.pos)
+      : g.arm
+        ? stanceOf(g.arm).y
+        : riding(g.ride)
+          ? boatIn(g.space).deck
+          : g.space === 'camp' || g.space === 'owensCamp'
+            ? groundY(g.pos.x, g.pos.z)
+            : g.space === 'search'
+              ? heightAt(g.pos)
+              : g.space === 'line'
+                ? standAt(spaces.line, g.pos) - wadeSink(g.pos, standAt(spaces.line, g.pos))
+                : standAt(spaces[g.space], g.pos)
 
 // Whether the player is inside a building: the space itself is interior, or Wade is inside one of Eielson's
 // walkable buildings (eielson.ts).

@@ -29,7 +29,7 @@ const VISIT_FRAMES = 40
 const where = (p: Page): Promise<string> =>
   p.evaluate(() => {
     const g = (window as any).__prologue.game()
-    return JSON.stringify([g.story.scene, g.space, g.panel?.title, g.panel?.buttons.length, g.home?.writing !== undefined, g.home?.page?.length, g.holding?.id, g.look, g.path.length, g.night?.doing?.verb, g.night?.run.carried.signal])
+    return JSON.stringify([g.story.scene, g.space, g.panel?.title, g.panel?.buttons.length, g.home?.writing !== undefined, g.home?.page?.length, g.holding?.id, g.look, g.path.length, g.night?.doing?.verb, g.night?.run.carried.signal, g.arm?.beat])
   })
 
 const changed = async (p: Page, from: string, what: string): Promise<void> => {

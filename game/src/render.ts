@@ -52,6 +52,8 @@ import { WATER_Y } from './highwater.ts'
 import { flightLight, flying, litGold, planeAt, planeHull, restingIn } from './flight.ts'
 import { CRASH_TIME, FIRE_AT, JAKE_ID, gliding, planeIn } from './engineOut.ts'
 import { wreckShot } from './wreck.ts'
+import { LUCY_ID, armShot, hurtOf, lucyOf, stanceOf } from './brokenArm.ts'
+import { ALLOY, createSling } from './slingView.ts'
 import { curlyAt } from './floatDock.ts'
 import { PUFFS, breathAt } from './coldView.ts'
 import type { Tells } from './survivalPlay.ts'
@@ -69,6 +71,9 @@ import { WATER_TEX_SIZE, generateRippleNormalData, generateWaterRoughnessData, i
 import { snowLoadFor } from './snowLoad.ts'
 
 const FAR_CLIP = 200
+
+// The strip of aluminum in Lucy's hands at the wreck (brokenArm.ts).
+const STRIP = 'strip'
 
 // clock, on a probe capture only, shows the space at another hour of the story: its season is the story's for that
 // date (timeAt in lighting.ts), so one shot can show the same town in July, the flood and freeze-up.
@@ -969,6 +974,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
 
   const spentIn = (g: Game): number => (g.space === 'owensCamp' && g.dig ? lightSpent(g.dig) : 0)
 
+  const sling = createSling(app.root, primitive)
+
   const light = (l: Lighting, space: Space): void => {
     sky.painting = undefined
     applyLighting(app, sun, lamp, frame, l, !space.interior)
@@ -1085,6 +1092,10 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       root.addChild(e)
     })
     const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, space, f, cast, app.graphicsDevice, t.season)] as const))
+    if (space.id === 'wreck') {
+      const lucy = figures.get(LUCY_ID)
+      if (lucy) primitive(lucy, 'box', ALLOY, [0, 0.75, 0.3], [0.4, 0.02, 0.05]).name = STRIP
+    }
     const labMen = new Map(
       space.id === 'eielson'
         ? [...walkers.map((w) => w.id), 'duty'].map((id) => [
@@ -1325,6 +1336,13 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       b.plane.setLocalEulerAngles(0, (p.heading * 180) / Math.PI, (p.roll * 180) / Math.PI)
       const jake = b.figures.get(JAKE_ID)
       if (jake) jake.enabled = !air
+      // Lucy where the fall and the splint have her, the strip off the wing in her hands on the way back.
+      const lucy = b.figures.get(LUCY_ID)
+      const her = lucyOf(g.arm)
+      lucy?.setLocalPosition(her.at.x, her.y, her.at.z)
+      lucy?.setLocalEulerAngles(0, (her.facing * 180) / Math.PI, 0)
+      const strip = lucy?.findByName(STRIP)
+      if (strip) strip.enabled = her.strip
     } else if (b.plane) {
       // At the camp the plane is drawn only while it comes in; parked, the camp's own plane stands there.
       const air = flying(g.flight)
@@ -1353,10 +1371,12 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       } else {
         player.setLocalPosition(where.x, footY(g) + (hid?.lift ?? 0) + skis.bodyDrop, where.z)
         player.setLocalEulerAngles(skis.bodyPitch, ((hid?.facing ?? g.facing) * 180) / Math.PI, skis.bodyRoll)
+        if (g.arm) player.rotateLocal(0, 0, (stanceOf(g.arm).roll * 180) / Math.PI)
       }
-      player.enabled = inWorld(g) && g.records?.page === undefined && (!cam.close || state.held !== undefined)
+      player.enabled = inWorld(g) && g.records?.page === undefined && (!cam.close || state.held !== undefined || g.arm !== undefined)
     }
     b.fight?.sync(g.brawl, g.t, reduced, player && wade.fight && playerBody(g).cast === 'wade' ? { e: player, arms: wade.fight } : undefined)
+    sling.sync(player, hurtOf(g.story, g.arm))
     b.camp?.sync(g, flying(g.flight) ? undefined : b.figures.get('curly'), cast, state.cone, state.reduced)
     b.spotter?.sync(g.story, g.t, state.reduced)
     b.iceJam?.sync(g, dt, state.reduced)
@@ -1412,8 +1432,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       })
     }
     // A held shot wins; then a close-up the player is leaning in for (the knot at the cabin, the line match, the page
-    // in the sign-out book, or a wreck clue); then the follow camera.
-    const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space) ?? lineMatchShot(g.look, g.space) ?? pageShot(g.records, g.pos) ?? wreckShot(g.look, g.space)
+    // in the sign-out book, a wreck clue, or Wade's arm at the wreck); then the follow camera.
+    const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space) ?? lineMatchShot(g.look, g.space) ?? pageShot(g.records, g.pos) ?? wreckShot(g.look, g.space) ?? armShot(g.arm)
     if (shot) place(shot)
     else {
       camera.setPosition(cam.eye[0], cam.eye[1], cam.eye[2])

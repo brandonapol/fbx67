@@ -22,6 +22,7 @@ import {
   lucyFigure,
   wreckShot,
 } from './wreck.ts'
+import { REACH, REACH_AT } from './brokenArm.ts'
 import { lookAtClue, spotFor, walkTo, wreckOut } from './wreckBot.ts'
 import { angleTo, blocked, distance } from './world.ts'
 
@@ -33,6 +34,9 @@ const SKI_DOWN = starts.find((s) => s.scene === 'a3_ski_down')!.path.split(',').
 const ARM_PATH = [...SKI_DOWN, 1]
 
 const atArm = (): Game => resume(replay(ARM_PATH).at(-1)!, ARM_PATH)
+
+// Reach for Lucy, skip the fall, press yell, and skip the splint to reach the one-handed wreck examination.
+const afterSplint = (g: Game): Game => interact(press(interact(interact(walkTo(g, REACH_AT))), `note:${YELL_NOTE}`))
 
 test('all three engine clues must be examined before allExamined holds, and re-examining is idempotent', () => {
   let w = freshWreck()
@@ -57,7 +61,7 @@ test('clue observations describe hardware only and never name the conclusion', (
 })
 
 test('every standing point at the wreck is clear of solids and within reach of its spot', () => {
-  const g = press(atArm(), `note:${YELL_NOTE}`)
+  const g = afterSplint(atArm())
   const hard = solids(spaces.wreck, g.story, g.path)
   for (const spot of WRECK_SPOTS) {
     const stand = STAND_AT[spot.id as keyof typeof STAND_AT]
@@ -66,19 +70,22 @@ test('every standing point at the wreck is clear of solids and within reach of i
   }
 })
 
-test('a3_arm starts Wade on the wreck hillside with the fall menu, burning fire, and Lucy present', () => {
+test('a3_arm starts Wade on the wreck hillside with the reach spot, burning fire, and Lucy present', () => {
   const g = atArm()
   assert.equal(g.story.scene, 'a3_arm')
   assert.equal(mission(g.story)?.id, WRECK_MISSION)
   assert.equal(g.space, 'wreck')
   assert.equal(shows(g, 'burning'), true, 'the fire burns during Wade’s morning at the wreck')
   assert.equal(present(lucyFigure, g.story), true, 'Lucy is present while Wade is POV')
-  assert.equal(g.panel?.title, menu(g.story).title)
-  assert.deepEqual(g.panel?.buttons.map((b) => b.id), [`note:${YELL_NOTE}`])
+  assert.equal(g.panel, undefined)
+  assert.deepEqual(available(g).map((i) => i.id), [REACH])
+  const down = interact(interact(walkTo(g, REACH_AT)))
+  assert.equal(down.panel?.title, menu(down.story).title)
+  assert.deepEqual(down.panel?.buttons.map((b) => b.id), [`note:${YELL_NOTE}`])
 })
 
 test('Jake is not offered until all three clues are examined one-handed, and each clue opens its close-up', () => {
-  let g = press(atArm(), `note:${YELL_NOTE}`)
+  let g = afterSplint(atArm())
   assert.equal(g.story.scene, 'a3_wreck')
   assert.equal(g.space, 'wreck')
   assert.equal(g.panel, undefined)

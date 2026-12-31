@@ -1,3 +1,4 @@
+import { REACH_AT, playing } from './brokenArm.ts'
 import type { Game } from './prologue.ts'
 import { focus, interact, press, still, tick } from './prologue.ts'
 import type { ChoiceNote, ClueId } from './wreck.ts'
@@ -54,9 +55,18 @@ export const lookAtClue = (g: Game, clue: ClueId): Game => {
   return press(interact(at), 'close')
 }
 
-// Play the whole wreck mission from a3_arm (or a3_wreck) through all three clues and the choice at Jake.
+// Play the whole wreck mission from a3_arm (or a3_wreck) through the fall, splint, all three clues and the choice at Jake.
 export const wreckOut = (g: Game, choice: ChoiceNote, order: readonly ClueId[] = ['fuelCap', 'sumpBowl', 'sumpDrain']): Game => {
-  let cur = atFall(g.story) ? press(g, `note:${YELL_NOTE}`) : g
+  let cur = g
+  if (atFall(cur.story)) {
+    if (!cur.panel) {
+      cur = walkTo(cur, REACH_AT)
+      cur = interact(cur)
+      if (playing(cur.arm)) cur = interact(cur)
+    }
+    cur = press(cur, `note:${YELL_NOTE}`)
+  }
+  if (playing(cur.arm)) cur = interact(cur)
   for (const clue of order) cur = lookAtClue(cur, clue)
   const atJake = turnTo(along(cur, wayToWreck(cur.pos, 'jake')), JAKE_SPOT)
   if (focus(atJake)?.id !== JAKE_SPOT.id) throw new Error(`cannot focus jake from ${atJake.pos.x.toFixed(2)},${atJake.pos.z.toFixed(2)}`)
