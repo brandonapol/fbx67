@@ -134,6 +134,12 @@ export const poses: Readonly<Record<string, Pose>> = {
   iceJam: { space: 'iceJam', pos: vec(-8, 10), facing: Math.PI, t: 0, shot: { eye: [-9.5, 3.6, 13.5], at: [-1.0, 1.0, -5.5] } },
   // The Chiefs meeting's hall: from the back corner by the door, over the rows of chairs to the map and the front table.
   hall: { space: 'hall', pos: vec(-5.5, 4.6), facing: Math.PI, t: 0, shot: { eye: [-6.0, 2.6, 5.0], at: [-0.5, 0.9, -3.5] } },
+  // Lucy's confession and after (confession.ts): Lucy out of the doorway short of Tolliver's office, the folder held out;
+  // her kitchen with the curtains shut; Wade's room at four in the morning; Barnette at his desk.
+  tollivers: { space: 'tollivers', pos: vec(-38.8, -2.0), facing: 0.35, t: 0, shot: { eye: [-41.6, 2.1, -4.2], at: [-37.9, 1.1, 0.6] } },
+  winterKitchen: { space: 'winterKitchen', pos: vec(-0.7, -0.1), facing: 1.1, t: 0, shot: { eye: [-2.4, 2.2, -1.9], at: [0.8, 0.8, 0.9] } },
+  barracks: { space: 'barracks', pos: vec(85, -49.6), facing: -Math.PI / 2, t: 0, shot: { eye: [88.6, 2.6, -52.6], at: [83.4, 0.9, -48.4] } },
+  post: { space: 'post', pos: vec(0.5, 0.9), facing: Math.PI, t: 0, shot: { eye: [2.2, 2.2, 2.3], at: [-0.3, 0.9, -1.4] } },
   story: { space: 'story', pos: vec(0, 0), facing: Math.PI, t: 0, shot: { eye: [0, 5, 6], at: [0, 0, 0] } },
 }
 

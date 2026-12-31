@@ -100,6 +100,10 @@ const confessionChoices: readonly Choice[] = [
   { label: 'Walk away. You\'re done being anybody\'s tool.', note: 'walk', apply: set({ afterConfession: 'walk' }), next: 'a3_walk' },
   { label: 'Turn on her. If she used you, you can use her.', note: 'turn', apply: set({ afterConfession: 'turn' }), next: 'a3_turn' },
 ]
+// The confession's scenes, one per rash plan, and where walking away and turning on her lead, for the engine to route
+// (game/src/confession.ts).
+export const confessionScenes = ['a3_confession_safe', 'a3_confession_burn', 'a3_confession_gun', 'a3_confession_none'] as const satisfies readonly SceneId[]
+export const afterConfessionScenes = { walk: 'a3_walk', turn: 'a3_turn' } as const satisfies Readonly<Record<string, SceneId>>
 const confession = (id: SceneId, place: Place, clock: Clock, opening: string): Scene => ({
   id,
   act,

@@ -66,6 +66,8 @@ import { burning, pace as footPace } from './survival.ts'
 import { COME_TO, COME_TO_FACING, CRASH_TIME, crashing, gliding, lucySeat, skipSpot as skipCrash, standOf } from './engineOut.ts'
 import { crossedLead, entryFor as iceJamEntry, fuseLit, iceJamSpot, useIceJamSpot } from './iceJam.ts'
 import { hallClose, hallNote, hallSpot, standFor } from './chiefsMeeting.ts'
+import { confessing, confessionEntry, confessionSpot, isConfessionSpace } from './confession.ts'
+import { OPEN_FOLDER, folderPanel, leafOf } from './folder.ts'
 
 import { lightingFor } from './lighting.ts'
 import type { Body, ClipId, Motion } from './cast.ts'
@@ -163,6 +165,8 @@ export type Game = Readonly<{
   rash?: Rash
   // Explicit stealth crouch state (input.ts, crouch).
   crouching?: boolean
+  // The leaf of the Major's folder Wade is reading while Lucy holds it out (folder.ts).
+  folder?: number
 }>
 
 // The fight's verbs, pressed this frame (fightControls.ts); only the barfight reads them.
@@ -240,6 +244,7 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
   dig: undefined,
   rash: undefined,
   crouching: undefined,
+  folder: undefined,
 })
 
 export const start = (): Game => ({
@@ -303,6 +308,7 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'curlysHangar') return hangarSpot(g.story, i.id)
     if (g.space === 'iceJam') return iceJamSpot(g.story, i.id)
     if (g.space === 'hall') return hallSpot(g.story, i.id)
+    if (isConfessionSpace(g.space)) return confessionSpot(g.story, i.id)
     return true
   })
 
@@ -383,7 +389,7 @@ const arrive = (g: Game): Game => {
   // The Major's cabinet plays on the base: in the hall outside his office, or at the cabinet already open.
   const cab = cabinetArrival(g.story)
   if (cab) return { ...enter(g, 'eielson', cab.at, cab.facing), cabinet: cab.cabinet }
-  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam')) return arrive(enter(g, 'story'))
+  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam' || isConfessionSpace(g.space))) return arrive(enter(g, 'story'))
   if (r.to === 'text') return { ...g, panel: undefined, holding: undefined, handoff: true }
   const rashScene = rash.beginsAtScene(g.story)
   if (rashScene) return withRash(g.space === 'story' ? g : enter(g, 'story'), rashScene)
@@ -438,6 +444,10 @@ const arrive = (g: Game): Game => {
     }
     return { ...g, panel: undefined }
   }
+  // At Lucy's confession Wade is where his plan left him, or in her kitchen; after it, in his room or at the Troopers'
+  // (confession.ts). Each scene has its own way in.
+  const stopped = isConfessionSpace(r.space) ? confessionEntry(g.story) : undefined
+  if (stopped) return enter(g, r.space, stopped.at, stopped.facing)
   // On the Richardson Highway Wade is at the wheel of the borrowed truck from the first frame: the stop, or the quiet
   // drive, plays before the scene's menu comes up (roadsideStop.ts).
   if (r.space === 'highway' && g.space !== 'highway') return atWheel(enter(g, 'highway'), 0)
@@ -855,6 +865,18 @@ export const shows = (g: Game, w: Mark | undefined): boolean =>
                       ? g.space === 'iceJam' && fuseLit(g.story)
                       : (w === 'folded') === (g.letter === 'folded'))
 
+// Lucy's menu with the folder first, so no key picks decision 5 by default.
+const confessionPanel = (story: State): Panel => {
+  const p = storyPanel(story, allNotes(story))
+  return { ...p, buttons: [OPEN_FOLDER, ...p.buttons] }
+}
+
+// Turning the folder's leaves, or handing it back to the menu it came from. The story hears nothing of it.
+const leafed = (g: Game, button: string): Game => {
+  const folder = leafOf(button)
+  return { ...g, folder, panel: folder === undefined ? confessionPanel(g.story) : folderPanel(folder) }
+}
+
 export const interact = (g: Game): Game => {
   if (flying(g.flight)) return touchDown(g)
   if (crashing(g.crash)) return comeTo(g)
@@ -934,6 +956,9 @@ export const interact = (g: Game): Game => {
   if (g.space === 'cafe' && id === COUNTER_SPOT.id) return { ...g, panel: storyPanel(g.story, allNotes(g.story), [close('Step back.')]) }
   // At Jake, once the bundle is found, the scene's own text and its way home come up.
   if (g.space === 'owensCamp' && id === JAKE) return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
+  // Lucy says it, and decision 5 is Wade's: her folder to read first, no way to walk off from her and no clock. In his
+  // room or at Barnette's desk the scene's own text and its one note come up.
+  if (isConfessionSpace(g.space)) return { ...g, vel: zero, panel: confessing(g.story) ? confessionPanel(g.story) : storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
   // At the officer the scene's own text is his read of Wade's heat, and its menu is walking on. He has his say whatever
   // Wade does: there is no stepping back from it.
   if (g.space === 'street' && id === OFFICER_SPOT.id) return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story)) }
@@ -976,6 +1001,7 @@ export const press = (g: Game, button: string): Game => {
   if (button === 'retry') return g.lab ? retryLab(g, g.lab) : g.cabinet ? retryCabinet(g, g.cabinet) : g.records ? retrySearch(g, g.records) : g.bar ? retryBar(g, g.bar) : enter(g, g.space)
   if (button.startsWith('page:') && g.records?.page !== undefined) return withPage(g, { ...g.records, page: button === 'page:on' ? g.records.page + 1 : undefined })
   if (button.startsWith('dial:') && g.cabinet) return dialed(g, g.cabinet, button)
+  if (button.startsWith('folder:') && confessing(g.story)) return leafed(g, button)
   if (button === 'restart') return start()
   const picked = pickSong(g, button)
   if (picked) return picked

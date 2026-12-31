@@ -317,3 +317,17 @@ and 29 December. Playing Wade, one-handed. Lucy always intercepts.
 - **What shades heat or trust.** Only the plan: +1 heat for any of the three, as today. How well Wade sneaks shades
   nothing.
 - **New state.** None.
+
+### Lucy's confession, as built (`game/src/confession.ts`, `folder.ts`, #148)
+
+- **Where.** Each `a3_confession_*` plays where the plan left Wade: short of Tolliver's office, on the cabin road by the
+  stalled truck, or outside his house (`tollivers`), or in her kitchen if he stayed out of it (`winterKitchen`). Outside
+  and in his room it is the middle of the night, so the clean band is the blue hour (`afterDark` in `lighting.ts`). The
+  spaces route those scenes only; the lead-ins at the same places (`a3_rash_*`, #147) still play as menus.
+- **The folder.** Lucy holds it out, and it opens from her menu as a close-up: October's sign-outs with the one forged
+  signature on every line, the summer's igloo counts, and typed copies of the letters Wade wrote on this path. Reading
+  it sends nothing.
+- **Decision 5.** Her spot opens the scene's own text and its three notes, `stay`, `walk` and `turn`, with no clock and
+  no way to step back. Whether she was let go is read by the story's text, not by the engine.
+- **After.** `a3_walk` is his room on the base (`barracks`) and `a3_turn` is Barnette's desk (`post`); each sends
+  `continue`, and all three answers go on to `a3_joan`.

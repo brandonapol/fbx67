@@ -54,10 +54,12 @@ dig has a space, `owensCamp` (the prologue's camp in winter, `game/src/owensCamp
 and, where Owen hid his notes elsewhere, at the spot his letter names. The crash
 and the long night have a space, `wreck` (the hillside, `game/src/engineOut.ts`), where the run plays the crash out and
 the night as its live panel (`game/src/survivalPlay.ts`), Lucy walking between its places; the ski search has one,
-`search` (the slope, `game/src/skiing.ts`), which the run skis by the ridge; the rest of the act plays as panels over
+`search` (the slope, `game/src/skiing.ts`), which the run skis by the ridge; Lucy's confession has two, `tollivers`
+(where each rash plan was headed) and `winterKitchen`, and walking away and turning on her one each, `barracks` and
+`post` (`game/src/confession.ts`); the rest of the act plays as panels over
 `story`, Wade at the wreck and the rash plans as their mission menus. Its beats are the story's places: at the first scene at each
 place it captures the frame of the space it plays in, in each moral-weather band, into `game/smoke/baselines/act3/`.
-It then visits each Act 3 space (`owensCamp`, `wreck`, `search`) from the Act 3 start, samples it and captures its frame in each band, and
+It then visits each Act 3 space (`owensCamp`, `wreck`, `search`, `tollivers`, `winterKitchen`, `barracks`, `post`) from the Act 3 start, samples it and captures its frame in each band, and
 fails on it with no frames or no row below. The prologue run samples `search` from the `a3_ski_down` start, Wade on skis on the ridge,
 and `owensCamp` from the `a3_camp` start, Lucy stepping off Jake's plane.
 From the same path past the fall it also captures Wade in the sling (`sling`, `sling_smoke`), standing at the wreck.
@@ -120,6 +122,10 @@ job summary. The smoke test reads only the two tables under this heading, and ch
 | `curlysHangar` | 1,500 | 1,500,000 |               512 |
 | `iceJam` |     1,500 | 1,500,000 |                 512 |
 | `hall`  |      1,500 | 1,500,000 |                 512 |
+| `tollivers` |  1,500 | 1,500,000 |                 512 |
+| `winterKitchen` | 1,500 | 1,500,000 |              512 |
+| `barracks` |   1,500 | 1,500,000 |                 512 |
+| `post`  |      1,500 | 1,500,000 |                 512 |
 | `story` |      1,500 | 1,500,000 |                 512 |
 | `panPeak` |    1,500 | 1,500,000 |                 512 |
 
