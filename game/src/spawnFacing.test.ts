@@ -59,7 +59,7 @@ const CHEST = 1.2
 const eyeOf = (g: Game): V3 => {
   const s = spaces[g.space]
   const at = pivot(g.pos)
-  const to = wanted(rigFor(g.facing, armFor(s)), at)
+  const to = wanted(rigFor(g.facing, armFor(s, g.pos)), at)
   const k = reach(at, to, s)
   return [at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k, at[2] + (to[2] - at[2]) * k]
 }
@@ -90,7 +90,7 @@ arrivals.forEach((g, id) => {
     test(`${id}: arriving, the camera's arm is clear behind the player`, () => {
       const s = spaces[id]
       const at = pivot(g.pos)
-      const k = reach(at, wanted(rigFor(g.facing, armFor(s)), at), s)
+      const k = reach(at, wanted(rigFor(g.facing, armFor(s, g.pos)), at), s)
       assert.ok(k >= 0.8, `reach ${k.toFixed(2)}`)
       const [x, , z] = eyeOf(g)
       const c = centerOf(s)

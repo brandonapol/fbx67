@@ -83,7 +83,9 @@ test('at Eielson the map unfolds the base sheet: its buildings, no river, the to
   assert.equal(m.water, undefined, 'no river on the base')
   assert.deepEqual(m.play, baseChart.play)
   assert.deepEqual(m.spots.map((s) => s.id), baseChart.spots.map((s) => s.id))
-  assert.deepEqual(m.spots.filter((s) => s.here).map((s) => s.id), ['baseSquadron'], "the Major's office is in the squadron building")
+  assert.deepEqual(m.you, { at: g.pos, facing: g.facing }, 'on the base the player is a point on the sheet')
+  const [x0, x1, z0, z1] = m.spots.find((s) => s.id === 'baseSquadron')!.rect
+  assert.ok(g.pos.x > x0 && g.pos.x < x1 && g.pos.z > z0 && g.pos.z < z1, "the Major's office is in the squadron building")
   next(m, g)
   assert.ok(m.streets.some((s) => s.name === 'Flight Line Road'))
   assert.ok(m.margin.some((x) => x.name === placeNames.silverPan), 'downtown places Wade has been are off this sheet')

@@ -101,11 +101,14 @@ Object.entries(starts).forEach(([id, scene]) => {
   })
 })
 
-test("Lucy's other kitchen scenes open their menus where Wade comes in: the table is only for the two missions", () => {
-  const g = startFrom(hash(pathTo('a2_minto')), '')
-  assert.equal(g.space, 'kitchen')
-  assert.deepEqual(available(g), [])
-  assert.equal(g.panel?.title, menu(g.story).title)
+test("Lucy's other kitchen scenes are at her table too: no menu until Wade walks to it", () => {
+  ;(['a2_minto', 'a2_flight'] as const).forEach((scene) => {
+    const g = startFrom(hash(pathTo(scene)), '')
+    assert.equal(g.space, 'kitchen')
+    assert.deepEqual(available(g), [TABLE_SPOT])
+    assert.equal(g.panel, undefined)
+    assert.equal(interact(atTable(g)).panel?.title, menu(g.story).title)
+  })
 })
 
 test("the ratchet counts Lucy's table as the sender of the hotel bar skipped and the cabinet refused, the runs the rest", () => {

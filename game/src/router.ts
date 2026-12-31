@@ -9,7 +9,7 @@ export type Route = Readonly<{ to: 'space'; space: SpaceId }> | Readonly<{ to: '
 export const spaceFor = (act: Act, p: Place | undefined): SpaceId | undefined =>
   p === undefined ? undefined : Object.values(spaces).find((s) => !s.scenes && s.act === act && (s.place === p || s.places?.includes(p)))?.id
 
-export const sceneSpace = (s: State): SpaceId | undefined => Object.values(spaces).find((sp) => sp.scenes?.includes(s.scene))?.id
+export const sceneSpace = (s: State): SpaceId | undefined => Object.values(spaces).find((sp) => (sp.scenes ?? sp.also)?.includes(s.scene))?.id
 
 export const route = (s: State, from: SpaceId): Route => {
   const act = menu(s).act

@@ -3,7 +3,7 @@ import { initialState } from '../../text-game/src/state.ts'
 import { menu, place, pov, send } from '../../text-game/src/story.ts'
 import { prologueThreads, prologueTown } from '../../text-game/src/ambient/prologueTown.ts'
 import { say, within } from '../../text-game/src/ambient/select.ts'
-import { route } from './router.ts'
+import { route, sceneSpace } from './router.ts'
 import type { Interactable, Vec } from './world.ts'
 import { add, angleBetween, angleTo, distance, length, move, normalize, pick, scale, sees, sub, vec } from './world.ts'
 import type { Mark, SpaceId } from './levels.ts'
@@ -39,7 +39,8 @@ import { FACING_HANK, begin, done as fought, hankSpot, noteOf, openedOf, opening
 import type { Intent } from './combat.ts'
 import type { Lab } from './photoLab.ts'
 import { DRAWERS, arrival, baseEntry, catcher, counterNotes, found as searched, labSpot, messy, pick as pickLab, restart as restartLab, scold as scoldLab, searchTime, step as labStep } from './photoLab.ts'
-import { LAB_SPOT, indoors as eielsonIndoors } from './eielson.ts'
+import { LAB_SPOT, beatSpot, indoors as eielsonIndoors } from './eielson.ts'
+import { isTransitionSpace } from './actTransitions.ts'
 import { GO, TABLE_SPOT, asks, tableNotes, tableSpot } from './kitchen.ts'
 import type { Cabinet, Turn } from './majorsCabinet.ts'
 import { AIRMAN, DESK_LOOK, DESK_SPOT, DIAL_SPOT, PRY_SPOT, arrival as cabinetArrival, cabinetSpot, dialText, held as cabinetHeld, look as lookDesk, pried, pry, restart as restartCabinet, scold as scoldCabinet, step as cabinetStep, tryHandle, turn as turnDial } from './majorsCabinet.ts'
@@ -319,7 +320,7 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'office') return officeSpot(g.carrying === 'ledger', i.id)
     if (g.space === 'cabin') return knotSpot(g.story, i.id)
     if (g.space === 'pan') return hankSpot(g.story, g.brawl !== undefined, i.id)
-    if (g.space === 'eielson') return labSpot(g.story, g.lab, i.id) || cabinetSpot(g.cabinet, i.id)
+    if (g.space === 'eielson') return labSpot(g.story, g.lab, i.id) || cabinetSpot(g.cabinet, i.id) || beatSpot(g.story, i.id)
     if (g.space === 'records') return recordsSpot(g.records, i.id)
     if (g.space === 'kitchen') return tableSpot(g.story, i.id)
     if (g.space === 'hotelBar') return barSpot(g.story, g.bar, i.id)
@@ -412,7 +413,7 @@ const arrive = (g: Game): Game => {
   // The Major's cabinet plays on the base: in the hall outside his office, or at the cabinet already open.
   const cab = cabinetArrival(g.story)
   if (cab) return { ...enter(g, 'eielson', cab.at, cab.facing), cabinet: cab.cabinet }
-  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam' || isConfessionSpace(g.space) || isAct4TownSpace(g.space) || g.space === 'hospital' || g.space === 'hospitalLot' || g.space === 'rashBarracks' || g.space === 'cushman')) return arrive(enter(g, 'story'))
+  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam' || isConfessionSpace(g.space) || isAct4TownSpace(g.space) || g.space === 'hospital' || g.space === 'hospitalLot' || g.space === 'rashBarracks' || g.space === 'cushman' || isTransitionSpace(g.space))) return arrive(enter(g, 'story'))
   if (r.to === 'text') return { ...g, panel: undefined, holding: undefined, handoff: true }
   const rashScene = rash.beginsAtScene(g.story)
   if (rashScene) return withRash(g.space === 'story' ? g : enter(g, 'story'), rashScene)
@@ -429,7 +430,7 @@ const arrive = (g: Game): Game => {
   // them as their menus.
   if (r.space === 'pan') return starts(g.story) ? enter(g, 'pan') : menuPanel(enter(g, 'pan'))
   // The photo lab is Lucy's ask first: Wade comes into her kitchen, and her table asks whether he goes (kitchen.ts).
-  if (r.space === 'eielson' && asks(g.story) && g.space !== 'kitchen' && g.space !== 'eielson') return enter(g, 'kitchen')
+  if (r.space === 'eielson' && asks(g.story) && g.space !== 'kitchen') return enter(g, 'kitchen')
   // On the base each scene starts at its place's spawn: Wade walks to what it offers there, or its menu opens there.
   if (r.space === 'eielson') {
     const e = baseEntry(g.story)
@@ -1008,6 +1009,9 @@ export const interact = (g: Game): Game => {
   // At Lucy's table the scene's own menu asks what Wade does for her: the hotel bar, or the Major's cabinet; or, for
   // the photo lab, whether he goes at all, going taking him to the base.
   if (g.space === 'kitchen' && id === TABLE_SPOT.id) return { ...g, panel: storyPanel(g.story, tableNotes(g.story), [...(asks(g.story) ? [GO] : []), close('Step back.')]) }
+  // The Major at his desk, Wade's bunk, Lucy's desk the day she is let go, Barnette at his: the scene's own text and its
+  // one note.
+  if ((g.space === 'eielson' && beatSpot(g.story, id)) || isTransitionSpace(g.space)) return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
   // At the drawers the records room's menu asks how Wade searches them; once he has picked, holding searches them, and
   // letting go keeps what he has done.
   if (g.space === 'eielson' && id === DRAWERS.id && g.lab) {
@@ -1327,7 +1331,7 @@ export const playerBody = (g: Game): Body => bodyFor(g.story, g.space === 'flood
 // The player stands in the world only in a space of the story's act: not over the story backdrop, and not in the
 // prologue's flood under the end card, where the story has already moved on to Wade.
 export const inWorld = (g: Game): boolean =>
-  riding(g.ride) ? !ended(g) : spaces[g.space].act === menu(g.story).act || (spaces[g.space].scenes?.includes(g.story.scene) ?? false)
+  riding(g.ride) ? !ended(g) : spaces[g.space].act === menu(g.story).act || sceneSpace(g.story) === g.space
 
 // On the stool at the Silver Pan's counter, where ordering puts Owen (barTalk.ts), until he walks off it.
 export const onStool = (g: Game): boolean => g.space === 'bar' && g.pos.x === ORDER_STOOL.x && g.pos.z === ORDER_STOOL.z

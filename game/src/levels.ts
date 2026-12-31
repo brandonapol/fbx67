@@ -16,6 +16,7 @@ import { BOARD_AT, SKIFF } from './skiff.ts'
 import { office } from './landoffice.ts'
 import { records } from './recordsSearch.ts'
 import type { RecordsMark } from './recordsSearch.ts'
+import { letGo } from './actTransitions.ts'
 import { line } from './searchEli.ts'
 import { roomThings } from './room.ts'
 import { JUKEBOX_SPOT } from './jukebox.ts'
@@ -42,7 +43,7 @@ import { confessionSpaces } from './confession.ts'
 import { breakupTown, courthouse, hotelLunch } from './act4Town.ts'
 import { cushman, igloo, rashBarracks } from './rashNight.ts'
 
-export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'records' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | ConfessionSpace | 'hospital' | 'hospitalLot' | 'breakupTown' | 'hotelLunch' | 'courthouse' | 'igloo' | 'rashBarracks' | 'cushman' | 'story'
+export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'records' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | 'letGo' | ConfessionSpace | 'hospital' | 'hospitalLot' | 'breakupTown' | 'hotelLunch' | 'courthouse' | 'igloo' | 'rashBarracks' | 'cushman' | 'story'
 
 export type PropLight = Readonly<{
   color: string
@@ -129,6 +130,8 @@ export type Space = Readonly<{
   // The only scenes that route to this space, whatever their act, as router.ts reads; when set, its place alone routes
   // nothing (the café plays the gossip visits, not every scene placed at the café).
   scenes?: readonly SceneId[]
+  // Scenes of another act that play here too, besides the ones its places route (Wade's room on the base in Act 3).
+  also?: readonly SceneId[]
   name: string
   back?: string
   size: Readonly<{ w: number; d: number }>
@@ -440,7 +443,7 @@ const owensCamp: Space = { id: 'owensCamp', ...owensCampSpace }
 // comes down onto it, and the long night plays over it.
 const wreck: Space = { id: 'wreck', ...wreckSpace }
 
-export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, records, search, wreck, owensCamp, curlysHangar, iceJam, hall, ...confessionSpaces, hospital, hospitalLot, breakupTown, hotelLunch, courthouse, igloo, rashBarracks, cushman, story }
+export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, records, search, wreck, owensCamp, curlysHangar, iceJam, hall, letGo, ...confessionSpaces, hospital, hospitalLot, breakupTown, hotelLunch, courthouse, igloo, rashBarracks, cushman, story }
 
 // What a space shows in a season: its own props, the town's seasonal layer (freezeup.ts) on downtown and on the
 // flooded streets and the officer's stop on Second (officerStop.ts) that are built from it, the help tent's dressing

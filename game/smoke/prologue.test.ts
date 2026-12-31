@@ -187,14 +187,15 @@ const collect = async (p: Page): Promise<void> => {
 }
 
 const publish = (): readonly string[] => {
-  const perf = { downloadMB: (run.downloadBytes ?? 0) / MB, spaces: summarize(run.samples, Object.keys(spaces)) }
-  const md = `${framesMarkdown(checked, artifact)}\n${perfMarkdown(perf, budgets)}`
+  const played = Object.keys(spaces).filter((id) => id !== 'story')
+  const perf = { downloadMB: (run.downloadBytes ?? 0) / MB, spaces: summarize(run.samples, played) }
+  const md = `${framesMarkdown(checked, artifact)}\n${perfMarkdown(perf, budgets, played)}`
   mkdirSync(report, { recursive: true })
   writeFileSync(join(report, 'perf.json'), `${JSON.stringify({ budgets, ...perf }, null, 2)}\n`)
   writeFileSync(join(report, 'summary.md'), md)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md)
   console.log(md)
-  return breaches(perf, budgets)
+  return breaches(perf, budgets, played)
 }
 
 const state: { server?: ChildProcess; browser?: Browser; exited: boolean } = { exited: false }

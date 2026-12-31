@@ -1,7 +1,8 @@
-import type { Place } from '../../text-game/src/types.ts'
+import type { Place, SceneId, State } from '../../text-game/src/types.ts'
 import type { Prop, Space } from './levels.ts'
 import type { Box, Interactable, Vec } from './world.ts'
 import { blocked, vec } from './world.ts'
+import { scenesAt } from './actTransitions.ts'
 import type { Rect } from './downtown.ts'
 import { gaps } from './downtown.ts'
 
@@ -13,8 +14,9 @@ import { gaps } from './downtown.ts'
 // floor is a deck at y 0.3.
 //
 // Pass 1 draws the walkable buildings one storey high and roofless, so the camera can follow Wade inside; their full
-// height, the snow and the plow berms are later passes. Nothing here reads the story: a scene's text and its gates stay
-// in the text build, and the missions that play them on the base route here when they are built.
+// height, the snow and the plow berms are later passes. A scene's text and its gates stay in the text
+// build; the missions played on the base read them in their own files, and the two beats that are only a talk or a walk
+// (the Major's morning, Wade back in his room) have their spots here.
 
 export const PLAY: Rect = [-20, 340, -140, 140]
 
@@ -354,19 +356,30 @@ export const PRY_SPOT = { id: 'cabinetPry', ...AT_CABINET, prompt: 'Pry the draw
 export const PAGE_SPOT = { id: 'cabinetPage', ...AT_CABINET, prompt: 'Photograph the next page', hold: 1.2 } as const satisfies Interactable
 export const BACK_SPOT = { id: 'cabinetBack', ...AT_CABINET, prompt: 'Put everything back as it was', hold: 2 } as const satisfies Interactable
 
+// The beat with no run of its own: the Major at his desk in September (a2_major). One spot, there only in its scene,
+// that opens the scene's own menu.
+const MAJOR_AT = vec(182, -71.2)
+export const MAJOR_SPOT = { id: 'major', x: 182, z: -69.4, r: 2.2, prompt: 'Report to the Major' } as const satisfies Interactable
+
+const BEATS: Readonly<Record<string, readonly SceneId[]>> = {
+  [MAJOR_SPOT.id]: scenesAt('Act 2: Freeze-up', 'majorsOffice', 'yesSir'),
+}
+
+export const beatSpot = (s: State, id: string): boolean => BEATS[id]?.includes(s.scene) ?? false
+
 export const eielson: Space = {
   id: 'eielson',
   act: 'Act 2: Freeze-up',
   name: 'Eielson Air Force Base',
-  places: ['photoLab', 'photoRecords'],
+  places: ['majorsOffice', 'photoLab', 'photoRecords'],
   interior: false,
   size: SIZE,
   center: CENTER,
   ground: color.ground,
   spawn: vec(barracks.x, barracks.z),
   props: pieces,
-  figures: [],
-  spots: [LAB_SPOT, DRAWERS, DESK_SPOT, DIAL_SPOT, PRY_SPOT, PAGE_SPOT, BACK_SPOT],
+  figures: [{ id: 'major', at: MAJOR_AT, facing: 0, coat: '#3a4a63', skin: '#dcae8c', hair: '#8e8a84', height: 1.8, activity: 'stand', when: (s) => beatSpot(s, MAJOR_SPOT.id) }],
+  spots: [LAB_SPOT, DRAWERS, DESK_SPOT, DIAL_SPOT, PRY_SPOT, PAGE_SPOT, BACK_SPOT, MAJOR_SPOT],
 }
 
 // The nav graph: the base's walkable network as nodes on the base map's routes, through the doors, and the straight

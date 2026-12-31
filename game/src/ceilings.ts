@@ -106,6 +106,15 @@ const eielsonCeilings: readonly Ceiling[] = [
   fromRect(HANGAR, 3.0, '#5f676a', 0.82, { color: '#485054', spacing: 8.0, width: 0.22, depth: 0.08, along: 'z' }),
 ]
 
+// The land office (Act 1 office, Act 2 letGo): pale plaster ceiling with timber beams.
+const landOfficeCeiling: FlatCeiling = flat(12, 10, 3.2, '#7d7768', 0.88, {
+  color: '#5c5548',
+  spacing: 3.0,
+  width: 0.14,
+  depth: 0.12,
+  along: 'z',
+})
+
 // Ceiling definitions keyed by SpaceId. Every interior: true space has an entry, plus Eielson's walkable buildings.
 export const ceilings: Readonly<Partial<Record<SpaceId, readonly Ceiling[]>>> = {
   bar: [silverPanCeiling],
@@ -140,15 +149,8 @@ export const ceilings: Readonly<Partial<Record<SpaceId, readonly Ceiling[]>>> = 
       roughness: 0.9,
     },
   ],
-  office: [
-    flat(12, 10, 3.2, '#7d7768', 0.88, {
-      color: '#5c5548',
-      spacing: 3.0,
-      width: 0.14,
-      depth: 0.12,
-      along: 'z',
-    }),
-  ],
+  office: [landOfficeCeiling],
+  letGo: [landOfficeCeiling],
   records: [
     {
       kind: 'flat',

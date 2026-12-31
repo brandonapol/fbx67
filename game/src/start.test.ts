@@ -5,7 +5,9 @@ import { replay } from '../../text-game/src/engine.ts'
 import { initialState } from '../../text-game/src/state.ts'
 import { menu } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
-import { handedOff, press, start, textBuildHash } from './prologue.ts'
+import { handedOff, interact, press, start, textBuildHash } from './prologue.ts'
+import { MAJOR_SPOT } from './eielson.ts'
+import { vec } from './world.ts'
 import { pathParam, replayPath, startFrom } from './start.ts'
 import { flyNorth, playPrologue } from './drive.ts'
 
@@ -15,18 +17,23 @@ const best = (
 
 const major = [1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 2, 2, 1, 1]
 
+// Up to the Major's desk, and his menu.
+const atMajor = (g: Game): Game => interact({ ...g, pos: vec(MAJOR_SPOT.x, MAJOR_SPOT.z + 1.5) })
+
 const from = (path: readonly number[]): Game => startFrom(`#path=${path.join(',')}`, '')
 
-test('#path= starts at a2_major with the text build state, its menu as the panel over the story backdrop', () => {
+test('#path= starts at a2_major with the text build state, in the Major\'s office with his menu at his desk', () => {
   const g = from(major)
   assert.equal(g.story.scene, 'a2_major')
   assert.deepEqual(g.story, replay(major).at(-1))
-  assert.equal(g.space, 'story')
-  assert.equal(g.panel?.kind, 'story')
-  assert.equal(g.panel?.title, menu(g.story).title)
+  assert.equal(g.space, 'eielson')
+  assert.equal(g.panel, undefined)
+  const asked = atMajor(g)
+  assert.equal(asked.panel?.kind, 'story')
+  assert.equal(asked.panel?.title, menu(g.story).title)
   assert.deepEqual(
-    g.panel?.buttons.map((b) => b.id),
-    menu(g.story).options.map((o) => `note:${o.note}`),
+    asked.panel?.buttons.map((b) => b.id),
+    [...menu(g.story).options.map((o) => `note:${o.note}`), 'close'],
   )
   assert.ok(!handedOff(g))
 })
@@ -39,7 +46,7 @@ test('?from= reads the same path, and #path= wins when both are given', () => {
 
 test('a game started from a path writes the same path back, and keeps playing into the next scene\'s space', () => {
   assert.equal(textBuildHash(from(major)), `#path=${major.join(',')}`)
-  const next = press(from(major), from(major).panel!.buttons[0].id)
+  const next = press(atMajor(from(major)), atMajor(from(major)).panel!.buttons[0].id)
   assert.deepEqual(next.path, [...major, 1])
   assert.deepEqual(next.story, replay([...major, 1]).at(-1))
   assert.equal(next.space, 'kitchen', 'Lucy asks for the photo lab in her kitchen, before the base')

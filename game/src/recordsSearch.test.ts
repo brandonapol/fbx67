@@ -114,7 +114,7 @@ test('the search runs only while she has the job: let go, there is no search and
   const g = link(path)
   assert.equal(g.records, undefined)
   assert.notEqual(g.space, 'records')
-  assert.equal(sceneSpace(g.story), undefined)
+  assert.equal(sceneSpace(g.story), 'letGo')
   assert.ok(arrived.story.lucyHeat < 2)
 })
 

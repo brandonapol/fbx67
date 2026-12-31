@@ -92,8 +92,8 @@ test('every Act 2 space has a pose, so the run can sample it and take its frame'
 test('a beat starts where the place changes, or the space, not at every scene', () => {
   const at = (path: string): Game => startFrom(`#path=${path}`, '')
   const major = at(ACT2_PATH)
-  const photos = act(major, nextStep(major))
-  const on = (g: Game, n = 0): Game => (g.story.scene !== photos.story.scene || n > 400 ? g : on(act(g, nextStep(g)), n + 1))
+  const on = (from: Game, g = from, n = 0): Game => (g.story.scene !== from.story.scene || n > 400 ? g : on(from, act(g, nextStep(g)), n + 1))
+  const photos = on(major)
   const files = on(photos)
   assert.deepEqual([major.story.scene, photos.story.scene, files.story.scene], ['a2_major', 'a2_photos', 'a2_photos_files'])
   assert.equal(isBeat(undefined, major), true)

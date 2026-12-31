@@ -63,9 +63,9 @@ const writeHome = (g: Game): Game => {
   return at
 }
 
-test('from the line, every Act 1 menu moves on until Act 2 hands off to the text build, in step with it', () => {
+test('from the line, every Act 1 menu moves on until Act 2 opens in the engine, in step with the text build', () => {
   const play = (g: Game, n: number): Game => {
-    if (handedOff(g)) return g
+    if (menu(g.story).act === 'Act 2: Freeze-up') return g
     assert.ok(n < 60, `no way out of ${g.story.scene}`)
     // In the jail Wade walks to whoever is in play: Barnette at the bars, then the man at the desk.
     if (g.space === 'jail' && !g.panel) return play(jailTalk(g, available(g)[0]!.id as 'barnette' | 'ashby'), n + 1)
@@ -100,7 +100,8 @@ test('from the line, every Act 1 menu moves on until Act 2 hands off to the text
     return play(next, n + 1)
   }
   const last = play(interact(onLine), 0)
-  assert.equal(menu(last.story).act, 'Act 2: Freeze-up')
+  assert.equal(handedOff(last), false)
+  assert.equal(last.space, 'eielson', 'the Major has called him in')
 })
 
 test('the game picks its player by pov(state), never by the id of an act scene', () => {
