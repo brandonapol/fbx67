@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replayPath } from '../src/start.ts'
 import type { Step } from './act3Plan.ts'
-import { ACT3_PATH, ACT4_FIRST, act3Beats, act3Spaces, bands, isBeat, label, nextStep, poseFor } from './act3Plan.ts'
+import { ACT3_PATH, ACT4_FIRST, SLUNG_PATH, act3Beats, act3Spaces, bands, isBeat, label, nextStep, poseFor, slungPoses } from './act3Plan.ts'
 import type { Page } from './browser.ts'
 import { frames, game, smoke } from './browser.ts'
 import { stallContext, stallMessage } from './stall.ts'
@@ -148,6 +148,20 @@ test('every Act 3 space renders from the Act 3 start, a frame in each band', { t
     assert.deepEqual(errors, [])
   } finally {
     await run.collect(page)
+    await close()
+  }
+})
+
+test('past the fall Wade has his arm in the sling, and smokes with his left hand', { timeout: 300000 }, async () => {
+  const { page, errors, close } = await run.open(SLUNG_PATH)
+  try {
+    for (const pose of slungPoses) {
+      await page.evaluate((at) => (window as any).__prologue.visit(at), pose)
+      await run.capture(page, pose, pose)
+      assert.ok(await page.evaluate(() => (window as any).__prologue.shown('sling')), 'the sling is drawn')
+    }
+    assert.deepEqual(errors, [])
+  } finally {
     await close()
   }
 })

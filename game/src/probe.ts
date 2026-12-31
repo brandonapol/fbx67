@@ -18,8 +18,8 @@ const FLIGHT_SHOT = 22
 // set, holds a boat at that many seconds into its ride, so the frame does not depend on how fast the page ran; flight,
 // likewise, holds the plane that many seconds into the flight north (flight.ts); fight puts the barfight on, that many
 // seconds after the shove (fightAt), and stands the player where it has Wade, whatever pos says; stop holds the roadside
-// stop that many seconds into its stage (roadsideStop.ts).
-export type Pose = Readonly<{ space: SpaceId; pos: Vec; facing: number; t: number; shot: Shot; heat?: number; ride?: number; flight?: number; fight?: number; stop?: number }>
+// stop that many seconds into its stage (roadsideStop.ts); lit puts a cigarette in his hand.
+export type Pose = Readonly<{ space: SpaceId; pos: Vec; facing: number; t: number; shot: Shot; heat?: number; ride?: number; flight?: number; fight?: number; stop?: number; lit?: true }>
 
 // The barfight at its peak (#177): 16 s after the shove every patron has come in (barfight.ts, JOINERS) and none has
 // had enough yet, so all ten men in the Pan are in it, Wade on his feet among them.
@@ -106,6 +106,10 @@ export const poses: Readonly<Record<string, Pose>> = {
   // The wreck's hillside (engineOut.ts): from up the slope past the fire ring, the fuselage on its side in the snow
   // below the stand of black spruce it went into, Lucy at the cabin door over Jake.
   wreck: { space: 'wreck', pos: vec(-0.4, 0.5), facing: Math.PI, t: 0, shot: { eye: [7.5, 3.4, 9.5], at: [-1.5, 0.8, -2.5] } },
+  // Wade one-handed (oneHandPose.ts), once the story has broken his arm: the sling from close up, then a cigarette in
+  // his left hand.
+  sling: { space: 'wreck', pos: vec(3, 5), facing: 0, t: 0, shot: { eye: [2.1, 1.6, 7.3], at: [3, 1.15, 5] } },
+  sling_smoke: { space: 'wreck', pos: vec(3, 5), facing: 0, t: 0, lit: true, shot: { eye: [2.1, 1.6, 7.3], at: [3, 1.15, 5] } },
   // Second Avenue at the officer's stop: out of the café's door, the cruiser at the curb ahead and the officer leaning
   // on its fender under the streetlight.
   // Owen's camp in winter (owensCamp.ts): Lucy up the snowed-over bar from Jake's plane, the slashed cook tent and its
@@ -160,7 +164,7 @@ export const freezeAnims = (anims: readonly AnimLike[]): number => {
 export const posed = (g: Game, p: Pose): Game => {
   if (g.space !== p.space) throw new Error(`pose is for ${p.space}, the game is in ${g.space}`)
   const story = p.heat === undefined ? g.story : { ...g.story, heat: p.heat }
-  const held = { ...g, story, pos: p.pos, facing: p.facing, t: p.t, vel: vec(0, 0), holding: undefined, watch: undefined, ...(p.ride === undefined ? {} : { ride: p.ride }), ...(p.flight === undefined ? {} : { flight: p.flight }), ...(p.stop === undefined ? {} : { stop: p.stop }) }
+  const held = { ...g, story, pos: p.pos, facing: p.facing, t: p.t, vel: vec(0, 0), holding: undefined, watch: undefined, ...(p.ride === undefined ? {} : { ride: p.ride }), ...(p.flight === undefined ? {} : { flight: p.flight }), ...(p.stop === undefined ? {} : { stop: p.stop }), ...(p.lit ? { lit: p.lit } : {}) }
   if (p.fight === undefined) return held
   const brawl = fightAt(p.fight)
   return { ...held, brawl, pos: wade(brawl).pos, facing: wade(brawl).facing }

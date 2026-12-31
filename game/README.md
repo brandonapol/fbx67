@@ -134,6 +134,8 @@ src/letters.ts    the letter view's sheet: every letter to Mama as one page, in 
 src/letterView.ts draws a letter's sheet in the DOM (a1_letter, a2_letter_work, a2_letter_friends, a3_curly, a3_joan)
 src/survival.ts   Act 3's survival rules (light from the clock, warmth steps, fire, food, hands); pure, played by survivalPlay.ts and skiing.ts
 src/oneHand.ts    what one hand rules out per engine interaction (climb, stick shift, rifle); pure
+src/oneHandPose.ts Wade's one-handed animations: the slung right arm, the left hand at a door or a cigarette, and when; pure
+src/slingRig.ts   puts those poses on Wade's bones over any clip, and hangs the cloth sling and the cigarette on them
 src/prologue.ts   the mission layer: game state, interact, press, tick; pure
 src/lighting.ts   sun, sky, fog and grade per space, season and moral-weather band; pure
 src/render.ts     PlayCanvas: draws the game state, owns nothing

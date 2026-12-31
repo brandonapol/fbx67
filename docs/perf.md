@@ -60,6 +60,7 @@ place it captures the frame of the space it plays in, in each moral-weather band
 It then visits each Act 3 space (`owensCamp`, `wreck`, `search`) from the Act 3 start, samples it and captures its frame in each band, and
 fails on it with no frames or no row below. The prologue run samples `search` from the `a3_ski_down` start, Wade on skis on the ridge,
 and `owensCamp` from the `a3_camp` start, Lucy stepping off Jake's plane.
+From the same path past the fall it also captures Wade in the sling (`sling`, `sling_smoke`), standing at the wreck.
 `make generate/baselines/act3` regenerates only its baselines.
 
 Act 4 has its own run the same way (`make test/game/smoke/act4`, `game/smoke/act4.test.ts`). It opens `a4_news` where the

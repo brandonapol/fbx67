@@ -11,6 +11,9 @@ import type { Cast } from './characters.ts'
 import { loadCast } from './characters.ts'
 import type { CastId } from './cast.ts'
 import { clipFor, playbackRate } from './cast.ts'
+import { armsOf } from './oneHandPose.ts'
+import type { ArmsView } from './slingRig.ts'
+import { createArms } from './slingRig.ts'
 import { grades, lighting, skyColor, sunDirection, timeAt, timeOf } from './lighting.ts'
 import type { Game } from './prologue.ts'
 import { footY, hiding, inWorld, playerBody, playerMotion, shows } from './prologue.ts'
@@ -361,6 +364,10 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   const cast = await loadCast(app, base)
   // One entity per cast member the player has been; only the story's pov is in the world.
   const players = new Map<CastId, pc.Entity>()
+  // Wade's one-handed arms, held over his clips every drawn frame: the clips move on under the pause menu, where sync
+  // does not run (slingRig.ts).
+  const wade: { arms?: ArmsView } = {}
+  app.on('update', () => wade.arms?.hold())
   const playerFor = (who: CastId | undefined): pc.Entity | undefined => {
     players.forEach((e, id) => {
       if (id !== who) e.enabled = false
@@ -370,6 +377,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     if (had) return had
     const e = cast.spawn(who)
     app.root.addChild(e)
+    if (who === 'wade') wade.arms = createArms(app, e, primitive)
     players.set(who, e)
     return e
   }
@@ -486,6 +494,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const hid = hiding(g)
     const clip = hid?.clip ?? clipFor(motion)
     if (player) cast.play(player, clip, hid ? 1 : playbackRate(clip, motion.speed))
+    wade.arms?.set(armsOf(g), dt)
     // Curly in the left seat, or on his walkaround at the float (floatDock.ts): drawn there, with that one clip.
     const drawn = curlyAt(g)
     spaces[g.space].figures.forEach((f) => {
@@ -645,6 +654,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   const reset = (): void => {
     dispose(state.built)
     state.built = undefined
+    wade.arms?.reset()
   }
 
   app.start()
