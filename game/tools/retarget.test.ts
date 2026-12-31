@@ -149,8 +149,16 @@ const angleDeg = (a: Quat, b: Quat): number =>
 test('clampCervicalDelta caps extreme yaw, pitch, and roll to human cervical limits', () => {
   const extremeYaw = clampCervicalDelta(qAxis('y', 55))
   assert.ok(angleDeg([0, 0, 0, 1], extremeYaw) <= 34.1)
-  const extremeRoll = clampCervicalDelta(qAxis('z', -31))
-  assert.ok(angleDeg([0, 0, 0, 1], extremeRoll) <= 12.1)
+  const extremeRoll = clampCervicalDelta(qAxis('z', -35))
+  assert.ok(angleDeg([0, 0, 0, 1], extremeRoll) <= 22.1)
+  // #581: seated and running forward leans require up to ~45 deg of cervical extension (-X) to keep the head level,
+  // while chin-down flexion (+X) stays capped at 28 deg.
+  const seatedExtension = clampCervicalDelta(qAxis('x', -42))
+  assert.ok(Math.abs(angleDeg([0, 0, 0, 1], seatedExtension) - 42) < 0.2, 'preserves natural -42 deg extension')
+  const extremeExtension = clampCervicalDelta(qAxis('x', -65))
+  assert.ok(angleDeg([0, 0, 0, 1], extremeExtension) <= 45.1)
+  const extremeFlexion = clampCervicalDelta(qAxis('x', 50))
+  assert.ok(angleDeg([0, 0, 0, 1], extremeFlexion) <= 28.1)
 })
 
 test('stabilizeNeckHead cancels opposite-sign gooseneck bends and splits yaw 40/60 even with a 90-deg Head rest', () => {
@@ -345,6 +353,31 @@ test('no shipped clip bends two neighboring spine joints hard against each other
       ),
     )
   })
+})
+
+// #581: before asymmetric cervical extension limits, clamping pitch at -22 deg forced seated characters' heads 46 deg
+// downward into the table during the forward lean of `sit` (and tilted `sneak` heads 29.5 deg sideways).
+test('seated characters keep their heads up during the forward lean of sit', () => {
+  const chain = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head']
+  shippedClips
+    .filter(({ clip }) => clip === 'sit')
+    .forEach(({ name, doc, rest }) => {
+      const t = tracks(doc)
+      const count = t.get('Head')!.keys.length
+      let maxDownPitch = 0
+      for (let i = 0; i < count; i++) {
+        let wAnim: Quat = [0, 0, 0, 1]
+        let wRest: Quat = [0, 0, 0, 1]
+        for (const j of chain) {
+          wAnim = qmul(wAnim, t.get(j)?.keys[i] ?? rest.rotations.get(j)!)
+          wRest = qmul(wRest, rest.rotations.get(j)!)
+        }
+        const [x, y, z, w] = norm(qmul(wAnim, qinv(wRest)))
+        const pitch = (Math.asin(Math.max(-1, Math.min(1, 2 * (w * x - y * z)))) * 180) / Math.PI
+        if (pitch > maxDownPitch) maxDownPitch = pitch
+      }
+      assert.ok(maxDownPitch < 32, `${name}: head pitches ${maxDownPitch.toFixed(1)} deg down during seated lean`)
+    })
 })
 
 test('the sprint still swings its arms', () => {
