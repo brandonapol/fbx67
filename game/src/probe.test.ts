@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import type { AnimLayerLike } from './probe.ts'
 import { freezeAnims, installProbe, posed, poses } from './probe.ts'
 import { centerOf, spaces } from './levels.ts'
-import { playerMotion, press, start, still, tick } from './prologue.ts'
+import { interact, playerMotion, press, start, still, tick } from './prologue.ts'
+import { CABIN_SPOT } from './huntingCabin.ts'
+import { angleTo, distance, sub } from './world.ts'
 import { replay } from '../../text-game/src/engine.ts'
 import { ACT2_PATH } from '../smoke/act2Plan.ts'
 import { stepAtPace } from './pace.ts'
@@ -244,14 +246,19 @@ test('holding capture across bands at a3_hangar freezes Mama’s letter in its s
   const { app, view, emit } = page()
   const path = ACT2_PATH.split(',').map(Number)
   while (replay(path).at(-1)!.scene !== 'a3_curly') path.push(1)
-  const writing = press(startFrom(`#path=${path.join(',')}`, ''), 'note:continue')
+  let curly = startFrom(`#path=${path.join(',')}`, '')
+  for (let n = 0; distance(curly.pos, CABIN_SPOT) > CABIN_SPOT.r * 0.75 && n < 30 * 30; n++) {
+    curly = tick(curly, { dir: sub(CABIN_SPOT, curly.pos), hold: false }, 1 / 30)
+  }
+  curly = tick(curly, { ...still, view: angleTo(curly.pos, CABIN_SPOT) }, 1 / 30)
+  const writing = press(interact(curly), 'note:continue')
   assert.equal(writing.story.scene, 'a3_hangar')
-  assert.equal(writing.space, 'hospital')
+  assert.equal(writing.space, 'huntingCabin')
   assert.ok(writing.home?.writing)
 
   const state: { g: Game; camera: Placed; pace: number } = {
     g: writing,
-    camera: { rig: rigFor(0, ARM.interior), key: 'hospital|0' },
+    camera: { rig: rigFor(0, ARM.interior), key: 'huntingCabin|0' },
     pace: 4,
   }
   installProbe(view, {
@@ -286,16 +293,16 @@ test('holding capture across bands at a3_hangar freezes Mama’s letter in its s
     window: { __prologue: { capture: (n: string, at?: string, heat?: number) => Promise<void>; release: () => Promise<void> } }
   }).window.__prologue
 
-  // Freeze pace and capture all three bands without releasing in between: timed progression must not leave hospital.
+  // Freeze pace and capture all three bands without releasing in between: timed progression must not leave huntingCabin.
   state.pace = 0
   const heats: number[] = []
   for (const [name, heat] of [['a3_hangar', 0], ['a3_hangar_dusk', 2], ['a3_hangar_night', 4]] as const) {
-    await run(probe.capture(name, 'hospital', heat))
+    await run(probe.capture(name, 'huntingCabin', heat))
     heats.push(state.g.story.heat)
   }
   assert.deepEqual(heats, [0, 2, 4])
   await run(probe.release())
-  assert.equal(state.g.space, 'hospital', 'release restores the saved hospital state while pace is still 0')
+  assert.equal(state.g.space, 'huntingCabin', 'release restores the saved huntingCabin state while pace is still 0')
 
   // Restoring pace lets Mama’s letter finish and enter Curly’s hangar.
   state.pace = 4
