@@ -3,7 +3,7 @@ import { ICE_JAM_SCENES, iceJamStage, menu } from '../../text-game/src/story.ts'
 import { iceJam as iceJamOutcome } from '../../text-game/src/logic.ts'
 import type { Figure, Prop, Space } from './levels.ts'
 import type { Interactable, Vec } from './world.ts'
-import { vec } from './world.ts'
+import { angleTo, vec } from './world.ts'
 
 export { ICE_JAM_SCENES }
 
@@ -28,7 +28,6 @@ const W = 44
 const D = 36
 
 export const SPAWN = vec(-8, 10)
-export const SPAWN_FACING = Math.PI
 
 // Key landmarks across the breakup river jam.
 export const BOAT_AT = vec(-11.5, 11.2)
@@ -61,6 +60,7 @@ export const crossedLead = (s: State): boolean => {
 
 // Interactable spots staged across the ice jam.
 export const JAM_SPOT: Interactable = { id: 'jam', x: -4.0, z: 7.0, r: 2.4, prompt: 'Spot the Major on the jam' }
+export const SPAWN_FACING = angleTo(SPAWN, JAM_SPOT)
 export const BLUFF_SPOT: Interactable = { id: 'bluff', x: -6.0, z: 9.0, r: 2.4, prompt: 'Look out over the river' }
 export const LEAD_SPOT: Interactable = { id: 'lead', x: -2.0, z: 4.2, r: 2.2, prompt: 'Jump the open water' }
 export const LOGS_SPOT: Interactable = { id: 'logs', x: 8.5, z: 4.2, r: 2.2, prompt: 'Cross by the drift logs' }
@@ -256,6 +256,7 @@ export const iceJam: Space = {
   size: { w: W, d: D },
   ground: '#4f5b58',
   spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props,
   figures,
   // `lead` before `logs` so the smoke plan's first-choice walk approaches the jump crossing first.

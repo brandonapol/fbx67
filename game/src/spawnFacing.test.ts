@@ -20,6 +20,7 @@ import { SPAWN_FACING as HOTEL_BAR } from './hotelBar.ts'
 import { SPAWN_FACING as STREET } from './officerStop.ts'
 import { SPAWN_FACING as OWENS_CAMP } from './owensCamp.ts'
 import { SPAWN_FACING as CURLYS_HANGAR } from './curlysHangar.ts'
+import { SPAWN_FACING as ICE_JAM } from './iceJam.ts'
 import { SPAWN_FACING as CAMP } from './camp.ts'
 import { PAN_FACING, STRIP_FACING } from './bushStrip.ts'
 import { FLOOD_FACING } from './highwater.ts'
@@ -112,6 +113,7 @@ test('each space is entered by the facing its own file gives it', () => {
     street: STREET,
     owensCamp: OWENS_CAMP,
     curlysHangar: CURLYS_HANGAR,
+    iceJam: ICE_JAM,
     camp: CAMP,
     strip: STRIP_FACING,
     flood: FLOOD_FACING,
