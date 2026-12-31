@@ -4,7 +4,7 @@ import { ACT4_TOWN_STAGE_SCENES, act4TownStage } from '../../text-game/src/queri
 import type { Figure, Prop, Space } from './levels.ts'
 import { JAKE_HEIGHT, jakeLook } from './bushStrip.ts'
 import type { Interactable } from './world.ts'
-import { vec } from './world.ts'
+import { angleTo, vec } from './world.ts'
 
 // Act 4 breakup town, Ashby's hotel lunches, and the courthouse steps (Part of #5):
 // - `breakupTown` (exterior, spring thaw): Prudhoe Bay on the radio (news), visiting hours (curly), and Jake on
@@ -57,6 +57,7 @@ const TOWN_W = 22
 const TOWN_D = 18
 
 export const TOWN_SPAWN = vec(0, 6.5)
+export const TOWN_SPAWN_FACING = Math.PI
 export const TOWN_LAMP = vec(-8.2, 4.5)
 export const TOWN_LAMP_HEAD = 4.6
 
@@ -120,6 +121,7 @@ export const breakupTown: Space = {
   size: { w: TOWN_W, d: TOWN_D },
   ground: mud,
   spawn: TOWN_SPAWN,
+  spawnFacing: TOWN_SPAWN_FACING,
   props: townProps,
   figures: townFigures,
   spots: [NEWS_SPOT, CURLY_VISIT_SPOT, JAKE_VISIT_SPOT],
@@ -130,9 +132,11 @@ export const breakupTown: Space = {
 const HOTEL_W = 12
 const HOTEL_D = 10
 
-export const HOTEL_SPAWN = vec(0, 3.8)
+// Far enough in from the south door that the camera's arm stands in the room.
+export const HOTEL_SPAWN = vec(0, 2.6)
 export const ASHBY_BOOTH_AT = vec(3.2, -1.6)
 export const ASHBY_BOOTH_SPOT: Interactable = { id: 'ashbyBooth', x: 3.2, z: -0.2, r: 2.0, prompt: 'Sit down with Ashby' }
+export const HOTEL_SPAWN_FACING = angleTo(HOTEL_SPAWN, ASHBY_BOOTH_SPOT)
 
 const hotelWall = '#78634e'
 const linen = '#e5dfd1'
@@ -184,6 +188,7 @@ export const hotelLunch: Space = {
   size: { w: HOTEL_W, d: HOTEL_D },
   ground: '#5e4532',
   spawn: HOTEL_SPAWN,
+  spawnFacing: HOTEL_SPAWN_FACING,
   props: hotelProps,
   figures: hotelFigures,
   spots: [ASHBY_BOOTH_SPOT],
@@ -195,6 +200,7 @@ const COURT_W = 22
 const COURT_D = 18
 
 export const COURTHOUSE_SPAWN = vec(0, 6.2)
+export const COURTHOUSE_SPAWN_FACING = Math.PI
 export const COURTHOUSE_LAMP = vec(-7.2, 4.8)
 export const COURTHOUSE_LAMP_HEAD = 4.6
 export const BARNETTE_AT = vec(0.4, -2.5)
@@ -251,6 +257,7 @@ export const courthouse: Space = {
   size: { w: COURT_W, d: COURT_D },
   ground: '#6a6258',
   spawn: COURTHOUSE_SPAWN,
+  spawnFacing: COURTHOUSE_SPAWN_FACING,
   props: courthouseProps,
   figures: courthouseFigures,
   spots: [COURTHOUSE_STEPS_SPOT],
