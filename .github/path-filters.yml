@@ -10,7 +10,22 @@ text: &text
 web:
   - *text
   - web/**
+game_tools:
+  - *ci
+  - game/tools/**
+  - game/assets/**
+  - game/package.json
+  - game/package-lock.json
 game:
-  - *text
-  - game/**
+  - *ci
+  - text-game/src/**
+  - '!text-game/src/**/*.test.ts'
+  - game/src/**
+  - game/public/**
+  - game/smoke/**
+  - game/package.json
+  - game/package-lock.json
+  - game/vite.config.ts
+  - game/tsconfig.json
+  - game/index.html
   - docs/perf.md
