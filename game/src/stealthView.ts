@@ -73,7 +73,13 @@ export const mountStealth = (): ((g: Game) => void) => {
   line.id = 'stealth-line'
   line.hidden = true
   line.setAttribute('aria-live', 'assertive')
-  document.body.append(el, line)
+  const hudTop = document.getElementById('hud-top') ?? (() => {
+    const stack = document.createElement('div')
+    stack.id = 'hud-top'
+    document.body.append(stack)
+    return stack
+  })()
+  hudTop.append(el, line)
   const fill = el.querySelector<SVGCircleElement>('.fill')
   const last: { key?: string } = {}
   return (g: Game): void => {
