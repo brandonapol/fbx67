@@ -60,6 +60,7 @@ import * as night from './survivalPlay.ts'
 import { burning, pace as footPace } from './survival.ts'
 import { COME_TO, COME_TO_FACING, CRASH_TIME, crashing, gliding, lucySeat, skipSpot as skipCrash, standOf } from './engineOut.ts'
 
+import { lightingFor } from './lighting.ts'
 import type { Body, ClipId, Motion } from './cast.ts'
 import { INDOOR_PACE, JOG_SPEED, WALK_SPEED, clipFor, playbackRate } from './cast.ts'
 import { bodyFor } from './pov.ts'
@@ -513,7 +514,23 @@ export const canRead = (g: Game): boolean => g.space === 'owensCamp' && !g.panel
 // With white fingers, the same held interact warms them inside her parka first (owensCamp.ts, lucyAid.ts).
 export const canWarmHands = (g: Game): boolean => canRead(g) && g.dig !== undefined && canWarm(g.dig)
 
-export const canLight = (g: Game): boolean => !g.brawl && !g.panel && !g.holding && !g.lit && !riding(g.ride) && pov(g.story) === 'wade' && inWorld(g) && !focus(g)
+// Spaces where Wade cannot light a cigarette: wading in floodwater, the hospital triage tent, the drunk tank, or at
+// the wheel of a truck on the highway.
+const NO_SMOKE: ReadonlySet<SpaceId> = new Set(['flood', 'line', 'helpTent', 'jail', 'highway'])
+
+export const canLight = (g: Game): boolean =>
+  !g.brawl &&
+  !g.panel &&
+  !g.holding &&
+  !g.lit &&
+  !g.ski &&
+  !g.bar?.song &&
+  !riding(g.ride) &&
+  !NO_SMOKE.has(g.space) &&
+  pov(g.story) === 'wade' &&
+  inWorld(g) &&
+  !lightingFor(spaces[g.space], g.story, g.path).rain &&
+  !focus(g)
 
 // Lucy takes a lit cigarette out of Wade's mouth as soon as he is near her, and drops it in the water.
 const douse = (g: Game): Game => (g.space === 'office' && g.lit && takesIt(g.pos) ? { ...g, lit: undefined, doused: true } : g)

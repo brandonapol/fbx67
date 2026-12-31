@@ -66,7 +66,7 @@ const key = (code: string): Key => {
   return e
 }
 
-const IDS = ['settings', 'settings-open', 'settings-close', 'settings-reset', 'invert-y', 'sensitivity', 'bindings', 'text-size', 'reduce-motion', 'high-contrast', 'sight-cone']
+const IDS = ['settings', 'settings-open', 'settings-close', 'settings-reset', 'invert-y', 'sensitivity', 'bindings', 'text-size', 'reduce-motion', 'high-contrast', 'sight-cone', 'show-help']
 
 const dom = (locked = false) => {
   const els = new Map(IDS.map((id) => [id, Object.assign(element(), { id })]))
@@ -228,7 +228,7 @@ test('Reset restores the default controls and redraws', () => {
 
 test('prefs draw what is stored and save each change through parsePrefs', () => {
   const d = dom()
-  const store = { p: { text: 'large', motion: 'off', contrast: false, cone: true } as Prefs, sets: [] as Prefs[] }
+  const store = { p: { text: 'large', motion: 'off', contrast: false, cone: true, help: false } as Prefs, sets: [] as Prefs[] }
   mountPrefs(
     () => store.p,
     (p) => {
@@ -239,9 +239,10 @@ test('prefs draw what is stored and save each change through parsePrefs', () => 
   assert.equal(d.el('text-size').value, 'large')
   assert.equal(d.el('reduce-motion').value, 'off')
   assert.equal(d.el('sight-cone').checked, true)
+  assert.equal(d.el('show-help').checked, false)
   d.el('text-size').value = 'normal'
   d.el('text-size').fire('change')
-  assert.deepEqual(store.p, { text: 'normal', motion: 'off', contrast: false, cone: true })
+  assert.deepEqual(store.p, { text: 'normal', motion: 'off', contrast: false, cone: true, help: false })
   d.el('reduce-motion').value = 'sideways'
   d.el('reduce-motion').fire('change')
   assert.equal(store.p.motion, defaultPrefs.motion, 'an unknown value falls back')
@@ -252,7 +253,10 @@ test('prefs draw what is stored and save each change through parsePrefs', () => 
   d.el('high-contrast').checked = true
   d.el('high-contrast').fire('change')
   assert.equal(store.p.contrast, true)
-  assert.equal(store.sets.length, 4)
+  d.el('show-help').checked = true
+  d.el('show-help').fire('change')
+  assert.equal(store.p.help, true)
+  assert.equal(store.sets.length, 5)
 })
 
 test('a missing element is a loud error, not a silent no-op', () => {

@@ -50,7 +50,7 @@ import { mountPrefs, mountSettings } from './settings.ts'
 import { mountStealth } from './stealthView.ts'
 import { coldOf, mountCold, overlayOf, shiverAt } from './coldView.ts'
 import type { Access } from './survivalPlay.ts'
-import type { Log, Objective, Prefs, Screen } from './frontEnd.ts'
+import type { HelpHint, Log, Objective, Prefs, Screen } from './frontEnd.ts'
 import {
   JOURNAL_KEY,
   PAD_BACK,
@@ -60,7 +60,12 @@ import {
   TITLE_TURN,
   back,
   emptyLog,
+  fallbackPromptBottom,
   firstScreen,
+  helpActivity,
+  helpScheme,
+  helpToggle,
+  helpVisible,
   isCastFile,
   loadOrReport,
   journal,
@@ -70,6 +75,7 @@ import {
   objectiveShown,
   parseLog,
   parsePrefs,
+  promptClearance,
   recall,
   reduced,
   runs,
@@ -160,10 +166,11 @@ const live: {
   // Game ticks per drawn frame: 1 in play. The smoke test raises it so software rendering's few frames a second
   // don't stretch its walks and the skiff ride into real minutes; each tick is still at most 0.1 s.
   pace: number
-  // The front end: the screen up, the objective line, the journal's people and lines, and the player's settings.
+  // The front end: the screen up, the objective line, the controls hint, the journal's people and lines, and the player's settings.
   screen: Screen
   now: number
   objective?: Objective
+  help?: HelpHint
   log: Log
   prefs: Prefs
   saved?: string
@@ -216,6 +223,7 @@ mountPrefs(
     live.prefs = p
     store.write(PREFS_KEY, JSON.stringify(p))
     applyPrefs()
+    syncHelp()
   },
 )
 
@@ -258,6 +266,7 @@ const here = (): Visit => ({ game: live.g, talk: live.talk, clock: live.now, see
 // Interacting with the person in front of the player puts them in the journal; a passer-by on the street, asked, tells
 // the way.
 const interactNow = (): void => {
+  if (live.help) live.help = helpActivity(live.help, false, true, live.now)
   const v = here()
   const bar = barOffer(v)
   if (bar) {
@@ -295,12 +304,22 @@ const forgetStart = (): void => {
 }
 
 const choose = (id: string): void => {
+  if (live.help) live.help = helpActivity(live.help, false, true, live.now)
   if (id === 'restart') forgetStart()
   act((g) => press(g, id))
 }
 
+const helpSchemeId = (): string => `${live.device}:${live.fighting ? 'fight' : 'walk'}`
+
+const syncHelp = (): void => {
+  live.help = helpScheme(live.help, helpSchemeId(), live.now)
+  const shown = helpVisible(live.help, live.now, live.prefs.help)
+  helpEl.dataset.faded = shown ? '' : 'true'
+}
+
 const renderHelp = (): void => {
   helpEl.textContent = live.fighting ? fightHelp(live.device, live.controls.bindings) : help(live.device, live.controls)
+  syncHelp()
 }
 
 const setDevice = (d: Device): void => {
@@ -367,8 +386,12 @@ const promptMarkup = (key: string | undefined, hold: boolean): string =>
 const placePrompt = (at: Readonly<{ x: number; y: number }> | undefined): void => {
   const w = promptEl.offsetWidth
   const h = promptEl.offsetHeight
+  const helpShown = helpVisible(live.help, live.now, live.prefs.help)
+  const helpHeight = helpEl.offsetHeight
   const x = at ? Math.max(16 + w / 2, Math.min(window.innerWidth - 16 - w / 2, at.x)) : window.innerWidth / 2
-  const y = at ? Math.max(16 + h, Math.min(window.innerHeight - 16, at.y)) : window.innerHeight - 56
+  const y = at
+    ? Math.max(16 + h, Math.min(window.innerHeight - Math.max(16, promptClearance(helpShown, helpHeight)), at.y))
+    : window.innerHeight - fallbackPromptBottom(helpShown, helpHeight)
   promptEl.style.left = `${x}px`
   promptEl.style.top = `${y}px`
 }
@@ -562,6 +585,12 @@ window.addEventListener('keydown', (e) => {
   }
   if (free && e.code === 'KeyO') return showObjective()
   if (free && e.code === 'KeyM') return go('map')
+  if (free && (e.code === 'KeyH' || e.key === '?')) {
+    e.preventDefault()
+    live.help = helpToggle(helpScheme(live.help, helpSchemeId(), live.now), live.now, live.prefs.help)
+    syncHelp()
+    return
+  }
   live.keys.add(e.code)
   const g = live.g
   if (g.home) {
@@ -712,6 +741,7 @@ const begin = (g: Game, log: Log): void => {
   live.log = log
   live.target = undefined
   live.objective = undefined
+  live.help = undefined
   live.saved = undefined
   live.rig = rigFor(g.facing, armFor(spaces[g.space], g.pos))
   live.rigFor = ''
@@ -806,6 +836,7 @@ view.app.on('update', (dtRaw: number) => {
   const padBefore = live.pad
   padFrame(pad)
   const frame = input(pad, dt)
+  if (length(frame.input.dir) > 0.05 && live.help) live.help = helpActivity(live.help, true, false, live.now)
   // In the barfight the verbs pressed since the last tick go with this one (fightControls.ts).
   const verbs = live.g.brawl ? fightIntent(live.controls.bindings, live.keys, live.pressed, pad, padBefore) : undefined
   live.pressed.clear()
@@ -814,6 +845,7 @@ view.app.on('update', (dtRaw: number) => {
     live.fighting = !!live.g.brawl
     renderHelp()
   }
+  syncHelp()
   const more = (n: number): void => {
     if (n <= 0 || live.g.panel) return
     moved(tick(live.g, input(pad, dt).input, dt))
