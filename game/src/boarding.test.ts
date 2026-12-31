@@ -23,7 +23,8 @@ test('the boarding house door opens on the hall inside the front door on Third, 
   assert.equal(g.story.scene, 'p_letter')
   assert.equal(g.panel, undefined)
   const door = toWorld(placements.find((p) => p.space === 'boarding')!, g.pos)
-  assert.ok(distance(door, spawnAt('boardingHouse')) < 3.5, `inside the door at ${door.x},${door.z}`)
+  // Two meters in from the door, room for the camera's arm behind him (spawnFacing.test.ts).
+  assert.ok(distance(door, spawnAt('boardingHouse')) < 4.75, `inside the door at ${door.x},${door.z}`)
   assert.deepEqual(ids(g), ['landlady', 'stair'])
   assert.equal(spaceFor('Prologue', 'owensRoom'), 'room', 'the story place is still the room; the hall is on the way')
 })

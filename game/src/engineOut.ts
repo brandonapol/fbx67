@@ -233,6 +233,7 @@ export const wreckSpace: Omit<Space, 'id'> = {
   interior: false,
   ground: snow,
   spawn: COME_TO,
+  spawnFacing: COME_TO_FACING,
   props: [...wreckProps, ...camp, ...trees, ...drifts],
   figures: [jake],
   spots: [],

@@ -1,7 +1,7 @@
 import type { Clock, SceneId, State } from '../../text-game/src/types.ts'
 import type { Season } from '../../text-game/src/story.ts'
 import type { Figure, Prop, Space } from './levels.ts'
-import { vec } from './world.ts'
+import { angleTo, vec } from './world.ts'
 
 // St. Joseph's after the water: the hospital took water on its first floor and sent everyone it could carry up the
 // hill, so its patients and the nurses who stayed work from the help tent on the high ground south of town (place
@@ -16,8 +16,10 @@ const W = 12
 const D = 9
 
 export const FLAP_AT = vec(0, D / 2 - 0.5)
-export const SPAWN = vec(0, D / 2 - 1.1)
+export const SPAWN = vec(0, 2.5)
 export const JOAN_AT = vec(3.0, -2.2)
+// In from the flap, toward Joan.
+export const SPAWN_FACING = angleTo(SPAWN, JOAN_AT)
 export const OWEN_COT_AT = vec(4.3, -3.2)
 
 // Where each Act 1 beat at the tent happens (docs/acts/act1.md): the morning errand, the ruling and her answer at
@@ -224,6 +226,7 @@ export const helpTent: Space = {
   size: { w: W, d: D },
   ground: '#6a5f4a',
   spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props,
   figures,
   spots: [

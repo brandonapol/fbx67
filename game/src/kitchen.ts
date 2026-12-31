@@ -3,7 +3,7 @@ import { menu, mission, place } from '../../text-game/src/story.ts'
 import type { Figure, Prop, Space } from './levels.ts'
 import type { Button } from './prologue.ts'
 import type { Interactable } from './world.ts'
-import { vec } from './world.ts'
+import { angleTo, vec } from './world.ts'
 import { WAY_NOTE } from './photoLab.ts'
 
 // Lucy's kitchen (place `lucysKitchen`; docs/town-map.md: off the map, no scene walks there), as its first pass plays
@@ -18,11 +18,13 @@ const W = 6
 const D = 5
 const DOOR = 1.0
 
-export const SPAWN = vec(-1.6, -D / 2 + 0.7)
-export const SPAWN_FACING = 0
+// The door's middle along the north wall. Wade is a step and a half in from it, so the camera's arm stands in the room.
+const DOOR_X = -1.6
+export const SPAWN = vec(-1.2, -1)
 
 export const TABLE_AT = vec(0.6, 0.6)
 const LUCY_AT = vec(TABLE_AT.x + 0.2, TABLE_AT.z + 0.75)
+export const SPAWN_FACING = angleTo(SPAWN, LUCY_AT)
 
 // Lucy's table, where she reads what Wade brings her: her menu comes up here.
 export const TABLE_SPOT: Interactable = { id: 'table', x: TABLE_AT.x, z: TABLE_AT.z, r: 1.6, prompt: 'Sit down with Lucy' }
@@ -62,10 +64,11 @@ export const kitchen: Space = {
   size: { w: W, d: D },
   ground: '#5b4a36',
   spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props: [
-    // The north wall either side of the door, which is at the spawn's x.
-    wall((-W / 2 + SPAWN.x - DOOR / 2) / 2, -D / 2, SPAWN.x - DOOR / 2 + W / 2, 0.2, plaster),
-    wall((W / 2 + SPAWN.x + DOOR / 2) / 2, -D / 2, W / 2 - SPAWN.x - DOOR / 2, 0.2, plaster),
+    // The north wall either side of the door, at DOOR_X.
+    wall((-W / 2 + DOOR_X - DOOR / 2) / 2, -D / 2, DOOR_X - DOOR / 2 + W / 2, 0.2, plaster),
+    wall((W / 2 + DOOR_X + DOOR / 2) / 2, -D / 2, W / 2 - DOOR_X - DOOR / 2, 0.2, plaster),
     wall(0, D / 2, W, 0.2, plaster),
     wall(-W / 2, 0, 0.2, D, plaster),
     wall(W / 2, 0, 0.2, D, plaster),

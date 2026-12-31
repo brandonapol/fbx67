@@ -1,9 +1,9 @@
-import { CENTER, SIZE, pieces, spawnAt, yawOf } from './downtown.ts'
+import { CENTER, SIZE, pieces, spawnAt } from './downtown.ts'
 import { standing } from './freezeup.ts'
 import { streetSigns } from './streetSigns.ts'
 import type { Figure, Prop, Space } from './levels.ts'
 import type { Interactable } from './world.ts'
-import { vec } from './world.ts'
+import { angleTo, vec } from './world.ts'
 
 // The officer's stop on Second Avenue (a2_officer, #210): Wade comes out of the Northern Lights Café at half past three
 // and a Fairbanks PD car is at the curb with its engine running, the officer leaning on its fender. The story places the
@@ -20,10 +20,9 @@ import { vec } from './world.ts'
 export const OFFICER = 'cop'
 export const OFFICER_LOOK = { coat: '#27304a', skin: '#e0b48f', hair: '#3a2c20', height: 1.85 } as const
 
-// Out of the café's door onto Second's south walk, facing the street.
+// Out of the café's door onto Second's south walk.
 const door = spawnAt('nlCafe')
 export const SPAWN = vec(door.x, door.z)
-export const SPAWN_FACING = yawOf(vec(-door.facing.x, -door.facing.z))
 
 // Second's south curb (freezeup.ts parks its cars against it) and the cruiser along it, nosed east, a little up the
 // street from the door; clear of the parked car further east.
@@ -35,6 +34,8 @@ export const CRUISER = vec(16.5, CURB - CAR_W / 2 - 0.2)
 // The officer on the walk, leaning back on the cruiser's front fender with his hands in his coat, looking west down the
 // walk at the café's door.
 export const OFFICER_AT = vec(CRUISER.x + 1.6, CURB + 0.35)
+// Wade comes out turned up the street to him, not square to the door, where its wall would crowd the camera.
+export const SPAWN_FACING = angleTo(SPAWN, OFFICER_AT)
 const WEST = -Math.PI / 2
 
 export const OFFICER_SPOT: Interactable = { id: OFFICER, x: OFFICER_AT.x, z: OFFICER_AT.z, r: 1.6, prompt: 'Hear him out' }
@@ -73,6 +74,7 @@ export const street: Space = {
   center: CENTER,
   ground: '#6c665a',
   spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props: [...pieces, ...standing, ...streetSigns, ...cruiser, ...streetlight],
   figures,
   spots: [OFFICER_SPOT],

@@ -251,9 +251,9 @@ Facing is a unit vector (x, z); (0, −1) faces north. y is grade or floor from 
 | `silverPan` | (33, 0.67, 46) | (0, −1) | inside the door; the same spot as `bar.spawn` (0, 3.0) |
 | `secondAve` | (33, 0.40, 50.5) | (1, 0) | Second's north walk outside the Silver Pan; the night walk starts here |
 | `boardingHouse` | (134, 0.87, 98.5) | (0, −1) | Third's north walk, facing the door; the morning walk starts here |
-| `owensRoom` | (134, 4.16, 86.2) | (0, −1) | the same spot as `room.spawn` (0, 1.2) |
+| `owensRoom` | (134, 4.16, 86) | (0, −1) | the same spot as `room.spawn` (0, 1) |
 | `floatDock` | (118.5, −0.30, 1) | (0, −1) | top of the gangway, looking down at the float and the plane |
-| `floodedStreet` | (135.4, 0.87, 97.5) | (0, −1) | the `flood` space's spawn (the id is the spawn's, not the story place's), on the porch at Owen's door (the engine turns him to face the street); water 0.33 m deep below it |
+| `floodedStreet` | (135.4, 0.87, 98) | (0, −1) | the `flood` space's spawn (the id is the spawn's, not the story place's), on the porch at Owen's door (the engine turns him to face the street); water 0.33 m deep below it |
 | `postBox` | (−6, 0.63, 66) | (1, 0) | Cushman's west walk, facing the box at the curb, (−4.5, 66) |
 | `landOffice` | (107, 0.57, 62) | (0, 1) | Second's south walk at Lucy's door |
 | `nlCafe` | (12, 0.57, 62) | (0, 1) | Second's south walk at Dottie's door |

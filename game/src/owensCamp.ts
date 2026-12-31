@@ -11,7 +11,7 @@ import { JAKE_HEIGHT } from './bushStrip.ts'
 import type { Exposure, Failure, Run } from './survival.ts'
 import { begin, expose, failure, handTime, reach, retry } from './survival.ts'
 import type { Box, Interactable, Vec } from './world.ts'
-import { vec } from './world.ts'
+import { angleTo, vec } from './world.ts'
 import { aidSeconds, canTend, cured } from './lucyAid.ts'
 import type { Pov } from '../../text-game/src/story.ts'
 import type { Footing, Ground } from './lucyFooting.ts'
@@ -33,9 +33,9 @@ import { footing, sureFooted } from './lucyFooting.ts'
 // Jake's plane on the creek ice below the camp, nosed upstream, and Jake by its door on the bar.
 export const PLANE = vec(-8.6, (CREEK_NEAR + CREEK_FAR) / 2)
 export const JAKE_AT = vec(-7.6, CREEK_NEAR - 0.7)
-// Lucy steps off the plane onto the bar beside him, facing the camp.
+// Lucy steps off the plane onto the bar beside him, facing the slashed cook tent.
 export const SPAWN = vec(-7.0, CREEK_NEAR - 2.8)
-export const SPAWN_FACING = Math.PI * 0.85
+export const SPAWN_FACING = angleTo(SPAWN, vec(TENT.x, TENT.z))
 
 // The ground's winter, which the camp's own view paints over the bar's terrain (campView.ts): snow over the gravel and
 // the tussocks, the creek frozen bank to bank, and the summer's fireweed and mosquitoes gone.
@@ -118,6 +118,7 @@ export const owensCamp: Omit<Space, 'id'> = {
   size: { w: 28, d: 24 },
   ground: '#d6dadc',
   spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props: winterCamp,
   figures,
   spots: [...DIG_SPOTS, JAKE_SPOT],

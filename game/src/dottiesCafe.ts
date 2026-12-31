@@ -2,7 +2,7 @@ import type { SceneId, State } from '../../text-game/src/types.ts'
 import { GOSSIP_VISITS } from '../../text-game/src/scenes/gossip.ts'
 import type { Figure, Prop, Space } from './levels.ts'
 import type { Interactable } from './world.ts'
-import { vec } from './world.ts'
+import { angleTo, vec } from './world.ts'
 
 // The Northern Lights Café on Second Avenue (place `nlCafe`; docs/town-map.md), Dottie Vinson's counter: the optional
 // stop at the story's three gossip points (#207). The story says when Wade is here: the café visit is a scene of its
@@ -25,7 +25,8 @@ export const CAFE_SCENES: readonly SceneId[] = GOSSIP_VISITS
 export const visiting = (s: State): boolean => CAFE_SCENES.includes(s.scene)
 
 export const DOOR_AT = vec(-2.5, -D / 2)
-export const SPAWN = vec(DOOR_AT.x, -D / 2 + 0.8)
+// Far enough in from the door that the camera's arm stands in the room.
+export const SPAWN = vec(DOOR_AT.x, -1.6)
 
 // The counter runs along the south wall; Wade's stool is the free one in the middle, his cup already on the counter in
 // front of it, and Dottie stands behind it with the pot.
@@ -34,6 +35,7 @@ export const STOOL_XS: readonly number[] = [-3.2, -2.2, -1.2, -0.2, 0.8, 1.8]
 export const STOOL_Z = 1.55
 export const WADE_STOOL = vec(-0.2, STOOL_Z)
 export const DOTTIE_AT = vec(0.1, 2.95)
+export const SPAWN_FACING = angleTo(SPAWN, DOTTIE_AT)
 
 export const COUNTER_SPOT: Interactable = { id: 'counter', x: WADE_STOOL.x, z: WADE_STOOL.z, r: 1.6, prompt: 'Sit at the counter' }
 
@@ -125,6 +127,7 @@ export const cafe: Space = {
   size: { w: W, d: D },
   ground: '#6a5a44',
   spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props,
   figures,
   spots: [COUNTER_SPOT],

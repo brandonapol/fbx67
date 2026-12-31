@@ -28,10 +28,11 @@ export const PORCH: Rect = [131.5, 136.5, 96.0, 98.4]
 const WALK_TOP = 0.42
 const PORCH_TOP = 0.6
 
-// Where Owen comes out: the town map's floodedStreet spawn, on the porch, turned to face the street.
+// Where Owen comes out: the town map's floodedStreet spawn, out on the porch and turned a little up the street, so
+// the camera's arm clears the house wall behind him with the skiff in view.
 const out = spawnAt('floodedStreet')
 export const FLOOD_AT = vec(out.x, out.z)
-export const FLOOD_FACING = 0
+export const FLOOD_FACING = 0.5
 
 const blocker = (r: Rect): Prop => ({ box: rect(r), h: 0.01, color: '#000000', solid: true })
 

@@ -19,7 +19,6 @@ import { tentSpot } from './hospital.ts'
 import { officeSpot, takesIt } from './landoffice.ts'
 import type { Letter as Home } from './letters.ts'
 import { choose, finish as penDown, open as openHome, turn as turnPage, write, written } from './letters.ts'
-import { FLOOD_AT, FLOOD_FACING } from './highwater.ts'
 import { riding } from './skiff.ts'
 import { boatIn } from './cabinRide.ts'
 import type { Look } from './knot.ts'
@@ -35,7 +34,7 @@ import { SLEEP_TIME } from './boardingHouseSleep.ts'
 import { POST_BOX, canMail, dockNote, morning } from './floatDock.ts'
 import { FLIGHT_TIME, OWEN_SEAT, flying, legAt, seatAt, skipSpot } from './flight.ts'
 import type { Brawl } from './barfight.ts'
-import { FACING_HANK, begin, done as fought, hankSpot, noteOf, openedOf, openingButtons, play, roomOf, sceneNotes, starts, wade } from './barfight.ts'
+import { begin, done as fought, hankSpot, noteOf, openedOf, openingButtons, play, roomOf, sceneNotes, starts, wade } from './barfight.ts'
 import type { Intent } from './combat.ts'
 import type { Lab } from './photoLab.ts'
 import { DRAWERS, arrival, baseEntry, catcher, counterNotes, found as searched, labSpot, messy, pick as pickLab, restart as restartLab, scold as scoldLab, searchTime, step as labStep } from './photoLab.ts'
@@ -48,14 +47,14 @@ import { SPAWN as BAR_DOOR, SPAWN_FACING as BAR_FACING, arrival as barArrival, b
 import type { TieLook } from './bushStrip.ts'
 import { isStripSpace, rollOut, stripSpot, useSpot } from './bushStrip.ts'
 import { COUNTER_SPOT, counterSpot } from './dottiesCafe.ts'
-import { OFFICER_SPOT, SPAWN_FACING as STREET_FACING } from './officerStop.ts'
+import { OFFICER_SPOT } from './officerStop.ts'
 import { WHEEL, seatAt as wheelSeat, skipAt, stageTime, staged } from './roadsideStop.ts'
 import type { Ski } from './skiing.ts'
 import { ARRIVE_NOTE, ROUTE_NOTES, gradeAt, heightAt, routeOf, setOff, skiFrame } from './skiing.ts'
 import type { RouteId } from './skiing.ts'
 import type { Night } from './survivalPlay.ts'
 import type { Dig } from './owensCamp.ts'
-import { FAILED, JAKE, LETTER_TITLE, READ_TIME, SPAWN as DIG_SPAWN, SPAWN_FACING as DIG_FACING, WARM_HANDS, arrival as digArrival, campFooting, campSpot, canWarm, digTime, digging, dug as dugAt, exposure as digExposure, letterLine, reread, step as digStep, warmTime, warmed } from './owensCamp.ts'
+import { FAILED, JAKE, LETTER_TITLE, READ_TIME, WARM_HANDS, arrival as digArrival, campFooting, campSpot, canWarm, digTime, digging, dug as dugAt, exposure as digExposure, letterLine, reread, step as digStep, warmTime, warmed } from './owensCamp.ts'
 import * as night from './survivalPlay.ts'
 import { burning, pace as footPace } from './survival.ts'
 import { COME_TO, COME_TO_FACING, CRASH_TIME, crashing, gliding, lucySeat, skipSpot as skipCrash, standOf } from './engineOut.ts'
@@ -186,7 +185,11 @@ export const sendNote = (g: Game, note: string): Game => {
   return { ...g, story: send(g.story, note), path: [...g.path, option.n] }
 }
 
-const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: number = Math.PI): Game => ({
+// Facing north, up the map: how a space that sets no spawnFacing is entered.
+const NORTH = Math.PI
+
+// Without a place of its own to arrive at, the player comes in at the space's spawn, facing its spawnFacing.
+const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: number = spaces[space].spawnFacing ?? NORTH): Game => ({
   ...g,
   space,
   pos,
@@ -361,7 +364,7 @@ const arrive = (g: Game): Game => {
   if (r.to === 'menu') return menuPanel(g, allNotes(g.story).length ? [] : [restart])
   // The flood is reached through the house: from anywhere else Owen starts in his room, rain on the window, and comes
   // out of the front door onto his porch.
-  if (r.space === 'flood' && g.space !== 'flood') return g.space === 'boarding' ? enter(g, 'flood', FLOOD_AT, FLOOD_FACING) : enter(g, 'room')
+  if (r.space === 'flood' && g.space !== 'flood') return g.space === 'boarding' ? enter(g, 'flood') : enter(g, 'room')
   // On the search for Eli, Wade wades up to the help tent from the street: the way up waits at the end of Cushman.
   if (walksUp(g.space, r.space, g.path)) return { ...g, panel: undefined }
   // To the cabin Wade goes by boat with Eli: in it from the first frame; at the end of the ride he leans to the knot.
@@ -369,7 +372,7 @@ const arrive = (g: Game): Game => {
   // At the Silver Pan Wade comes in on his stool facing Hank, the bar going on around him; listening to Hank opens his
   // speech, which ends on the drunk's shove and the scene's prompt. A link straight into the fight's later scenes plays
   // them as their menus.
-  if (r.space === 'pan') return starts(g.story) ? enter(g, 'pan', spaces.pan.spawn, FACING_HANK) : menuPanel(enter(g, 'pan', spaces.pan.spawn, FACING_HANK))
+  if (r.space === 'pan') return starts(g.story) ? enter(g, 'pan') : menuPanel(enter(g, 'pan'))
   // The photo lab is Lucy's ask first: Wade comes into her kitchen, and her table asks whether he goes (kitchen.ts).
   if (r.space === 'eielson' && asks(g.story) && g.space !== 'kitchen' && g.space !== 'eielson') return enter(g, 'kitchen')
   // On the base each scene starts at its place's spawn: Wade walks to what it offers there, or its menu opens there.
@@ -381,14 +384,14 @@ const arrive = (g: Game): Game => {
   // With his guitar Wade comes in at the hotel bar's door, the stools to choose from (hotelBar.ts); a link to what he
   // heard there opens its menu.
   if (r.space === 'hotelBar' && g.space !== 'hotelBar') {
-    const into = { ...enter(g, 'hotelBar', BAR_DOOR, BAR_FACING), bar: barArrival(g.story) }
+    const into = { ...enter(g, 'hotelBar'), bar: barArrival(g.story) }
     return available(into).length ? into : menuPanel(into)
   }
   // On Second Avenue Wade comes out of the café's door onto the walk, the officer at the curb (officerStop.ts).
-  if (r.space === 'street' && g.space !== 'street') return enter(g, 'street', spaces.street.spawn, STREET_FACING)
+  if (r.space === 'street' && g.space !== 'street') return enter(g, 'street')
   // At Owen's camp Lucy steps off Jake's plane onto the bar, three hours of grey light ahead (owensCamp.ts). In the camp
   // the story moving on (a wrong spot, the bundle found) opens nothing: she walks to the next spot, or back to Jake.
-  if (r.space === 'owensCamp') return g.space === 'owensCamp' ? { ...g, panel: undefined } : { ...enter(g, 'owensCamp', DIG_SPAWN, DIG_FACING), dig: digArrival(g.story) }
+  if (r.space === 'owensCamp') return g.space === 'owensCamp' ? { ...g, panel: undefined } : { ...enter(g, 'owensCamp'), dig: digArrival(g.story) }
   // On the Richardson Highway Wade is at the wheel of the borrowed truck from the first frame: the stop, or the quiet
   // drive, plays before the scene's menu comes up (roadsideStop.ts).
   if (r.space === 'highway' && g.space !== 'highway') return atWheel(enter(g, 'highway'), 0)
@@ -764,7 +767,7 @@ export const interact = (g: Game): Game => {
   if (g.space === 'camp' && id === 'plane') return arrive(g)
   if (g.space === 'downtown') {
     const door = doors.find((d) => d.id === id)
-    if (door && doorOpen(g, id)) return door.via ? enter(g, door.via, spaces[door.via].spawn) : arrive(g)
+    if (door && doorOpen(g, id)) return door.via ? enter(g, door.via) : arrive(g)
     if (door?.locked) return { ...g, panel: locked(door.title) }
   }
   if (g.space === 'line' && id === 'woman') return { ...g, panel: storyPanel(g.story, ['findEli', 'stayOnLine'], [close('Keep passing bags.')]) }
