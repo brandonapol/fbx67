@@ -24,6 +24,9 @@ export const starts: readonly Start[] = [
   // Pan's booth and the base hangar from.
   { scene: 'a2_curly', path: '1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'strip' },
   { scene: 'a2_steak', path: '1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'steak' },
+  // Lucy's search of the land office (recordsSearch.ts), her first scene as the player: at her desk in the dark, and the
+  // sign-out book open under her at the counter.
+  { scene: 'a2_records', path: '1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'records', also: ['records_page'] },
   { scene: 'a2_jake', path: '1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'hangar' },
   // The same path to the officer's stop, on Second outside the café (officerStop.ts): the start the prologue run samples
   // the street from.

@@ -195,6 +195,8 @@ const indoorLamp: Readonly<Partial<Record<SpaceId, Lamp>>> = {
   helpTent: { color: '#ffc27a', intensity: 1.6, range: 11, at: [0, 2.2, 0] },
   // The land office: the power is off after the water, so only the gray morning through the door and window off Second.
   office: { color: '#cfd6dc', intensity: 1.5, range: 13, at: [0.5, 2.6, -3.5] },
+  // The land office after hours (recordsSearch.ts): the lights off, the streetlight through the front window.
+  records: { color: '#ffb066', intensity: 0.8, range: 8, at: [2.6, 1.9, -3.2] },
   // Lucy's kitchen: the bulb over her table.
   kitchen: { color: '#ffb877', intensity: 1.8, range: 9, at: [0.6, 2.3, 0.6] },
   // The Silver Pan in November: the same bulbs, over Curly's booth (bushStrip.ts).
@@ -298,11 +300,15 @@ const outdoors = (space: SpaceId, season: LitSeason, weather: Weather, when?: Cl
 // The story backdrop belongs to no place: a slate floor fading into slate, lit only enough to read as a room.
 const STORY = { fog: '#3a3f4c', fogStart: 0, fogEnd: 12, ambient: '#8a93a6' } as const
 
+// The land office with its lights off at half past nine: what the streetlight does not reach is dark and blue, and only
+// just readable.
+const LIGHTS_OFF = { fog: '#12151d', ambient: '#3f4a64', sunIntensity: 0.1 } as const
+
 export const lighting = (space: SpaceId, season: LitSeason, weather: Weather, when?: Clock): Lighting => {
   const base = outdoors(space, season, weather, when)
   const lamp = indoorLamp[space]
   if (!lamp) return base
-  return { ...base, ...INDOOR, ...(space === 'story' ? STORY : {}), lamp }
+  return { ...base, ...INDOOR, ...(space === 'story' ? STORY : space === 'records' ? LIGHTS_OFF : {}), lamp }
 }
 
 // The story backdrop belongs to no place and no hour.

@@ -11,6 +11,7 @@ import type { Vec } from './world.ts'
 import { vec } from './world.ts'
 import { KNOT_SHOT } from './knot.ts'
 import { LINE_MATCH_SHOT } from './curlysHangar.ts'
+import { COUNTER_SHOT, startOf } from './recordsSearch.ts'
 import { OWEN_SEAT, planeAt, seatAt } from './flight.ts'
 
 const FLIGHT_SHOT = 22
@@ -19,8 +20,9 @@ const FLIGHT_SHOT = 22
 // set, holds a boat at that many seconds into its ride, so the frame does not depend on how fast the page ran; flight,
 // likewise, holds the plane that many seconds into the flight north (flight.ts); fight puts the barfight on, that many
 // seconds after the shove (fightAt), and stands the player where it has Wade, whatever pos says; stop holds the roadside
-// stop that many seconds into its stage (roadsideStop.ts); lit puts a cigarette in his hand.
-export type Pose = Readonly<{ space: SpaceId; pos: Vec; facing: number; t: number; shot: Shot; heat?: number; ride?: number; flight?: number; fight?: number; stop?: number; lit?: true }>
+// stop that many seconds into its stage (roadsideStop.ts); lit puts a cigarette in his hand; page opens the sign-out
+// book where the player stands (recordsSearch.ts).
+export type Pose = Readonly<{ space: SpaceId; pos: Vec; facing: number; t: number; shot: Shot; heat?: number; ride?: number; flight?: number; fight?: number; stop?: number; lit?: true; page?: number }>
 
 // The barfight at its peak (#177): 16 s after the shove every patron has come in (barfight.ts, JOINERS) and none has
 // had enough yet, so all ten men in the Pan are in it, Wade on his feet among them.
@@ -123,6 +125,10 @@ export const poses: Readonly<Record<string, Pose>> = {
   lineMatch_dusk: { space: 'curlysHangar', pos: vec(0.1, -1.6), facing: Math.PI, t: 0, shot: LINE_MATCH_SHOT, heat: 2 },
   lineMatch_night: { space: 'curlysHangar', pos: vec(0.1, -1.6), facing: Math.PI, t: 0, shot: LINE_MATCH_SHOT, heat: 4 },
   street: { space: 'street', pos: vec(12, 61.6), facing: Math.PI / 2, t: 0, shot: { eye: [9.5, 2.0, 63.2], at: [17.5, 1.1, 59.6] } },
+  // The land office after hours: the dark room from over the back wall, her desk, the counter and the streetlight in the
+  // front window; and the sign-out book open on the counter, as she reads it.
+  records: { space: 'records', pos: vec(-0.2, 3.1), facing: Math.PI, t: 0, shot: { eye: [-0.9, 2.1, 4.6], at: [0.9, 0.8, -2] } },
+  records_page: { space: 'records', pos: startOf('read').at, facing: 0, t: 0, page: 0, shot: COUNTER_SHOT },
   // The breakup river ice jam (iceJam.ts): from the south ice pan past Eli's boat across the open black-water lead,
   // the drift logs, the heaved slabs with the charges, and the Major against the frozen north cutbank.
   iceJam: { space: 'iceJam', pos: vec(-8, 10), facing: Math.PI, t: 0, shot: { eye: [-9.5, 3.6, 13.5], at: [-1.0, 1.0, -5.5] } },
@@ -173,10 +179,13 @@ export const freezeAnims = (anims: readonly AnimLike[]): number => {
   return layers.length
 }
 
+// Lucy's search of the land office holds its clock at its start, the custodian upstairs and the street empty.
+const recordsAt = (g: Game, p: Pose): Pick<Game, 'records'> => (g.records ? { records: { ...g.records, clock: 0, page: p.page } } : {})
+
 export const posed = (g: Game, p: Pose): Game => {
   if (g.space !== p.space) throw new Error(`pose is for ${p.space}, the game is in ${g.space}`)
   const story = p.heat === undefined ? g.story : { ...g.story, heat: p.heat }
-  const held = { ...g, story, pos: p.pos, facing: p.facing, t: p.t, vel: vec(0, 0), holding: undefined, watch: undefined, ...(p.ride === undefined ? {} : { ride: p.ride }), ...(p.flight === undefined ? {} : { flight: p.flight }), ...(p.stop === undefined ? {} : { stop: p.stop }), ...(p.lit ? { lit: p.lit } : {}) }
+  const held = { ...g, story, pos: p.pos, facing: p.facing, t: p.t, vel: vec(0, 0), holding: undefined, watch: undefined, ...(p.ride === undefined ? {} : { ride: p.ride }), ...(p.flight === undefined ? {} : { flight: p.flight }), ...(p.stop === undefined ? {} : { stop: p.stop }), ...(p.lit ? { lit: p.lit } : {}), ...recordsAt(g, p) }
   if (p.fight === undefined) return held
   const brawl = fightAt(p.fight)
   return { ...held, brawl, pos: wade(brawl).pos, facing: wade(brawl).facing }

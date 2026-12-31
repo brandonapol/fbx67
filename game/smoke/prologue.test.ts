@@ -532,10 +532,8 @@ starts.forEach((s) =>
       if (g.space === 'story') {
         assert.equal(g.panel?.kind, 'story')
         assert.equal(await page.locator('#panel-title').textContent(), g.panel.title)
-      } else if (g.panel) {
-        // A space whose scene text comes up as Wade comes in (the Chiefs meeting's hall) has nothing to choose on it.
-        assert.deepEqual(g.panel.buttons.map((b: { id: string }) => b.id), ['close'])
-      } else assert.equal(g.panel, undefined)
+        // In a space the player is on their feet, or reads the scene and closes it (Lucy's search, the Chiefs meeting).
+      } else assert.ok(!g.panel?.buttons.some((b: { id: string }) => b.id.startsWith('note:')), 'no menu in a space')
       assert.match(await page.evaluate(() => (window as any).__prologue.textBuild()), new RegExp(`#path=${s.path}$`))
       await page.evaluate(() => (window as any).__prologue.record(true))
       await frames(page, START_FRAMES)

@@ -44,6 +44,8 @@ import type { Cabinet, Turn } from './majorsCabinet.ts'
 import { AIRMAN, DESK_LOOK, DESK_SPOT, DIAL_SPOT, PRY_SPOT, arrival as cabinetArrival, cabinetSpot, dialText, held as cabinetHeld, look as lookDesk, pried, pry, restart as restartCabinet, scold as scoldCabinet, step as cabinetStep, tryHandle, turn as turnDial } from './majorsCabinet.ts'
 import type { Bar } from './hotelBar.ts'
 import { SPAWN as BAR_DOOR, SPAWN_FACING as BAR_FACING, arrival as barArrival, barSpot, finished as setDone, isSeat, restart as restartBar, seatOf, setNote, sit, stared, step as barStep, strum } from './hotelBar.ts'
+import type { Search } from './recordsSearch.ts'
+import { DRAWER_LOOK, PULL_SPOT, WATCHERS, arrival as recordsArrival, held as searchHeld, isRecordsMark, pageOf, recordsShows, restart as restartSearch, scold as scoldSearch, searchSpot as recordsSpot, startOf, step as searchStep } from './recordsSearch.ts'
 import type { TieLook } from './bushStrip.ts'
 import { isStripSpace, rollOut, stripSpot, useSpot } from './bushStrip.ts'
 import type { HangarLook } from './curlysHangar.ts'
@@ -137,6 +139,8 @@ export type Game = Readonly<{
   // The Major's cabinet after hours, from the hall outside his office to stepping out of it with the files photographed
   // (majorsCabinet.ts).
   cabinet?: Cabinet
+  // Lucy's search of the land office after hours, from her desk to locking the back door (recordsSearch.ts).
+  records?: Search
   // The hotel bar's set, from Wade coming in with his guitar to the last song (hotelBar.ts).
   bar?: Bar
   // The record Owen put on the Silver Pan's jukebox (jukebox.ts); before he picks one, the house tune plays.
@@ -226,6 +230,7 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
   brawl: undefined,
   lab: undefined,
   cabinet: undefined,
+  records: undefined,
   bar: undefined,
   record: undefined,
   stop: undefined,
@@ -289,6 +294,7 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'cabin') return knotSpot(g.story, i.id)
     if (g.space === 'pan') return hankSpot(g.story, g.brawl !== undefined, i.id)
     if (g.space === 'eielson') return labSpot(g.story, g.lab, i.id) || cabinetSpot(g.cabinet, i.id)
+    if (g.space === 'records') return recordsSpot(g.records, i.id)
     if (g.space === 'kitchen') return tableSpot(g.story, i.id)
     if (g.space === 'hotelBar') return barSpot(g.story, g.bar, i.id)
     if (isStripSpace(g.space)) return stripSpot(g.story, g.space, i.id)
@@ -406,6 +412,13 @@ const arrive = (g: Game): Game => {
   if (r.space === 'hotelBar' && g.space !== 'hotelBar') {
     const into = { ...enter(g, 'hotelBar'), bar: barArrival(g.story) }
     return available(into).length ? into : menuPanel(into)
+  }
+  // Lucy is at her desk in the dark land office, or over the page (recordsSearch.ts): the scene's own text, and then the
+  // search, which sends its notes as she locks up.
+  const search = r.space === 'records' ? recordsArrival(g.story) : undefined
+  if (search) {
+    const into = { ...enter(g, 'records', search.at, search.facing), records: search.search }
+    return search.search.page === undefined ? { ...into, panel: storyPanel(g.story, [], [close('Get up from the desk.')]) } : withPage(into, search.search)
   }
   // On Second Avenue Wade comes out of the café's door onto the walk, the officer at the curb (officerStop.ts).
   if (r.space === 'street' && g.space !== 'street') return enter(g, 'street')
@@ -678,6 +691,39 @@ const retryCabinet = (g: Game, c: Cabinet): Game => {
   return { ...g, pos: at.at, facing: at.facing, view: at.facing, vel: zero, panel: undefined, holding: undefined, cabinet: restartCabinet(c) }
 }
 
+// Lucy's search of the land office, once a frame after her step (recordsSearch.ts): the custodian or the patrol car
+// catching her stops her, their line plays, and then the retry, from her desk. The story never hears of it (Rule 4).
+const searchWatch = (g: Game, dt: number): Game => {
+  if (!g.records || g.panel || g.space !== 'records') return g
+  const records = searchStep(g.records, g.pos, g.holding?.id, dt)
+  return records.caught ? { ...g, records, holding: undefined, vel: zero } : { ...g, records }
+}
+
+const searchScolded = (g: Game, s: Search, caught: NonNullable<Search['caught']>, dt: number): Game => {
+  const next = scoldSearch(s, caught.by, caught.t, dt)
+  if (next !== 'busted') return { ...g, vel: zero, records: next }
+  const w = WATCHERS[caught.by]
+  return { ...g, vel: zero, busts: g.busts + 1, panel: { kind: 'busted', title: w.who, text: `"${w.line}"`, buttons: [{ id: 'retry', label: 'Try again' }] } }
+}
+
+const retrySearch = (g: Game, s: Search): Game => {
+  const c = startOf(s.from)
+  return { ...g, pos: c.at, facing: c.facing, view: c.facing, vel: zero, panel: undefined, holding: undefined, records: restartSearch(s) }
+}
+
+// The sign-out book open in front of her: she reads along the line, and closes the book at its end.
+const withPage = (g: Game, s: Search): Game => {
+  const p = pageOf(g.story, s)
+  return { ...g, records: s, panel: p && { kind: 'story', title: p.title, text: p.text, buttons: [p.last ? { id: 'page:close', label: 'Close the book.' } : { id: 'page:on', label: 'Read on along the line.' }] } }
+}
+
+const searchDone = (g: Game, s: Search, id: string): Game => {
+  const h = searchHeld(s, id)
+  if (h.send) return arrive(h.send.reduce(sendNote, { ...g, records: undefined }))
+  if (id === PULL_SPOT.id) return { ...g, records: h.search, panel: { kind: 'story', ...DRAWER_LOOK, buttons: [close('Close the folder.')] } }
+  return withPage(g, h.search)
+}
+
 // The dial's panel: the wheels, the number his fingers are on, and giving up on it for the screwdriver.
 const DIAL_BUTTONS: readonly Button[] = [
   { id: 'dial:next', label: 'Move to the next number' },
@@ -785,7 +831,9 @@ export const panelText = (g: Game): string =>
 // Whether a prop that shows the letter's state, or the cigarette Lucy dropped, is drawn.
 export const shows = (g: Game, w: Mark | undefined): boolean =>
   w === undefined ||
-  (w === 'doused'
+  (isRecordsMark(w)
+    ? recordsShows(w, g.records, g.pos, g.holding?.id)
+    : w === 'doused'
     ? g.doused === true
     : w === 'posting'
       ? g.holding?.id === POST_BOX
@@ -925,7 +973,8 @@ export const press = (g: Game, button: string): Game => {
   const begunRash = button.startsWith('note:') ? rash.begins(g.story, button.slice(5)) : undefined
   if (begunRash) return withRash({ ...g, panel: undefined }, begunRash)
   if (button === 'close') return { ...g, panel: undefined, look: undefined }
-  if (button === 'retry') return g.lab ? retryLab(g, g.lab) : g.cabinet ? retryCabinet(g, g.cabinet) : g.bar ? retryBar(g, g.bar) : enter(g, g.space)
+  if (button === 'retry') return g.lab ? retryLab(g, g.lab) : g.cabinet ? retryCabinet(g, g.cabinet) : g.records ? retrySearch(g, g.records) : g.bar ? retryBar(g, g.bar) : enter(g, g.space)
+  if (button.startsWith('page:') && g.records?.page !== undefined) return withPage(g, { ...g.records, page: button === 'page:on' ? g.records.page + 1 : undefined })
   if (button.startsWith('dial:') && g.cabinet) return dialed(g, g.cabinet, button)
   if (button === 'restart') return start()
   const picked = pickSong(g, button)
@@ -1045,6 +1094,7 @@ const finish = (g: Game, h: Holding): Game => {
   if (g.space === 'owensCamp' && g.dig && h.id === WARM_HANDS) return { ...done, dig: warmed(g.dig) }
   if (g.space === 'owensCamp' && g.dig) return h.id === READ_LETTER ? { ...done, panel: owenLetterPanel(g.story) } : dugOut(done, g.dig, h.id as CacheSpot)
   if (h.id === DRAWERS.id && g.lab) return { ...done, lab: searched(g.lab) }
+  if (g.records) return searchDone(done, g.records, h.id)
   if (g.cabinet && cabinetSpot(g.cabinet, h.id)) {
     const t = cabinetHeld(g.cabinet, h.id, g.pos, g.facing)
     return t.send ? { ...sendNote(done, t.send), cabinet: t.cabinet } : { ...done, cabinet: t.cabinet }
@@ -1138,13 +1188,14 @@ export const tick = (g: Game, input: Input, dt: number): Game => {
   if (beingCaught(g)) return scolded({ ...g, t }, dt)
   if (g.lab?.caught !== undefined) return labScolded({ ...g, t }, g.lab, dt)
   if (g.cabinet?.caught !== undefined) return cabinetScolded({ ...g, t }, g.cabinet, dt)
+  if (g.records?.caught) return searchScolded({ ...g, t }, g.records, g.records.caught, dt)
   if (g.bar?.caught !== undefined) return barStared({ ...g, t }, g.bar, dt)
   if (g.bar?.song) return played({ ...g, t }, g.bar, dt)
   if (g.brawl) return brawling({ ...g, t }, g.brawl, input, dt)
   if (g.ski) return skied({ ...g, t }, g.ski, input, dt)
   const walked = attend(water(walk({ ...g, t }, input, dt), dt), dt)
   const after = hold({ ...walked, view: input.view ?? walked.facing }, input, dt)
-  return campCold(cabinetWatch(labWatch(douse(after), dt), dt), dt)
+  return campCold(searchWatch(cabinetWatch(labWatch(douse(after), dt), dt), dt), dt)
 }
 
 // The player is whoever the story's pov(state) says (pov.ts).

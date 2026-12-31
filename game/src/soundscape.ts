@@ -417,6 +417,14 @@ const office: Soundscape = {
   ],
 }
 
+// The land office on a November night (recordsSearch.ts): bare boards, the building's furnace below, the pipes, and now
+// and then the floor above.
+const records: Soundscape = {
+  ground: { surface: 'wood', regions: [] },
+  layers: [{ kind: 'noise', bus: 'ambience', color: 'brown', filter: 'lowpass', freq: 110, gain: 0.1 }],
+  events: [{ spot: 'knock', bus: 'ambience', every: [12, 40], at: vec(3.4, -4.7), spread: 0.2 }],
+}
+
 export const act1Soundscapes: Readonly<Record<Act1Space, Soundscape>> = { line, hospital, barfight, cell }
 
 // Act 3, deep winter: the town at forty below, the flight home, Lucy's night at the wreck, and Wade's search on skis.
@@ -551,7 +559,7 @@ const iceJam: Soundscape = {
 }
 
 // The spaces built so far. An Act 1, 2 or 3 bed joins here when its space is added to levels.ts.
-export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, search: slope, wreck: crash, owensCamp, curlysHangar, iceJam, hall, story }
+export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, records, search: slope, wreck: crash, owensCamp, curlysHangar, iceJam, hall, story }
 
 // Curly's routine clock at the camp (curly.ts): refueling is its first beat.
 export const refueling = (t: number): boolean => beatOf(t) === 'refuel'

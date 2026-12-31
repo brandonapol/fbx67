@@ -13,6 +13,8 @@ import { helpTent, tentProps } from './hospital.ts'
 import { FLOOD_AT, FLOOD_FACING, highWater, indoors } from './highwater.ts'
 import { BOARD_AT, SKIFF } from './skiff.ts'
 import { office } from './landoffice.ts'
+import { records } from './recordsSearch.ts'
+import type { RecordsMark } from './recordsSearch.ts'
 import { line } from './searchEli.ts'
 import { roomThings } from './room.ts'
 import { JUKEBOX_SPOT } from './jukebox.ts'
@@ -35,7 +37,7 @@ import { owensCamp as owensCampSpace } from './owensCamp.ts'
 import { curlysHangar } from './curlysHangar.ts'
 import { iceJam } from './iceJam.ts'
 
-export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | 'story'
+export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'records' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | 'story'
 
 export type Prop = Readonly<{
   box: Box
@@ -66,7 +68,7 @@ export type Prop = Readonly<{
   // Lucy has dropped Wade's cigarette in the water; or only while Owen holds the letter in the post box's slot; or
   // only while the plane at the camp is parked, not landing (flight.ts); or only once Wade is pulling everything out of
   // the photo lab's drawers (photoLab.ts); or, at the wreck, only once the plane is down, while the night's fire burns,
-  // or once Lucy has stamped the X (engineOut.ts).
+  // or once Lucy has stamped the X (engineOut.ts); or as her search of the land office has it (recordsSearch.ts).
   while?: Mark
   // A floor the player stands on, at its top, while over it (the flood's porch and walkway).
   deck?: true
@@ -76,7 +78,7 @@ export type Prop = Readonly<{
 
 export type Letter = 'unfolded' | 'folded'
 
-export type Mark = Letter | 'doused' | 'posting' | 'parked' | 'mess' | 'pried' | 'roll' | 'wrecked' | 'burning' | 'stamped' | 'fuseLit'
+export type Mark = Letter | 'doused' | 'posting' | 'parked' | 'mess' | 'pried' | 'roll' | 'wrecked' | 'burning' | 'stamped' | 'fuseLit' | RecordsMark
 
 // A figure either wears a cast model (cast.ts), which it names even when its id is one, or is a gray box in a look.
 type Wears = Readonly<{ cast: CastId; coat?: never; skin?: never; hair?: never; hood?: never }>
@@ -415,7 +417,7 @@ const owensCamp: Space = { id: 'owensCamp', ...owensCampSpace }
 // comes down onto it, and the long night plays over it.
 const wreck: Space = { id: 'wreck', ...wreckSpace }
 
-export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, search, wreck, owensCamp, curlysHangar, iceJam, hall, story }
+export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, records, search, wreck, owensCamp, curlysHangar, iceJam, hall, story }
 
 // What a space shows in a season: its own props, the town's seasonal layer (freezeup.ts) on downtown and on the
 // flooded streets and the officer's stop on Second (officerStop.ts) that are built from it, the help tent's dressing

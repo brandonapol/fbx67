@@ -136,7 +136,9 @@ squadron building on base.
 
 ## 4. Lucy's records search
 
-**Status: Proposed.**
+**Status: Built** (#228, `game/src/recordsSearch.ts`). It sends the scenes' own notes, `streetlight` or `mapRoom` and then
+`putBack`, together at the back door; the `theRecordsSearch` menu proposed below was not added, since the scenes' menus
+already say all of it.
 
 Lucy's after-hours search of the land office for the family's allotment application (`design.md`, Systems > Lucy,
 #84). Night, freeze-up, after the Major's cabinet; the land office interior from Act 1 (#172), place `landOffice`.

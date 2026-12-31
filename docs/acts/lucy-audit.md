@@ -1,6 +1,7 @@
 # Playable Lucy: audit of #137 against `main`
 
 Issue #137 and its two sub-issues, #217 (the switch, her body and her camera; closed) and #218 (her bush verbs; open).
+(#228 has since built the Act 2 search and its first Lucy frame; what this audit says of them is as of the commit below.)
 Read-only: this file is the only change. Read at commit `31bd671d`. Terms: **met** = shown by code and a test;
 **partly** = some of it, with the gap named; **not met** = absent.
 
