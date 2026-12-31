@@ -8,7 +8,10 @@ import type { RouteId, Skier } from './skiing.ts'
 import {
   ARRIVE,
   ARRIVE_NOTE,
+  CENTER,
   ROUTE_NOTES,
+  SIZE,
+  WRECK,
   searchSpace,
   skiFrame,
   staggering,
@@ -238,11 +241,13 @@ const toSearch = (): Run => {
 }
 
 // A deliberate player: steers at the route's next point; holds forward up the creek; on the ridge and the flats taps
-// forward once every `period` seconds.
-const skiOut = (route: RouteId, period: number): Readonly<{ skier: Skier; seconds: number }> => {
+// forward once every `period` seconds. Checks every frame moves continuously with no teleport and stays within bounds.
+const skiOut = (route: RouteId, period: number): Readonly<{ skier: Skier; seconds: number; maxStep: number }> => {
   const points = ROUTES[route].map(([x, z]) => vec(x, z))
+  const solids = searchSpace.props.filter((p) => p.solid).map((p) => p.box)
   let sk = setOff(route)
   let next = 1
+  let maxStep = 0
   for (let n = 0; n < 30 * 60 * 6; n++) {
     while (next < points.length - 1 && distance(sk.pos, points[next]!) < 6) next++
     const to = points[next]!
@@ -250,9 +255,18 @@ const skiOut = (route: RouteId, period: number): Readonly<{ skier: Skier; second
     const up = terrainOf(gradeAt(sk.pos, sk.facing)) === 'up'
     const t = n * DT
     const tap = t % period < 0.1
-    const f = skiFrame(sk, up || tap ? want : vec(0, 0), DT, searchSpace.props.filter((p) => p.solid).map((p) => p.box))
+    const f = skiFrame(sk, up || tap ? want : vec(0, 0), DT, solids)
+    const step = distance(sk.pos, f.skier.pos)
+    if (f.outcome !== 'froze') {
+      maxStep = Math.max(maxStep, step)
+      assert.ok(step <= DOWN_MAX * DT + 1e-6, `no teleport on ${route}: moved ${step.toFixed(3)} m in one frame`)
+      assert.ok(
+        Math.abs(f.skier.pos.x - CENTER.x) <= SIZE.w / 2 && Math.abs(f.skier.pos.z - CENTER.z) <= SIZE.d / 2,
+        `stayed within search bounds on ${route}: ${f.skier.pos.x.toFixed(1)},${f.skier.pos.z.toFixed(1)}`,
+      )
+    }
     sk = f.skier
-    if (f.outcome === 'arrived') return { skier: sk, seconds: t }
+    if (f.outcome === 'arrived') return { skier: sk, seconds: t, maxStep }
     if (f.outcome === 'froze') throw new Error(`froze on the ${route}`)
   }
   throw new Error(`never reached the slope top on the ${route}: at ${sk.pos.x.toFixed(1)},${sk.pos.z.toFixed(1)}`)
@@ -282,6 +296,15 @@ test('the ridge is the fast way down and then a fight across the flats; mashing 
 
 test('the creek leaves him wet through at the top', () => {
   assert.ok(skiOut('creek', 0.65).skier.ski.sweat >= WET)
+})
+
+test('the slope drops continuously from the slope top down to the wreck in black spruce, with no step', () => {
+  assert.ok(heightAt(WRECK) < heightAt(SLOPE_TOP) - 10, 'the wreck sits below the top of the slope')
+  for (let t = 0; t < 1; t += 0.05) {
+    const p = vec(SLOPE_TOP.x + (WRECK.x - SLOPE_TOP.x) * t, SLOPE_TOP.z + (WRECK.z - SLOPE_TOP.z) * t)
+    const q = vec(SLOPE_TOP.x + (WRECK.x - SLOPE_TOP.x) * (t + 0.05), SLOPE_TOP.z + (WRECK.z - SLOPE_TOP.z) * (t + 0.05))
+    assert.ok(Math.abs(heightAt(p) - heightAt(q)) < 1.5, 'smooth drop to the wreck')
+  }
 })
 
 test('frozen too long on the slope, he is back where the team split on the same route, the body fresh', () => {

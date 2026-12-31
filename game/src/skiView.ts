@@ -1,9 +1,75 @@
 import * as pc from 'playcanvas'
+import type { Lighting } from './lighting.ts'
 import { CENTER, SIZE, heightAt } from './skiing.ts'
+import { SKYLINE_RINGS, ringAppearance, ringMeshData, skylineStyle, skylineTransform } from './skyline.ts'
 import { vec } from './world.ts'
 
-// The search's slope drawn rough: the ground of skiing.ts (heightAt) as one grid mesh of snow, shaded by its own
-// normals. render.ts calls buildSlope in place of the flat ground box when the space is the search.
+// The search's slope and skyline drawn rough: the ground of skiing.ts (heightAt) as one grid mesh of snow, shaded by
+// its own normals, and the distant ridge shell (skyline.ts, docs/art/README.md "Beyond the play area") on the
+// background layer. render.ts calls buildSlope and buildSkyline when the space is the search.
+
+export type SkylineView = Readonly<{
+  entity: pc.Entity
+  sync: (camPos: readonly [number, number, number]) => void
+  setLighting: (l: Lighting) => void
+}>
+
+export const buildSkyline = (app: pc.Application, root: pc.Entity, layer: pc.Layer, l: Lighting): SkylineView => {
+  const rings = SKYLINE_RINGS.map((ring, ri) => {
+    const data = ringMeshData(CENTER, ri)
+    const mesh = new pc.Mesh(app.graphicsDevice)
+    mesh.setPositions([...data.positions])
+    mesh.setNormals([...data.normals])
+    mesh.setIndices([...data.indices])
+    mesh.update()
+
+    const material = new pc.StandardMaterial()
+    material.useFog = false
+    material.depthTest = false
+    material.depthWrite = false
+    material.gloss = 0.08
+    material.metalness = 0
+    material.useMetalness = true
+    material.cull = pc.CULLFACE_NONE
+    material.update()
+
+    const mi = new pc.MeshInstance(mesh, material)
+    mi.cull = false
+    // Painter's order: draw the outermost 5 km ridge first and the innermost foothills last.
+    mi.drawOrder = SKYLINE_RINGS.length - 1 - ri
+    return { ring, material, mi }
+  })
+
+  const entity = new pc.Entity('skyline')
+  entity.addComponent('render', {
+    meshInstances: rings.map((r) => r.mi),
+    castShadows: false,
+    receiveShadows: false,
+    layers: [layer.id],
+  })
+  root.addChild(entity)
+
+  const setLighting = (next: Lighting): void => {
+    const style = skylineStyle(next)
+    entity.enabled = style.visible
+    for (const { ring, material } of rings) {
+      const a = ringAppearance(ring, next)
+      material.diffuse = new pc.Color(a.diffuse[0], a.diffuse[1], a.diffuse[2])
+      material.emissive = new pc.Color(a.emissive[0], a.emissive[1], a.emissive[2])
+      material.useFog = style.useFog
+      material.update()
+    }
+  }
+
+  const sync = (camPos: readonly [number, number, number]): void => {
+    const t = skylineTransform(camPos)
+    entity.setLocalPosition(t.pos[0], t.pos[1], t.pos[2])
+    entity.setLocalScale(t.scale, t.scale, t.scale)
+  }
+
+  setLighting(l)
+  return { entity, sync, setLighting }
+}
 
 export const STEP = 2
 
