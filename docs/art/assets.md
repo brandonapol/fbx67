@@ -175,6 +175,8 @@ resized to WebP (`quality 86`) in `game/public/textures/`. Zero real brands, log
 | `game/public/textures/silver-pan-riverboat.webp` | 1024×576 | Silver Pan framed wall photo | Vintage monochrome wooden sternwheeler riverboat on a muddy riverbank. |
 | `game/public/textures/land-office-plat.webp` | 1024×576 | Land office plat table / wall | Water-stained fictional Interior Alaska braided-river survey plat on aged vellum. |
 | `game/public/textures/wood-floor-albedo.webp` | 1024×1024 | Interior floorboards albedo | Orthographic top-down weathered tongue-and-groove wood planks with painterly brushwork (<60% saturation). |
+| `game/public/textures/help-tent-canvas-albedo.webp` | 1024×1024 | St. Joseph's help tent canvas | Seamless olive-drab military surplus twill canvas with subtle rain mottling and painterly breakup (<50% saturation). |
+| `game/public/textures/flooded-linoleum-albedo.webp` | 1024×1024 | Silver Pan / office linoleum | Seamless cream-and-sage-grey checkered 1967 linoleum tiles with dried flood-silt seam grime (<50% saturation). |
 
 ## Sound
 
