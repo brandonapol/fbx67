@@ -178,3 +178,61 @@ test('the brawl pose holds the Silver Pan at the barfight’s peak: all ten figh
   assert.deepEqual(posed(pan, poses.brawl!), p, 'the same frame every time')
   assert.deepEqual(posed(pan, poses.pan!).brawl, undefined, 'the Pan’s own pose stays before the shove')
 })
+
+test('capture waits for view.ready() before rendering its settled frames so async prop meshes cannot race the shot', async () => {
+  const { view, emit } = page()
+  let resolveReady!: () => void
+  const gate = new Promise<void>((r) => {
+    resolveReady = r
+  })
+  let readyCalls = 0
+  let framesAfterReady = 0
+  let readyDone = false
+  const gatedView = {
+    ...view,
+    ready: async () => {
+      readyCalls += 1
+      await gate
+      readyDone = true
+    },
+  } as unknown as View
+
+  const state: { g: Game; camera: Placed } = {
+    g: { ...start(), space: 'downtown' },
+    camera: { rig: rigFor(0, ARM.interior), key: 'downtown|0' },
+  }
+  installProbe(gatedView, {
+    get: () => state.g,
+    set: (g) => {
+      state.g = g
+    },
+    camera: {
+      get: () => state.camera,
+      set: (c) => {
+        state.camera = c as Placed
+      },
+    },
+  })
+  const probe = (globalThis as unknown as { window: { __prologue: { capture: (n: string) => Promise<void> } } }).window.__prologue
+  let captured = false
+  const pending = probe.capture('downtown').then(() => {
+    captured = true
+  })
+
+  const step = async (): Promise<void> => {
+    emit('frameupdate')
+    emit('frameend')
+    if (readyDone) framesAfterReady += 1
+    await new Promise((r) => setImmediate(r))
+  }
+
+  for (let i = 0; i < 5; i++) await step()
+  assert.equal(readyCalls, 1, 'capture asks view.ready() after the rebuild frame')
+  assert.equal(captured, false, 'capture does not resolve while async prop meshes are still loading')
+
+  resolveReady()
+  await new Promise((r) => setImmediate(r))
+  while (!captured) await step()
+  await pending
+  assert.ok(framesAfterReady >= 2, `expected at least 2 frames after ready() settled, got ${framesAfterReady}`)
+})

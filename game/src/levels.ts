@@ -45,6 +45,13 @@ export type Prop = Readonly<{
   glow?: boolean
   flat?: boolean
   shape?: 'box' | 'cylinder' | 'cone'
+  // Optional glTF prop id under game/public/props/<id>.glb (rendered in place of the flat placeholder primitive).
+  mesh?: Readonly<{
+    id: string
+    yawDeg?: number
+    scale?: readonly [number, number, number]
+    offset?: readonly [number, number, number]
+  }>
   // Drawn only while the letter is in the typewriter, or only once it is folded and left by the door; or only once
   // Lucy has dropped Wade's cigarette in the water; or only while Owen holds the letter in the post box's slot; or
   // only while the plane at the camp is parked, not landing (flight.ts); or only once Wade is pulling everything out of
