@@ -4,14 +4,25 @@ import { initialState } from '../../text-game/src/state.ts'
 import { goal, menu, notebook } from '../../text-game/src/story.ts'
 import { N } from '../../text-game/src/names.ts'
 import {
+  HELP_GAP,
+  HELP_INITIAL_TIME,
+  HELP_REAPPEAR_TIME,
+  HELP_SETTLE_TIME,
   OBJECTIVE_TIME,
+  PROMPT_MARGIN,
   back,
   castFiles,
   defaultPrefs,
   emptyLog,
+  fallbackPromptBottom,
   firstScreen,
+  helpActivity,
+  helpScheme,
+  helpToggle,
+  helpVisible,
   isCastFile,
   parseLog,
+  promptClearance,
   saveLog,
   titleScene,
   journal,
@@ -136,14 +147,58 @@ test('prefs round-trip and fall back to the defaults on anything else', () => {
   assert.deepEqual(parsePrefs(null), defaultPrefs)
   assert.deepEqual(parsePrefs('not json'), defaultPrefs)
   assert.deepEqual(parsePrefs('{"text":"huge","motion":"sometimes"}'), defaultPrefs)
-  const p = { text: 'large', motion: 'on', contrast: true, cone: true } as const
+  const p = { text: 'large', motion: 'on', contrast: true, cone: true, help: true } as const
   assert.deepEqual(parsePrefs(JSON.stringify(p)), p)
   assert.equal(parsePrefs('{"cone":"yes"}').cone, false, 'the sight cone is off unless set')
   assert.equal(parsePrefs('{"text":"large","motion":"on","cone":true}').contrast, false, 'prefs saved before high contrast keep the rest')
+  assert.equal(parsePrefs('{"text":"large","motion":"on","cone":true}').help, false, 'prefs saved before always-show controls default to auto-fade')
   assert.equal(reduced(defaultPrefs, true), true)
   assert.equal(reduced(defaultPrefs, false), false)
   assert.equal(reduced({ ...defaultPrefs, motion: 'off' }, true), false)
   assert.equal(reduced({ ...defaultPrefs, motion: 'on' }, false), true)
+})
+
+test('controls hint (#help): auto-fades after timeout or once moved and interacted, reappears on scheme change, and toggles via keybind or Settings', () => {
+  const initial = helpScheme(undefined, 'keyboard:walk', 0)
+  assert.equal(helpVisible(initial, 0, false), true)
+  assert.equal(helpVisible(initial, HELP_INITIAL_TIME - 0.1, false), true)
+  assert.equal(helpVisible(initial, HELP_INITIAL_TIME, false), false, 'auto-fades after initial timeout without input')
+
+  // Moving alone keeps it up; moving + interacting settles and fades quickly.
+  const moved = helpActivity(initial, true, false, 1)
+  assert.equal(helpVisible(moved, 1 + HELP_SETTLE_TIME + 1, false), true, 'moving alone does not cut the hint short')
+  const settled = helpActivity(moved, false, true, 3)
+  assert.equal(helpVisible(settled, 3 + HELP_SETTLE_TIME - 0.1, false), true)
+  assert.equal(helpVisible(settled, 3 + HELP_SETTLE_TIME, false), false, 'fades cleanly once moved and interacted')
+  assert.equal(helpActivity(settled, true, true, 4), settled, 'no-op once already moved and interacted')
+
+  // Scheme change (e.g. entering a1_barfight or switching input device) reappears briefly.
+  const fight = helpScheme(settled, 'keyboard:fight', 40)
+  assert.equal(helpVisible(fight, 40, false), true, 'reappears when entering barfight')
+  assert.equal(helpVisible(fight, 40 + HELP_REAPPEAR_TIME - 0.1, false), true)
+  assert.equal(helpVisible(fight, 40 + HELP_REAPPEAR_TIME, false), false, 'fades again after reappear window')
+  assert.equal(helpScheme(fight, 'keyboard:fight', 45), fight, 'unchanged scheme does not reset timer')
+
+  // Keybind toggle (H / ?): pins on when faded, dismisses when visible.
+  const pinned = helpToggle(fight, 60, false)
+  assert.equal(helpVisible(pinned, 60, false), true)
+  assert.equal(helpVisible(pinned, 999, false), true, 'stays visible while pinned')
+  const unpinned = helpToggle(pinned, 100, false)
+  assert.equal(helpVisible(unpinned, 100, false), false, 'toggling off hides immediately')
+  const dismissedEarly = helpToggle(initial, 2, false)
+  assert.equal(helpVisible(dismissedEarly, 2, false), false, 'toggling while initially visible hides immediately')
+
+  // Settings "Always show controls" keeps it visible even after fading.
+  assert.equal(helpVisible(settled, 999, true), true)
+  assert.equal(helpVisible(undefined, 999, true), true)
+})
+
+test('fallback and low-anchored prompt clearance sits cleanly above #help when visible', () => {
+  assert.equal(promptClearance(false, 40), 0)
+  assert.equal(fallbackPromptBottom(false, 40), PROMPT_MARGIN)
+  assert.equal(fallbackPromptBottom(true, 18), PROMPT_MARGIN, 'single-line #help already clears PROMPT_MARGIN')
+  assert.equal(fallbackPromptBottom(true, 44), 16 + 44 + HELP_GAP, 'multi-line #help lifts fallback prompt cleanly above it')
+  assert.ok(fallbackPromptBottom(true, 44) > 16 + 44, 'strictly above the top edge of #help')
 })
 
 test('loading fills by the cast files that have arrived', () => {

@@ -191,7 +191,7 @@ export const help = (device: Device, c: Controls): string => {
   }
   const move = (['forward', 'left', 'back', 'right'] as const).map((a) => keys(c, a)).join('')
   const turn = (['lookUp', 'lookLeft', 'lookDown', 'lookRight'] as const).map((a) => keys(c, a)).join('')
-  return `${move} to walk, ${keys(c, 'run')} to run. ${turn} or click and move the mouse to look, Esc to let go. ${keys(c, 'interact')} to interact; hold it when the prompt says so. Number keys pick an option.`
+  return `${move} to walk, ${keys(c, 'run')} to run. ${turn} or click and move the mouse to look, Esc to let go. ${keys(c, 'interact')} to interact; hold it when the prompt says so. Number keys pick an option. H toggles controls.`
 }
 
 export type Store = Readonly<{ read: (key: string) => string | null; write: (key: string, value: string) => boolean }>

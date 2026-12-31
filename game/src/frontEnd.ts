@@ -170,9 +170,10 @@ export type Motion = 'system' | 'on' | 'off'
 
 // contrast swaps the winter cold's pale screen effects for words (survivalPlay.ts, tells); nothing else reads it yet.
 // cone keeps Curly's sight cone on the ground at the survey camp, for players who want the watcher's view drawn.
-export type Prefs = Readonly<{ text: TextSize; motion: Motion; contrast: boolean; cone: boolean }>
+// help keeps the bottom controls hint permanently visible instead of auto-fading after movement and interaction.
+export type Prefs = Readonly<{ text: TextSize; motion: Motion; contrast: boolean; cone: boolean; help: boolean }>
 
-export const defaultPrefs: Prefs = { text: 'normal', motion: 'system', contrast: false, cone: false }
+export const defaultPrefs: Prefs = { text: 'normal', motion: 'system', contrast: false, cone: false, help: false }
 
 export const parsePrefs = (raw: string | null): Prefs => {
   try {
@@ -182,6 +183,7 @@ export const parsePrefs = (raw: string | null): Prefs => {
       motion: p.motion === 'on' || p.motion === 'off' ? p.motion : 'system',
       contrast: p.contrast === true,
       cone: p.cone === true,
+      help: p.help === true,
     }
   } catch {
     return defaultPrefs
@@ -189,6 +191,56 @@ export const parsePrefs = (raw: string | null): Prefs => {
 }
 
 export const reduced = (p: Prefs, system: boolean): boolean => (p.motion === 'system' ? system : p.motion === 'on')
+
+// --- Controls hint (#help): shown on start, auto-fades after the player has moved and interacted (or after a brief
+// timeout), reappears briefly when the control scheme changes (e.g., entering the barfight or switching input device),
+// and can be toggled with H / ? or kept permanently visible in Settings.
+
+export const HELP_INITIAL_TIME = 12
+export const HELP_SETTLE_TIME = 2
+export const HELP_REAPPEAR_TIME = 6
+export const PROMPT_MARGIN = 56
+export const HELP_GAP = 16
+
+export type HelpHint = Readonly<{
+  scheme: string
+  until: number
+  moved: boolean
+  interacted: boolean
+  pinned: boolean
+}>
+
+export const helpScheme = (h: HelpHint | undefined, scheme: string, now: number): HelpHint => {
+  if (!h) return { scheme, until: now + HELP_INITIAL_TIME, moved: false, interacted: false, pinned: false }
+  if (h.scheme === scheme) return h
+  return { ...h, scheme, until: Math.max(h.until, now + HELP_REAPPEAR_TIME), moved: false, interacted: false }
+}
+
+export const helpActivity = (h: HelpHint, moved: boolean, interacted: boolean, now: number): HelpHint => {
+  const nextMoved = h.moved || moved
+  const nextInteracted = h.interacted || interacted
+  if (nextMoved === h.moved && nextInteracted === h.interacted) return h
+  const settled = nextMoved && nextInteracted
+  return {
+    ...h,
+    moved: nextMoved,
+    interacted: nextInteracted,
+    until: settled ? Math.min(h.until, now + HELP_SETTLE_TIME) : h.until,
+  }
+}
+
+export const helpVisible = (h: HelpHint | undefined, now: number, alwaysShow: boolean): boolean =>
+  alwaysShow || (h !== undefined && (h.pinned || now < h.until))
+
+export const helpToggle = (h: HelpHint, now: number, alwaysShow: boolean): HelpHint =>
+  helpVisible(h, now, alwaysShow) ? { ...h, pinned: false, until: now } : { ...h, pinned: true }
+
+// Bottom clearance for fallback (unanchored) and low-anchored prompts so they never overlap #help when it is visible.
+export const promptClearance = (helpShown: boolean, helpHeight: number, helpBottom = 16): number =>
+  helpShown && helpHeight > 0 ? helpBottom + helpHeight + HELP_GAP : 0
+
+export const fallbackPromptBottom = (helpShown: boolean, helpHeight: number, helpBottom = 16): number =>
+  Math.max(PROMPT_MARGIN, promptClearance(helpShown, helpHeight, helpBottom))
 
 // --- Loading: the cast streams in as one model and one file per clip each; the bar fills as those files arrive.
 

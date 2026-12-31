@@ -84,22 +84,25 @@ export const mountSettings = (get: () => Controls, set: (c: Controls) => void): 
   return { open: () => !panel.hidden, show }
 }
 
-// Text size, reduced motion, high contrast and the sight cone (frontEnd.ts), at the top of the same panel. Each change applies and saves at once.
+// Text size, reduced motion, high contrast, the sight cone and controls hint (frontEnd.ts), at the top of the same panel. Each change applies and saves at once.
 export const mountPrefs = (get: () => Prefs, set: (p: Prefs) => void): void => {
   const text = $<HTMLSelectElement>('text-size')
   const motion = $<HTMLSelectElement>('reduce-motion')
   const contrast = $<HTMLInputElement>('high-contrast')
   const cone = $<HTMLInputElement>('sight-cone')
+  const help = $<HTMLInputElement>('show-help')
   const draw = (): void => {
     text.value = get().text
     motion.value = get().motion
     contrast.checked = get().contrast
     cone.checked = get().cone
+    help.checked = get().help
   }
-  const change = (): void => set(parsePrefs(JSON.stringify({ text: text.value, motion: motion.value, contrast: contrast.checked, cone: cone.checked })))
+  const change = (): void => set(parsePrefs(JSON.stringify({ text: text.value, motion: motion.value, contrast: contrast.checked, cone: cone.checked, help: help.checked })))
   text.addEventListener('change', change)
   motion.addEventListener('change', change)
   contrast.addEventListener('change', change)
   cone.addEventListener('change', change)
+  help.addEventListener('change', change)
   draw()
 }
