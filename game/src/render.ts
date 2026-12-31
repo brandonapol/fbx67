@@ -18,7 +18,10 @@ import { createArms } from './slingRig.ts'
 import { dusk, grades, lighting, skyColor, sunDirection, timeAt, timeOf } from './lighting.ts'
 import type { Game } from './prologue.ts'
 import { footY, hiding, inWorld, playerBody, playerClip, shows } from './prologue.ts'
-import { OFFICER, placed } from './barfight.ts'
+import { OFFICER, PLAYER as FIGHTER, placed } from './barfight.ts'
+import type { FightArms, FightView } from './fightBodies.ts'
+import { createFightArms, createFightView, stand } from './fightBodies.ts'
+import { tellFor } from './fightTells.ts'
 import type { CampView } from './campView.ts'
 import { buildCamp } from './campView.ts'
 import type { IceJamView } from './iceJamView.ts'
@@ -67,6 +70,7 @@ export type View = Readonly<{
   app: pc.Application
   camera: pc.Entity
   // cold, in a survival run, is how the body shows it: the fog of the player's breath (coldView.ts).
+  // reduced holds the barfight's tells still (fightTells.ts).
   sync: (g: Game, dt: number, cam: Pose, cold?: Tells, reduced?: boolean) => void
   pose: (shot: Shot | undefined) => void
   reset: () => void
@@ -479,6 +483,8 @@ type Built = Readonly<{
   breath: boolean
   // Chimney smoke puffs rising above downtown roofs from freeze-up through deep winter (atmosphere.ts).
   smoke: readonly (readonly [pc.Entity, Chimney, number])[]
+  // The barfight in the Silver Pan: arms, bottles and rack, smoke, the stove's grate, the headlights (fightBodies.ts).
+  fight?: FightView
 }>
 
 type FireView = Readonly<{ root: pc.Entity; light: pc.Entity; embers: readonly pc.Entity[] }>
@@ -701,8 +707,12 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   const players = new Map<CastId, pc.Entity>()
   // Wade's one-handed arms, held over his clips every drawn frame: the clips move on under the pause menu, where sync
   // does not run (slingRig.ts). Also his hotel-bar acoustic guitar and Act 3 cross-country skis (#542).
-  const wade: { arms?: ArmsView; guitar?: GuitarView; skis?: SkisView } = {}
-  app.on('update', () => wade.arms?.hold())
+  // In the barfight both his hands are his own, and so are Curly's (fightBodies.ts).
+  const wade: { arms?: ArmsView; guitar?: GuitarView; skis?: SkisView; fight?: FightArms } = {}
+  app.on('update', () => {
+    wade.arms?.hold()
+    state.built?.fight?.hold()
+  })
   const playerFor = (who: CastId | undefined): pc.Entity | undefined => {
     players.forEach((e, id) => {
       if (id !== who) e.enabled = false
@@ -713,6 +723,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const e = cast.spawn(who)
     app.root.addChild(e)
     if (who === 'wade') {
+      wade.fight = createFightArms(e)
       wade.arms = createArms(app, e, primitive)
       wade.guitar = attachGuitar(e, primitive)
       wade.skis = attachSkis(e, primitive)
@@ -804,6 +815,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const roadside = space.id === 'highway' ? buildRoadside(root) : undefined
     const debris = space.id === 'line' ? DEBRIS.map((d) => [floating(root, d), d] as const) : []
     const fire = space.id === 'wreck' ? buildFire(root) : undefined
+    const fight = space.id === 'pan' ? createFightView(root, space, figures, primitive) : undefined
     const spent = spentIn(g)
     const l = lightOf(g, t, spent)
     const skyline = space.id === 'search' ? buildSkyline(app, root, skylineLayer, l) : undefined
@@ -829,7 +841,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     )
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, labMen, custodian, breath: l.breath, smoke }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, labMen, custodian, breath: l.breath, smoke, fight }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -883,7 +895,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     })
   }
 
-  const sync = (g: Game, dt: number, cam: Pose, cold?: Tells, reduced = false): void => {
+  const sync = (g: Game, dt: number, cam: Pose, cold?: Tells, reduced = state.reduced): void => {
     const space = spaces[g.space]
     const here = state.built?.id === g.space ? state.built : undefined
     const t = state.held?.clock ? timeAt(state.held.clock) : timeOf(space, g.story, g.path)
@@ -922,13 +934,12 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       const e = b.figures.get(f.id)
       if (!e) return
       e.enabled = present(f, g.story, g.path) || (f.id === 'curly' && flying(g.flight))
-      // In the barfight a man stands where the fight has him, laid out while he is down (barfight.ts); the officer is
-      // in the door once the law is in.
+      // In the barfight a man stands where the fight has him (barfight.ts), carrying himself as it goes for him
+      // (fightTells.ts); the officer is in the door once the law is in.
       const fx = g.brawl && placed(g.brawl, f.id)
       if (g.brawl && f.id === OFFICER) e.enabled = fx !== undefined
       if (fx) {
-        e.setLocalPosition(fx.at.x, standAt(space, fx.at), fx.at.z)
-        e.setLocalEulerAngles(fx.down ? -80 : 0, (fx.facing * 180) / Math.PI, 0)
+        stand(e, fx.at, standAt(space, fx.at), fx.facing, g.brawl && tellFor(g.brawl, f.id, reduced))
         const c = clipFor({ speed: fx.speed, sneaking: false, activity: fx.seated ? 'sit' : 'stand', talking: false })
         if (f.cast !== undefined) cast.play(e, c, playbackRate(c, fx.speed))
         return
@@ -1021,10 +1032,15 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     b.rainRoot.setLocalPosition(g.pos.x, 0, g.pos.z)
     if (player) {
       const where = hid?.at ?? g.pos
-      player.setLocalPosition(where.x, footY(g) + (hid?.lift ?? 0) + skis.bodyDrop, where.z)
-      player.setLocalEulerAngles(skis.bodyPitch, ((hid?.facing ?? g.facing) * 180) / Math.PI, skis.bodyRoll)
+      if (g.brawl) {
+        stand(player, where, footY(g) + (hid?.lift ?? 0), hid?.facing ?? g.facing, tellFor(g.brawl, FIGHTER, reduced))
+      } else {
+        player.setLocalPosition(where.x, footY(g) + (hid?.lift ?? 0) + skis.bodyDrop, where.z)
+        player.setLocalEulerAngles(skis.bodyPitch, ((hid?.facing ?? g.facing) * 180) / Math.PI, skis.bodyRoll)
+      }
       player.enabled = inWorld(g) && g.records?.page === undefined && (!cam.close || state.held !== undefined)
     }
+    b.fight?.sync(g.brawl, g.t, reduced, player && wade.fight && playerBody(g).cast === 'wade' ? { e: player, arms: wade.fight } : undefined)
     b.camp?.sync(g, flying(g.flight) ? undefined : b.figures.get('curly'), cast, state.cone, state.reduced)
     b.spotter?.sync(g.story, g.t, state.reduced)
     b.iceJam?.sync(g, dt, state.reduced)

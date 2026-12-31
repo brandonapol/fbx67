@@ -5,6 +5,8 @@ import { STAGGER, details, fighter, haul, idle, join, sitOut, start, step } from
 import type { Figure, Prop } from './levels.ts'
 import { COUNTER, MOOSE_RACK, STOVE } from './silverPan.ts'
 import { OFFICER, OFFICER_LOOK } from './officerStop.ts'
+import { restart as restartPressed } from './fightControls.ts'
+import type { Pad } from './input.ts'
 import type { Vec } from './world.ts'
 import { add, angleTo, vec } from './world.ts'
 
@@ -86,6 +88,14 @@ export const things: readonly Thing[] = [
   { id: 'rack', kind: 'rack', pos: MOOSE_RACK },
   ...[-3.6, -2.2, -1.2, 1.2].map((x, i): Thing => ({ id: `bottle${i + 1}`, kind: 'bottle', pos: vec(x, COUNTER.z + 0.3) })),
 ]
+
+// The things as they are now: where the fight has them, or in their places before it.
+export const thingsNow = (b: Brawl | undefined): readonly Thing[] => b?.fight.things ?? things
+
+// The rack is over the door until it is pulled down; let go of, it lies where it fell.
+export const hangs = (t: Thing): boolean => t.kind === 'rack' && !t.by && t.pos === MOOSE_RACK
+
+export const rackHangs = (b: Brawl | undefined): boolean => thingsNow(b).some(hangs)
 
 // The room the core fights in, from the space's own props and people: every solid stops a man, and so does anyone
 // sitting it out (Hank, Jake, the card game); the bar is the counter a bottle breaks on, the oil stove is hot, and the
@@ -231,3 +241,14 @@ export const checkpoint = <G extends Readonly<{ brawl?: Brawl }>>(kept: G | unde
 export const canRestart = <G extends Readonly<{ brawl?: Brawl }>>(g: G, kept: G | undefined): boolean => !!g.brawl && kept !== undefined
 
 export const restart = <G extends Readonly<{ brawl?: Brawl }>>(g: G, kept: G | undefined): G => (canRestart(g, kept) ? kept! : g)
+
+// Whether this frame's presses restart the brawl in play from its checkpoint at the shove: only while it is on, with
+// nothing open over it that takes the keys (`busy`: a panel or the settings; a paused game does not ask).
+export const restartsBrawl = <G extends Readonly<{ brawl?: Brawl }>>(
+  g: G,
+  kept: G | undefined,
+  busy: boolean,
+  pressed: ReadonlySet<string>,
+  pad: Pad | undefined,
+  prev: readonly boolean[],
+): boolean => !busy && canRestart(g, kept) && restartPressed(pressed, pad, prev)

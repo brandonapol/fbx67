@@ -5,7 +5,7 @@ import { vec } from './world.ts'
 
 // The fight's controls on keyboard and gamepad. Walking and running are the game's own bindings (input.ts); grab is
 // the interact key, as everywhere else. Shove and use are the fight's. The camera looks north, so the stick's up is
-// world -z.
+// world -z. Restart sits on the pad's Back button (frontEnd.ts, PAD_BACK), so Start pauses in the fight as everywhere else.
 
 export type Verb = 'shove' | 'grab' | 'use'
 
@@ -16,7 +16,7 @@ export const FIGHT_KEYS: Readonly<Record<Verb | 'restart', readonly string[]>> =
   restart: ['Backspace'],
 }
 
-export const FIGHT_PAD = { grab: 0, use: 1, shove: 2, run: 5, restart: 9 } as const
+export const FIGHT_PAD = { grab: 0, use: 1, shove: 2, run: 5, restart: 8 } as const
 
 const keyed = (b: Bindings, v: Verb): readonly string[] => (v === 'grab' ? b.interact : FIGHT_KEYS[v])
 
@@ -48,8 +48,8 @@ export const restart = (pressed: ReadonlySet<string>, pad: Pad | undefined, prev
   FIGHT_KEYS.restart.some((k) => pressed.has(k)) || (!!pad && pressedNow(prev, pad.buttons, FIGHT_PAD.restart))
 
 const padNames: Readonly<Record<'xbox' | 'playstation', Readonly<Record<Verb | 'run' | 'restart', string>>>> = {
-  xbox: { grab: 'A', use: 'B', shove: 'X', run: 'RB', restart: 'Menu' },
-  playstation: { grab: '✕', use: '○', shove: '□', run: 'R1', restart: 'Options' },
+  xbox: { grab: 'A', use: 'B', shove: 'X', run: 'RB', restart: 'View' },
+  playstation: { grab: '✕', use: '○', shove: '□', run: 'R1', restart: 'Create' },
 }
 
 export const fightHelp = (device: Device, b: Bindings): string => {

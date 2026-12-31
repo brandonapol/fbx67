@@ -23,6 +23,7 @@ export type FollowOptions = Readonly<{
   floor?: number
   recenterDelay?: number
   recenterTime?: number
+  blocks?: readonly Block[]
 }>
 
 const deg = (d: number): number => (d * Math.PI) / 180
@@ -199,7 +200,8 @@ const pickShoulder = (
 export type Frame = Readonly<{ rig: Rig; pose: Pose }>
 
 // eye is the player's eye height: the pivot the arm hangs from (bodies in cast.ts). behind, when set, is a heading the
-// camera may not turn more than RIDE_LOOK from (the skiff ride, where the hooded man stands ahead).
+// camera may not turn more than RIDE_LOOK from (the skiff ride, where the hooded man stands ahead). opts.blocks, when
+// set, overrides what stops the arm (in the barfight, the men where they are now: fightCamera.ts).
 export const follow = (
   rig: Rig,
   s: Space,
@@ -217,7 +219,7 @@ export const follow = (
   const step = ((ARM.exterior - ARM.interior) / BLEND_TIME) * dt
   const base = opts?.arm !== undefined ? opts.arm : turned.base + clamp(armFor(s, pos) - turned.base, -step, step)
   const from = pivot(pos, bob, height + (opts?.lift ?? 0))
-  const bs = blocks(s)
+  const bs = opts?.blocks ?? blocks(s)
   const floor = opts?.floor ?? FLOOR
   const preferred = opts?.shoulder ?? SHOULDER
   const baseRig: Rig = { ...turned, base, shoulder: opts?.arm !== undefined ? preferred : turned.shoulder }

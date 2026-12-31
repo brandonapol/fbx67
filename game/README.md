@@ -75,7 +75,8 @@ half a second after you let go; after 1.5 s without looking, the camera swings b
   Owen on Second Avenue with the camera turning slowly round him; Continue (when a save exists), New game, Settings. A
   `#path=` or `?from=` link, and the smoke test's `?test=1`, start in the game. Esc or P (when not bound), the Menu
   button, Start on a pad, or losing the mouse lock pauses: Resume, Journal, Map, Settings, Return to title; in the barfight, Restart from the shove too, which
-  puts the fight back at the get-up or stay-seated prompt (`checkpoint` in `src/barfight.ts`). Nothing
+  puts the fight back at the get-up or stay-seated prompt (`checkpoint` in `src/barfight.ts`), as Backspace or a pad's
+  Back button does mid-fight. Nothing
   ticks while paused, so the story clock holds. If the cast fails to load, the loading screen says so where the bar was
   ("The game could not load: ...", with a reload hint) instead of staying on "Loading" (`loadFailure` in
   `src/frontEnd.ts`). The journal is Owen's notebook: the titles of the scenes played,
@@ -162,6 +163,9 @@ src/viewer.ts     viewer.html: the generated assets and one animated character, 
 src/barfight.ts   the barfight at the Silver Pan: the patrons who join and sit out, the clock to the law, the checkpoint at the shove
 src/trailDrive.ts a scripted player for the search for Eli: wades to each stop and presses the note (`playSearch`); pure
 src/notesRatchet.ts the parity ratchet: every note an Act 1 to 3 menu offers has an engine path that sends it, or is in notes-allowlist.txt
+src/fightTells.ts what the barfight shows, as data: how each man carries himself, the bottles and the rack, the smoke, the headlights
+src/fightBodies.ts draws those tells: arms, things, light
+src/fightCamera.ts what stops the barfight's camera and the heading it settles on
 src/combat.ts     the grounded combat core: shove, grab, use, get up, the clock to the law, the tally; pure
 src/fightSpace.ts the fight's test space: one room, the player and one man against him
 src/fightControls.ts the fight's keys and gamepad buttons; pure

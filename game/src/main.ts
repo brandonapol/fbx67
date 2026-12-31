@@ -20,7 +20,7 @@ import { mountSoundPanel } from './sound-panel.ts'
 import { spaces } from './levels.ts'
 import type { Placed, Rig } from './camera.ts'
 import { armFor, bob, follow, place, rigFor, toWorld } from './camera.ts'
-import { canRestart, checkpoint, restart } from './barfight.ts'
+import { canRestart, checkpoint, restart, restartsBrawl } from './barfight.ts'
 import type { Controls, Device, Pad, Stick } from './input.ts'
 import {
   KEY_RATE,
@@ -101,6 +101,7 @@ import type { Interactable, Vec } from './world.ts'
 import { distance, length, sub, vec } from './world.ts'
 import { fightHelp, intent as fightIntent } from './fightControls.ts'
 import { PROMPT_BOTTOM_CLEAR, promptHeight, promptScreenPos } from './promptLayout.ts'
+import { fightBlocks, fightHeading } from './fightCamera.ts'
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id)
@@ -550,7 +551,8 @@ const padFrame = (pad: Pad | undefined): void => {
     if (pressedNow(prev, now, PAD.b)) go('back')
     return
   }
-  if (pressedNow(prev, now, PAD_BACK)) showObjective()
+  // In the fight Back restarts it instead (fightControls.ts).
+  if (pressedNow(prev, now, PAD_BACK) && !canRestart(live.g, live.shove)) showObjective()
   if (live.g.panel) {
     if (pressedNow(prev, now, PAD.a)) confirmPanel()
     if (pressedNow(prev, now, PAD.down)) panelFocus(1)
@@ -601,6 +603,7 @@ window.addEventListener('keydown', (e) => {
   setDevice('keyboard')
   if (e.repeat) return
   live.pressed.add(e.code)
+  if (e.code === 'Backspace' && runs(live.screen) && canRestart(live.g, live.shove)) e.preventDefault()
   if (!runs(live.screen)) {
     // The Esc that let go of the mouse already paused (pointerlockchange); it does not also resume.
     if (e.code === 'Escape' && performance.now() - live.shownAt > 250) go('back')
@@ -747,6 +750,9 @@ const placeRig = (g: Game): void => {
   live.rigFor = key
 }
 
+// The heading the camera settles on: behind the player, or in the barfight the one the fight wants (fightCamera.ts).
+const headingFor = (g: Game): number => (g.brawl ? fightHeading(g.brawl, spaces[g.space], live.rig, playerBody(g).eye + footY(g)) : g.facing)
+
 renderHelp()
 
 // --- The front end: which screen is up, and what each of its buttons does.
@@ -792,6 +798,7 @@ const show = (screen: Screen): void => {
   if (screen !== live.screen) live.shownAt = performance.now()
   live.screen = screen
   live.keys.clear()
+  live.pressed.clear()
   if (!runs(screen) && document.pointerLockElement) document.exitPointerLock()
   drawFront()
 }
@@ -820,6 +827,7 @@ const go = (a: FrontEndAction): void => {
   if (a === 'shove') {
     moved(restart(live.g, live.shove))
     live.target = undefined
+    live.rigFor = ''
     return show('play')
   }
   if (a === 'back') return show(back(live.screen))
@@ -874,6 +882,7 @@ view.app.on('update', (dtRaw: number) => {
   live.run = runLatch(live.run, l3, Math.hypot(lean.x, lean.y))
   const padBefore = live.pad
   padFrame(pad)
+  if (restartsBrawl(live.g, live.shove, settings.open() || live.g.panel !== undefined, live.pressed, pad, padBefore)) go('shove')
   const frame = input(pad, dt)
   if (length(frame.input.dir) > 0.05 && live.help) live.help = helpActivity(live.help, true, false, live.now)
   // In the barfight the verbs pressed since the last tick go with this one (fightControls.ts).
@@ -883,6 +892,8 @@ view.app.on('update', (dtRaw: number) => {
   if (live.fighting !== !!live.g.brawl) {
     live.fighting = !!live.g.brawl
     renderHelp()
+    // The fight opens on its own framing: Wade is up off his stool with his back to the bar he was facing.
+    if (live.g.brawl) live.rig = { ...live.rig, yaw: headingFor(live.g), reach: 1, idle: 0 }
   }
   syncHelp()
   const more = (n: number): void => {
@@ -897,7 +908,20 @@ view.app.on('update', (dtRaw: number) => {
   const cold = coldOf(g, calm)
   const sway = bob(g.t, length(g.vel), topSpeed(frame.input, isIndoors(g)), calm.reduced) + shiverAt(g.t, cold)
   const crouchDrop = g.crouching ? 0.35 : 0
-  const next = follow(live.rig, spaces[g.space], g.pos, g.facing, g.panel ? { yaw: 0, pitch: 0 } : frame.look, dt, sway, playerBody(g).eye - crouchDrop + footY(g), heldBehind(g), cameraOptions(g))
+  const camOpts = cameraOptions(g)
+  const men = g.brawl && fightBlocks(g.brawl, spaces[g.space])
+  const next = follow(
+    live.rig,
+    spaces[g.space],
+    g.pos,
+    headingFor(g),
+    g.panel ? { yaw: 0, pitch: 0 } : frame.look,
+    dt,
+    sway,
+    playerBody(g).eye - crouchDrop + footY(g),
+    heldBehind(g),
+    men ? { ...camOpts, blocks: men } : camOpts,
+  )
   live.rig = next.rig
   view.sync(g, dt, next.pose, cold, calm.reduced)
   audio.sync(g, dt)
