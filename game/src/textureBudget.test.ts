@@ -6,6 +6,8 @@ import { parseBudgets } from '../smoke/budget.ts'
 import type { Asset, Image, Limits } from '../tools/textureBudget.ts'
 import { MB, ktx2Memory, memory, problems, readAsset, readLimits, readShipped, totalMemory } from '../tools/textureBudget.ts'
 import { MAX_EDGE, TRANSCODER } from '../tools/textures.ts'
+import { bodies, coreCastIds } from './cast.ts'
+import { spaces } from './levels.ts'
 import { basisConfig } from './props.ts'
 
 const text = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -21,9 +23,17 @@ test('the limits come from the budget docs', () => {
   assert.throws(() => readLimits(pipeline.replace('**30 MB**', '30'), 512), /"Assets total" budget row/)
 })
 
+const povCasts = Object.values(bodies)
+  .map((b) => b.cast)
+  .filter((c): c is NonNullable<typeof c> => c !== undefined)
+
+const spaceCastSets: readonly ReadonlySet<string>[] = Object.values(spaces).map(
+  (s) => new Set<string>([...coreCastIds, ...povCasts, ...s.figures.flatMap((f) => (f.cast ? [f.cast] : []))]),
+)
+
 test('every shipped model and texture is within budget and compressed', () => {
   assert.ok(shipped.assets.length > 50, 'found too few assets under game/public')
-  assert.deepEqual(problems(shipped, limits, buildings), [])
+  assert.deepEqual(problems(shipped, limits, buildings, spaceCastSets), [])
 })
 
 test('as KTX2 the shipped textures would take at least 60% less memory', () => {
@@ -73,6 +83,22 @@ test('the totals fail when everything together is over', () => {
   const found = problems({ assets: many, files: [] }, limits, buildings).join('\n')
   assert.match(found, /of texture memory is over 512 MB/)
   assert.match(found, /of assets is over 30 MB/)
+})
+
+test('per-space cast sets bound lazy-loaded characters per space without exempting an oversized space', () => {
+  const char = (id: string): Asset => ({
+    path: `characters/${id}.glb`,
+    bytes: 2 * MB,
+    meshopt: true,
+    images: [image({ width: 2048, height: 2048 }), image({ slots: ['normalTexture'] }), image({ slots: ['metallicRoughnessTexture'] })],
+  })
+  const roster = Array.from({ length: 16 }, (_, i) => `c${i}`)
+  const assets = roster.map(char)
+  assert.match(problems({ assets, files: [] }, limits, buildings).join('\n'), /of texture memory is over 512 MB/)
+  const split = [new Set(roster.slice(0, 8)), new Set(roster.slice(8))]
+  assert.deepEqual(problems({ assets, files: [] }, limits, buildings, split), [])
+  const crowded = [new Set(roster)]
+  assert.match(problems({ assets, files: [] }, limits, buildings, crowded).join('\n'), /of texture memory is over 512 MB/)
 })
 
 test('a stray PNG is read and refused; other files are not assets', () => {
