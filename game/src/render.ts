@@ -61,7 +61,8 @@ export type View = Readonly<{
   ready: () => Promise<void>
   // The accessibility option that keeps Curly's sight cone on the ground at the survey camp (frontEnd.ts, Prefs).
   cone: (on: boolean) => void
-  // Reduced-motion preference (frontEnd.ts, reduced): stills ambient camp motion and softens idle/gesture clips.
+  // Reduced-motion preference (frontEnd.ts, reduced): stills ambient camp motion, softens idle/gesture clips, and swaps
+  // cast clips at once instead of blending (characters.ts).
   reduced: (on: boolean) => void
   groundAt: (x: number, y: number) => Readonly<{ x: number; z: number }> | undefined
   screenAt: (x: number, y: number, z: number) => Readonly<{ x: number; y: number }> | undefined
@@ -820,6 +821,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   }
   const reduced = (on: boolean): void => {
     state.reduced = on
+    cast.reduceMotion(on)
   }
 
   return { app, camera, sync, pose, reset, ready, groundAt, screenAt, cone, reduced }

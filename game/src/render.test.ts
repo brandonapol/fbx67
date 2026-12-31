@@ -10,6 +10,7 @@ import { vec } from './world.ts'
 const stubCast: Cast = {
   spawn: (id) => new pc.Entity(id),
   play: () => {},
+  reduceMotion: () => {},
 }
 
 const testSpace: Space = {
