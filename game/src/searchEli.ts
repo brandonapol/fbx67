@@ -6,6 +6,7 @@ import type { Figure, Prop, Space } from './levels.ts'
 import { CENTER, SIZE, pieces } from './downtown.ts'
 import { standing } from './freezeup.ts'
 import { streetWater } from './highwater.ts'
+import { streetSigns } from './streetSigns.ts'
 import type { Interactable } from './world.ts'
 import { vec } from './world.ts'
 import { TENT_WAY, before } from './trail.ts'
@@ -174,7 +175,7 @@ export const line: Space = {
   center: CENTER,
   ground: '#4a4234',
   spawn: LINE_SPAWN,
-  props: [...pieces, ...standing, ...streetWater, ...swirls, ...props],
+  props: [...pieces, ...standing, ...streetSigns, ...streetWater, ...swirls, ...props],
   figures,
   spots,
 }

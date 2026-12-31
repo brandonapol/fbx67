@@ -1,12 +1,44 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
 import { avenues, blocks, buildings, doors, legs, spawns, streets } from './downtown.ts'
 import type { Rect } from './downtown.ts'
 import { slots } from './ambient.ts'
+import { FLOOD_LEVEL, WATER_Y } from './highwater.ts'
 import { spaces } from './levels.ts'
-import { CURB_SET, POST_H, READ_WITHIN, bladeText, readable, signProps, signs, streetSigns } from './streetSigns.ts'
+import type { Game } from './prologue.ts'
+import { BLADE_Y, CURB_SET, POST_H, READ_WITHIN, SIGN_SPACES, bladeText, hasStreetSigns, readable, signProps, signs, streetSigns } from './streetSigns.ts'
+import { LEGS } from './trail.ts'
 import type { Vec } from './world.ts'
 import { distance, vec } from './world.ts'
+
+registerHooks({
+  load: (url, ctx, next) => (url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : next(url, ctx)),
+})
+
+class El {
+  tag: string
+  id = ''
+  className = ''
+  textContent = ''
+  hidden = false
+  style: Record<string, string> = {}
+  attrs: Record<string, string> = {}
+  children: El[] = []
+  constructor(tag: string) {
+    this.tag = tag
+  }
+  setAttribute(k: string, v: string): void {
+    this.attrs[k] = v
+  }
+  append(...x: El[]): void {
+    this.children.push(...x)
+  }
+}
+
+;(globalThis as unknown as Record<string, unknown>).document = { createElement: (tag: string) => new El(tag) }
+
+const { mountSigns } = await import('./streetSignsView.ts')
 
 const inside = (r: Rect, p: Vec, pad = 0): boolean => p.x >= r[0] - pad && p.x <= r[1] + pad && p.z >= r[2] - pad && p.z <= r[3] + pad
 
@@ -54,14 +86,63 @@ test('no post blocks a spawn, a door, an ambient slot or a walked leg', () => {
   )
 })
 
-test('the posts are solid and stand downtown and in the flooded street; the blades sit at the top', () => {
+test('the posts are solid and stand in all four downtown spaces; the blades sit at the top above flood water', () => {
   const [post, ...blades] = signProps(signs[0]!)
   assert.ok(post!.solid)
   assert.equal(post!.h, POST_H)
-  blades.forEach((b) => assert.ok(!b.solid && (b.y ?? 0) + b.h <= POST_H))
-  streetSigns.forEach((p) => {
-    assert.ok(spaces.downtown.props.includes(p))
-    assert.ok(spaces.flood.props.includes(p))
+  assert.ok(POST_H > WATER_Y && POST_H > FLOOD_LEVEL, 'posts rise well above high water')
+  blades.forEach((b, i) => {
+    assert.ok(!b.solid && (b.y ?? 0) + b.h <= POST_H)
+    assert.ok(BLADE_Y[i]! > WATER_Y && BLADE_Y[i]! > FLOOD_LEVEL, 'blades sit above flood water')
+  })
+  assert.deepEqual([...SIGN_SPACES], ['downtown', 'flood', 'line', 'street'])
+  SIGN_SPACES.forEach((id) => {
+    assert.ok(hasStreetSigns(id), `${id} hasStreetSigns`)
+    streetSigns.forEach((p) => assert.ok(spaces[id].props.includes(p), `${id} includes street sign prop`))
+  })
+  Object.values(spaces).forEach((sp) => {
+    const carries = streetSigns.every((p) => sp.props.includes(p))
+    assert.equal(carries, hasStreetSigns(sp.id), `${sp.id} matches hasStreetSigns`)
+  })
+})
+
+test('no post blocks Act 1 flooded search spawns, stops, or walkable legs', () => {
+  signs.forEach((s) => {
+    assert.ok(distance(s.at, spaces.line.spawn) > 1.5, `${s.id} is clear of line spawn`)
+    spaces.line.spots.forEach((spot) => assert.ok(distance(s.at, vec(spot.x, spot.z)) > 1, `${s.id} is clear of spot ${spot.id}`))
+  })
+  Object.entries(LEGS).forEach(([name, pts]) =>
+    pts.slice(1).forEach(([x, z], i) => {
+      const [x0, z0] = pts[i]!
+      const r: Rect = [Math.min(x0, x), Math.max(x0, x), Math.min(z0, z), Math.max(z0, z)]
+      signs.forEach((s) => assert.ok(!inside(r, s.at, 0.5), `${s.id} is clear of Act 1 leg ${name}`))
+    }),
+  )
+})
+
+test('readable blade labels render in downtown, flood, line, and street when no panel is open', () => {
+  const parent = new El('div')
+  const sync = mountSigns(parent as unknown as HTMLElement)
+  const root = parent.children[0]!
+  const corner = signs.find((s) => s.id === 'Cushman@Second')!
+  const near = vec(corner.at.x + 2, corner.at.z)
+  const screenAt = (x: number, y: number, z: number) => ({ x: x * 10, y: (y + z) * 10 })
+  const visibleTexts = () => root.children.filter((el) => !el.hidden).map((el) => el.textContent)
+
+  SIGN_SPACES.forEach((space) => {
+    sync({ space, pos: near, panel: undefined } as unknown as Game, screenAt)
+    const texts = visibleTexts()
+    assert.ok(texts.includes('SECOND AVE') && texts.includes('CUSHMAN ST'), `${space} shows readable blade labels`)
+  })
+
+  // Hidden while a panel is open.
+  sync({ space: 'line', pos: near, panel: { title: 'Test', text: '', buttons: [] } } as unknown as Game, screenAt)
+  assert.deepEqual(visibleTexts(), [], 'hidden when panel is open')
+
+  // Hidden in non-downtown spaces.
+  ;(['bar', 'room', 'helpTent', 'story'] as const).forEach((space) => {
+    sync({ space, pos: near, panel: undefined } as unknown as Game, screenAt)
+    assert.deepEqual(visibleTexts(), [], `${space} hides street sign labels`)
   })
 })
 

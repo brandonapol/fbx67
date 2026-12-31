@@ -1,6 +1,6 @@
 import type { Game } from './prologue.ts'
 import './streetSigns.css'
-import { BLADE_Y, readable } from './streetSigns.ts'
+import { BLADE_Y, hasStreetSigns, readable } from './streetSigns.ts'
 
 // The names on the street signs (streetSigns.ts), written over the blades in the page's own type so they stay
 // readable at any resolution: one label per blade, placed each frame where the camera sees it.
@@ -20,7 +20,7 @@ export const mountSigns = (parent: HTMLElement): ((g: Game, screenAt: ScreenAt) 
     return el
   })
   return (g, screenAt) => {
-    const shown = (g.space === 'downtown' || g.space === 'flood') && !g.panel ? readable(g.pos).slice(0, MAX_SHOWN) : []
+    const shown = hasStreetSigns(g.space) && !g.panel ? readable(g.pos).slice(0, MAX_SHOWN) : []
     const blades = shown.flatMap((s) => s.texts.map((text, i) => ({ text, at: screenAt(s.at.x, BLADE_Y[i]! + 0.11, s.at.z) })))
     pool.forEach((el, i) => {
       const b = blades[i]
