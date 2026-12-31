@@ -177,6 +177,10 @@ resized to WebP (`quality 86`) in `game/public/textures/`. Zero real brands, log
 | `game/public/textures/wood-floor-albedo.webp` | 1024×1024 | Interior floorboards albedo | Orthographic top-down weathered tongue-and-groove wood planks with painterly brushwork (<60% saturation). |
 | `game/public/textures/help-tent-canvas-albedo.webp` | 1024×1024 | St. Joseph's help tent canvas | Seamless olive-drab military surplus twill canvas with subtle rain mottling and painterly breakup (<50% saturation). |
 | `game/public/textures/flooded-linoleum-albedo.webp` | 1024×1024 | Silver Pan / office linoleum | Seamless cream-and-sage-grey checkered 1967 linoleum tiles with dried flood-silt seam grime (<50% saturation). |
+| `game/public/textures/silver-pan-tin-sign.webp` | 1024×1024 | Silver Pan pictorial tin plaque | Chipped matte-enamel galvanized tin tavern emblem (gold pan, spruce, snowy ridge; zero text or brands). |
+| `game/public/textures/land-office-survey-photo.webp` | 1024×1024 | Land office framed aerial photo | Vintage monochrome/sepia aerial survey photo of braided river bend & frontier town grid in walnut frame (zero text or seals). |
+| `game/public/textures/plank-siding-albedo.webp` | 1024×1024 | False-front / cabin plank siding | Seamless horizontal weathered spruce clapboard planks with muted peeling paint and subtle water streaking (<50% saturation). |
+| `game/public/textures/flood-concrete-albedo.webp` | 1024×1024 | Flooded sidewalk / foundation concrete | Seamless poured concrete with muted olive-brown glacial silt staining, hairline cracks, and painterly breakup (<45% saturation). |
 
 ## Sound
 
