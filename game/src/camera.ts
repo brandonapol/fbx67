@@ -3,16 +3,27 @@ import { figureBox } from './levels.ts'
 import type { Box, Vec } from './world.ts'
 import { vec } from './world.ts'
 import { keepBehind } from './skiff.ts'
+import { indoors as eielsonIndoors } from './eielson.ts'
 
 export type V3 = readonly [number, number, number]
 
 export type Block = Readonly<{ box: Box; y0: number; y1: number }>
 
-export type Rig = Readonly<{ yaw: number; pitch: number; base: number; reach: number; idle: number }>
+export type Rig = Readonly<{ yaw: number; pitch: number; base: number; reach: number; shoulder: number; idle: number }>
 
 export type Pose = Readonly<{ eye: V3; target: V3; close: boolean }>
 
 export type Look = Readonly<{ yaw: number; pitch: number }>
+
+export type FollowOptions = Readonly<{
+  restPitch?: number
+  arm?: number
+  lift?: number
+  shoulder?: number
+  floor?: number
+  recenterDelay?: number
+  recenterTime?: number
+}>
 
 const deg = (d: number): number => (d * Math.PI) / 180
 
@@ -41,7 +52,8 @@ export const blocks = (s: Space): readonly Block[] => [
   ...s.figures.map((f) => ({ box: figureBox(f), y0: 0, y1: f.height })),
 ]
 
-export const armFor = (s: Space): number => (s.interior ? ARM.interior : ARM.exterior)
+export const armFor = (s: Space, pos?: Vec): number =>
+  s.interior || (s.id === 'eielson' && pos !== undefined && eielsonIndoors(pos)) ? ARM.interior : ARM.exterior
 
 const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x))
 
@@ -49,15 +61,23 @@ const ease = (dt: number, time: number): number => Math.min(1, dt / time)
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a))
 
-export const rigFor = (facing: number, base: number): Rig => ({ yaw: facing, pitch: PITCH_REST, base, reach: 1, idle: 0 })
+export const rigFor = (facing: number, base: number): Rig => ({ yaw: facing, pitch: PITCH_REST, base, reach: 1, shoulder: SHOULDER, idle: 0 })
 
 // The rig and the space (and bust) it was placed for. It is placed behind the player once, on the first frame in a
 // space or after a bust; after that it follows (follow, below).
 export type Placed = Readonly<{ rig: Rig; key: string }>
 
-export const place = (p: Placed, g: Readonly<{ space: string; busts: number; facing: number }>): Placed => {
+export const place = (p: Placed, g: Readonly<{ space: string; busts: number; facing: number }>, opts?: FollowOptions): Placed => {
   const key = `${g.space}|${g.busts}`
-  return p.key === key ? p : { rig: rigFor(g.facing, p.rig.base), key }
+  if (p.key === key) return p
+  return {
+    rig: {
+      ...rigFor(g.facing, opts?.arm ?? p.rig.base),
+      pitch: opts?.restPitch ?? PITCH_REST,
+      shoulder: opts?.shoulder ?? SHOULDER,
+    },
+    key,
+  }
 }
 
 export const orbit = (rig: Rig, d: Look): Rig => ({
@@ -66,11 +86,20 @@ export const orbit = (rig: Rig, d: Look): Rig => ({
   pitch: clamp(rig.pitch + d.pitch, PITCH_MIN, PITCH_MAX),
 })
 
-export const settle = (rig: Rig, facing: number, d: Look, dt: number): Rig => {
+export const settle = (
+  rig: Rig,
+  facing: number,
+  d: Look,
+  dt: number,
+  restPitch = PITCH_REST,
+  recenterDelay = RECENTER_DELAY,
+  recenterTime = RECENTER_TIME,
+): Rig => {
   const idle = d.yaw !== 0 || d.pitch !== 0 ? 0 : rig.idle + dt
   const turned = orbit(rig, d)
-  const pitch = idle > SETTLE_DELAY ? turned.pitch + (PITCH_REST - turned.pitch) * ease(dt, SETTLE_TIME) : turned.pitch
-  const yaw = idle > RECENTER_DELAY ? turned.yaw + wrap(facing - turned.yaw) * ease(dt, RECENTER_TIME) : turned.yaw
+  const rest = clamp(restPitch, PITCH_MIN, PITCH_MAX)
+  const pitch = idle > SETTLE_DELAY ? turned.pitch + (rest - turned.pitch) * ease(dt, SETTLE_TIME) : turned.pitch
+  const yaw = idle > recenterDelay ? turned.yaw + wrap(facing - turned.yaw) * ease(dt, recenterTime) : turned.yaw
   return { ...turned, idle, pitch, yaw }
 }
 
@@ -92,10 +121,10 @@ export const gaze = (rig: Rig): V3 => [
 
 export const pivot = (pos: Vec, bob = 0, eye = EYE): V3 => [pos.x, eye + bob, pos.z]
 
-export const wanted = (rig: Rig, from: V3): V3 => {
+export const wanted = (rig: Rig, from: V3, shoulder = rig.shoulder): V3 => {
   const d = gaze(rig)
   const r = right(rig.yaw)
-  return [from[0] + r.x * SHOULDER - d[0] * rig.base, from[1] - d[1] * rig.base, from[2] + r.z * SHOULDER - d[2] * rig.base]
+  return [from[0] + r.x * shoulder - d[0] * rig.base, from[1] - d[1] * rig.base, from[2] + r.z * shoulder - d[2] * rig.base]
 }
 
 const slab = (p: number, dp: number, lo: number, hi: number): readonly [number, number] | undefined => {
@@ -120,30 +149,87 @@ const plane = (from: number, to: number, at: number, above: boolean): number => 
   return past && to !== from ? clamp((at - from) / (to - from), 0, 1) : 1
 }
 
-export const reach = (from: V3, to: V3, s: Space, bs: readonly Block[] = blocks(s)): number =>
+export const reach = (from: V3, to: V3, s: Space, bs: readonly Block[] = blocks(s), floor = FLOOR): number =>
   Math.min(
     1,
-    plane(from[1], to[1], FLOOR, false),
+    plane(from[1], to[1], floor, false),
     s.interior ? plane(from[1], to[1], CEILING - MARGIN, true) : 1,
     ...bs.map((b) => entry(from, to, b)),
   )
+
+const SHOULDER_STEPS = [1, 0.5, 0, -0.5, -1] as const
+
+const rayDist = (from: V3, to: V3, k: number): number => Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * k
+
+// Before collapsing boom reach into a wall on the player's right, try centering and opposite-shoulder offsets.
+const pickShoulder = (
+  rig: Rig,
+  from: V3,
+  s: Space,
+  bs: readonly Block[],
+  preferred: number,
+  floor: number,
+  dt: number,
+): Readonly<{ shoulder: number; aim: V3; free: number }> => {
+  const test = (sh: number) => {
+    const aim = wanted(rig, from, sh)
+    const free = reach(from, aim, s, bs, floor)
+    return { shoulder: sh, aim, free, dist: rayDist(from, aim, free) }
+  }
+  const first = test(preferred)
+  let best = first
+  if (preferred !== 0 && first.free < 1) {
+    for (const k of SHOULDER_STEPS.slice(1)) {
+      const c = test(preferred * k)
+      if (c.free === 1) {
+        best = c
+        break
+      }
+      if (c.dist > best.dist + 0.05) best = c
+    }
+  }
+  if (Math.abs(rig.shoulder - best.shoulder) < 1e-6) return best
+  const cur = test(rig.shoulder)
+  if (cur.dist < TOO_CLOSE && best.dist > cur.dist + 0.05) return best
+  const eased = test(rig.shoulder + (best.shoulder - rig.shoulder) * ease(dt, RELEASE_TIME))
+  if (eased.dist < TOO_CLOSE && cur.dist >= TOO_CLOSE) return cur
+  return eased
+}
 
 export type Frame = Readonly<{ rig: Rig; pose: Pose }>
 
 // eye is the player's eye height: the pivot the arm hangs from (bodies in cast.ts). behind, when set, is a heading the
 // camera may not turn more than RIDE_LOOK from (the skiff ride, where the hooded man stands ahead).
-export const follow = (rig: Rig, s: Space, pos: Vec, facing: number, look: Look, dt: number, bob = 0, height = EYE, behind?: number): Frame => {
-  const settled = settle(rig, facing, look, dt)
+export const follow = (
+  rig: Rig,
+  s: Space,
+  pos: Vec,
+  facing: number,
+  look: Look,
+  dt: number,
+  bob = 0,
+  height = EYE,
+  behind?: number,
+  opts?: FollowOptions,
+): Frame => {
+  const settled = settle(rig, facing, look, dt, opts?.restPitch, opts?.recenterDelay, opts?.recenterTime)
   const turned = behind === undefined ? settled : { ...settled, yaw: keepBehind(settled.yaw, behind) }
   const step = ((ARM.exterior - ARM.interior) / BLEND_TIME) * dt
-  const base = turned.base + clamp(armFor(s) - turned.base, -step, step)
-  const from = pivot(pos, bob, height)
-  const aim = wanted({ ...turned, base }, from)
-  const free = reach(from, aim, s)
+  const base = opts?.arm !== undefined ? opts.arm : turned.base + clamp(armFor(s, pos) - turned.base, -step, step)
+  const from = pivot(pos, bob, height + (opts?.lift ?? 0))
+  const bs = blocks(s)
+  const floor = opts?.floor ?? FLOOR
+  const preferred = opts?.shoulder ?? SHOULDER
+  const baseRig: Rig = { ...turned, base, shoulder: opts?.arm !== undefined ? preferred : turned.shoulder }
+  const picked = pickShoulder(baseRig, from, s, bs, preferred, floor, dt)
   const eased = turned.reach + (1 - turned.reach) * ease(dt, RELEASE_TIME)
-  const next: Rig = { ...turned, base, reach: Math.min(free, eased) }
+  const next: Rig = { ...turned, base, shoulder: picked.shoulder, reach: Math.min(picked.free, eased) }
   const k = next.reach
-  const eye: V3 = [from[0] + (aim[0] - from[0]) * k, from[1] + (aim[1] - from[1]) * k, from[2] + (aim[2] - from[2]) * k]
+  const eye: V3 = [
+    from[0] + (picked.aim[0] - from[0]) * k,
+    from[1] + (picked.aim[1] - from[1]) * k,
+    from[2] + (picked.aim[2] - from[2]) * k,
+  ]
   const d = gaze(next)
   const close = Math.hypot(eye[0] - from[0], eye[1] - from[1], eye[2] - from[2]) < TOO_CLOSE
   return { rig: next, pose: { eye, target: [eye[0] + d[0], eye[1] + d[1], eye[2] + d[2]], close } }

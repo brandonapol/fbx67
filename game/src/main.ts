@@ -1,7 +1,7 @@
 import './style.css'
 import type { Game, Input } from './prologue.ts'
 import { LETTER_TITLE, WARM_HANDS, WARM_PROMPT } from './owensCamp.ts'
-import { CIGARETTE, READ_LETTER, canLight, canRead, canWarmHands, focus, footY, handedOff, heldBehind, interact, label, panelText, playerBody, press, start, tick, textBuildHash, topSpeed } from './prologue.ts'
+import { CIGARETTE, READ_LETTER, cameraOptions, canLight, canRead, canWarmHands, focus, footY, handedOff, heldBehind, interact, isIndoors, label, panelText, playerBody, press, start, tick, textBuildHash, topSpeed } from './prologue.ts'
 import { fade } from './skiff.ts'
 import { sweepFade } from './hazards.ts'
 import { flightFade } from './flight.ts'
@@ -179,7 +179,7 @@ const live: {
   shove?: Game
 } = {
   g: first,
-  rig: rigFor(first.facing, armFor(spaces[first.space])),
+  rig: rigFor(first.facing, armFor(spaces[first.space], first.pos)),
   rigFor: '',
   controls: parseControls(store.read(STORAGE_KEY)),
   device: 'keyboard',
@@ -659,7 +659,7 @@ canvas.addEventListener('pointerup', lift)
 canvas.addEventListener('pointercancel', lift)
 
 const placeRig = (g: Game): void => {
-  const { rig, key } = place({ rig: live.rig, key: live.rigFor }, g)
+  const { rig, key } = place({ rig: live.rig, key: live.rigFor }, g, cameraOptions(g))
   live.rig = rig
   live.rigFor = key
 }
@@ -695,7 +695,7 @@ const begin = (g: Game, log: Log): void => {
   live.target = undefined
   live.objective = undefined
   live.saved = undefined
-  live.rig = rigFor(g.facing, armFor(spaces[g.space]))
+  live.rig = rigFor(g.facing, armFor(spaces[g.space], g.pos))
   live.rigFor = ''
   live.keys.clear()
   live.began = performance.now()
@@ -806,8 +806,8 @@ view.app.on('update', (dtRaw: number) => {
   const g = live.g
   const calm = access()
   const cold = coldOf(g, calm)
-  const sway = bob(g.t, length(g.vel), topSpeed(frame.input, spaces[g.space].interior), calm.reduced) + shiverAt(g.t, cold)
-  const next = follow(live.rig, spaces[g.space], g.pos, g.facing, g.panel ? { yaw: 0, pitch: 0 } : frame.look, dt, sway, playerBody(g).eye + footY(g), heldBehind(g))
+  const sway = bob(g.t, length(g.vel), topSpeed(frame.input, isIndoors(g)), calm.reduced) + shiverAt(g.t, cold)
+  const next = follow(live.rig, spaces[g.space], g.pos, g.facing, g.panel ? { yaw: 0, pitch: 0 } : frame.look, dt, sway, playerBody(g).eye + footY(g), heldBehind(g), cameraOptions(g))
   live.rig = next.rig
   view.sync(g, dt, next.pose, cold)
   audio.sync(g, dt)
