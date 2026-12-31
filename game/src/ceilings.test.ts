@@ -146,7 +146,7 @@ test('ceilings are non-solid and preserve unobstructed camera reach at spawn in 
 })
 
 test('no probe camera is blocked by an opaque ceiling: gameplay probes see ceilings, overhead probes cut away', () => {
-  const overhead = new Set(['bar', 'round', 'pan', 'brawl', 'story', 'base'])
+  const overhead = new Set(['bar', 'round', 'pan', 'brawl', 'story', 'base', 'rashBarracks'])
   for (const [name, p] of Object.entries(poses)) {
     const cs = ceilingsFor(p.space)
     if (cs.length === 0) continue
