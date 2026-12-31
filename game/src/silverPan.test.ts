@@ -110,6 +110,7 @@ test('walk paths stay clear in bar (Wade/Curly, Hank, jukebox, door) and steak (
   assert.doesNotThrow(() => walk(inBar, [[1.6, 3.2]]), 'bar spawn to Wade/Curly')
   assert.doesNotThrow(() => walk(inBar, [[-1.5, -2.2]]), 'bar spawn to Hank')
   assert.doesNotThrow(() => walk(inBar, [[4.6, -2.2], [4.6, -1.4]]), 'bar spawn to jukebox')
+  assert.doesNotThrow(() => walk(inBar, [[3.6, 4.2], [0, 3.9]]), 'bar spawn to southeast corner beside booth and back')
   assert.doesNotThrow(() => walk(inBar, [[0, 4.2]]), 'bar spawn to front door')
 
   const steakSolids = solids(spaces.steak)

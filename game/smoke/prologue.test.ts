@@ -303,7 +303,7 @@ const play = async ({ page, errors, initial }: Opened): Promise<void> => {
   const moved = Math.hypot(to.x - from.x, to.z - from.z)
   assert.ok((to.x - from.x) / moved > 0.95, `W with the camera looking east moved ${to.x - from.x},${to.z - from.z}`)
 
-  await walk(page, [[5.2, 4.3]], true)
+  await walk(page, [[3.6, 4.2]], true)
   await aim(page, (-3 * Math.PI) / 4, 0)
   await snap(page, '02-bar-corner', 3)
   await walk(page, [[0, 3.9]], true)
