@@ -1,5 +1,5 @@
 import type { ClipId } from './cast.ts'
-import { WALK_SPEED } from './cast.ts'
+import { WALK_SPEED, playbackRate } from './cast.ts'
 import type { Surface } from './campGround.ts'
 import type { Vec } from './world.ts'
 import { angleTo, distance, length, vec } from './world.ts'
@@ -24,7 +24,7 @@ const SWEEP_TO = Math.PI / 2 + 0.85
 // How far his head turns ahead of his body before he looks: over his shoulder, not round to his back.
 const HEAD_LEAD = 1.2
 
-export type BeatId = 'refuel' | 'toFloat' | 'floats' | 'toTail' | 'tail' | 'toCans' | 'swat' | 'glance' | 'look' | 'back'
+export type BeatId = 'refuel' | 'toFloat' | 'floats' | 'toTail' | 'tail' | 'toCans' | 'swat' | 'glance' | 'look' | 'back' | 'fire'
 
 type Beat = Readonly<{ id: BeatId; time: number; path?: readonly Vec[]; facing?: number; clip?: ClipId }>
 
@@ -203,6 +203,31 @@ export const curlyPose = (w: Watch, t: number, owen?: Vec): Pose => {
 }
 
 export const gaze = (p: Pose): number => p.heading + p.head
+
+// After Owen hides the notes, Curly takes a coffee break seated by the fire ring: sipping on a gentle cadence and
+// turning his head toward Owen when he walks past, never watching for stealth.
+const FIRE_CYCLE = 9
+const FIRE_SIP = 4
+const FIRE_LOOK_RANGE = 3.2
+
+export const curlyFirePose = (t: number, at: Vec, facing: number, owen?: Vec): Pose => {
+  const u = ((t % FIRE_CYCLE) + FIRE_CYCLE) % FIRE_CYCLE
+  let head = 0
+  if (owen && distance(at, owen) < FIRE_LOOK_RANGE) {
+    const aim = angleTo(at, owen)
+    const d = Math.atan2(Math.sin(aim - facing), Math.cos(aim - facing))
+    head = Math.max(-HEAD_LEAD, Math.min(HEAD_LEAD, d))
+  }
+  return { beat: 'fire', at, heading: facing, head, clip: u < FIRE_SIP ? 'sitDrink' : 'sit', speed: 0, eyes: false }
+}
+
+// Clip and playback rate for Curly at the survey camp, respecting reduced motion without slowing his walk stride.
+export const curlyCampAnim = (pose: Pose, reduced = false): Readonly<{ clip: ClipId; rate: number }> => {
+  if (pose.speed > 0) return { clip: pose.clip, rate: playbackRate(pose.clip, pose.speed) }
+  if (!reduced) return { clip: pose.clip, rate: 1 }
+  const clip: ClipId = pose.clip === 'wave' ? 'idle' : pose.clip === 'sitDrink' ? 'sit' : pose.clip
+  return { clip, rate: 0.6 }
+}
 
 // One step of Curly's attention: whether he hears Owen, how his alarm runs out, how the indicator fills.
 export type Heard = Readonly<{ pos: Vec; vel: Vec; surface: Surface }>

@@ -16,7 +16,7 @@ import type { ArmsView } from './slingRig.ts'
 import { createArms } from './slingRig.ts'
 import { grades, lighting, skyColor, sunDirection, timeAt, timeOf } from './lighting.ts'
 import type { Game } from './prologue.ts'
-import { footY, hiding, inWorld, playerBody, playerMotion, shows } from './prologue.ts'
+import { footY, hiding, inWorld, playerBody, playerClip, shows } from './prologue.ts'
 import { OFFICER, placed } from './barfight.ts'
 import type { CampView } from './campView.ts'
 import { buildCamp } from './campView.ts'
@@ -55,6 +55,8 @@ export type View = Readonly<{
   reset: () => void
   // The accessibility option that keeps Curly's sight cone on the ground at the survey camp (frontEnd.ts, Prefs).
   cone: (on: boolean) => void
+  // Reduced-motion preference (frontEnd.ts, reduced): stills ambient camp motion and softens idle/gesture clips.
+  reduced: (on: boolean) => void
   groundAt: (x: number, y: number) => Readonly<{ x: number; z: number }> | undefined
   screenAt: (x: number, y: number, z: number) => Readonly<{ x: number; y: number }> | undefined
 }>
@@ -433,7 +435,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     return { id: space.id, root, figures, camp, rain, rainRoot, boat, plane, roadside, debris, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, labMen }
   }
 
-  const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean } = { cone: false }
+  const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
 
   const isCast = (e: pc.GraphNode | null): boolean => (e ? e.tags.has('cast') || isCast(e.parent) : false)
 
@@ -490,11 +492,10 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const b: Built = rebuild ? build(g, t) : { ...here, time: t, gold }
     state.built = b
     const player = playerFor(playerBody(g).cast)
-    const motion = playerMotion(g)
     // Hiding the notes at the camp, Owen kneels, climbs or digs (camp.ts, hidePose).
-    const hid = hiding(g)
-    const clip = hid?.clip ?? clipFor(motion)
-    if (player) cast.play(player, clip, hid ? 1 : playbackRate(clip, motion.speed))
+    const hid = hiding(g, state.reduced)
+    const pClip = playerClip(g, state.reduced)
+    if (player) cast.play(player, pClip.clip, pClip.rate)
     wade.arms?.set(armsOf(g), dt)
     // Curly in the left seat, or on his walkaround at the float (floatDock.ts): drawn there, with that one clip.
     const drawn = curlyAt(g)
@@ -521,6 +522,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
         cast.play(e, c, playbackRate(c, drawn.motion.speed))
         return
       }
+      // At the survey camp, campView.sync drives Curly's position, heading and clip; skipping here prevents resetting
+      // his anim transition to idle every frame.
+      if (g.space === 'camp' && f.id === 'curly') return
       const near = Math.hypot(f.at.x - g.pos.x, f.at.z - g.pos.z) < 2.6
       cast.play(e, clipFor({ speed: 0, sneaking: false, activity: f.activity ?? 'stand', talking: g.panel !== undefined && near }), 1)
     })
@@ -579,10 +583,10 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       b.plane.enabled = air || g.space === 'downtown' || (g.space === 'camp' && shows(g, 'parked'))
       b.plane.setLocalPosition(p.at.x, p.y, p.at.z)
       b.plane.setLocalEulerAngles(0, (p.heading * 180) / Math.PI, 0)
-      // Stopped to talk, Curly is back where his figure stands.
+      // Stopped to talk downtown, Curly is back where his figure stands; at the camp, campView.sync places him.
       const curly = b.figures.get('curly')
       const f = spaces[g.space].figures.find((x) => x.id === 'curly')
-      if (curly && f && !drawn) {
+      if (curly && f && !drawn && g.space !== 'camp') {
         curly.setLocalPosition(f.at.x, figureY(space, f), f.at.z)
         curly.setLocalEulerAngles(0, (f.facing * 180) / Math.PI, 0)
       }
@@ -598,7 +602,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       player.setLocalEulerAngles(0, ((hid?.facing ?? g.facing) * 180) / Math.PI, 0)
       player.enabled = inWorld(g) && (!cam.close || state.held !== undefined)
     }
-    b.camp?.sync(g, flying(g.flight) ? undefined : b.figures.get('curly'), cast, state.cone)
+    b.camp?.sync(g, flying(g.flight) ? undefined : b.figures.get('curly'), cast, state.cone, state.reduced)
     // The duty airman walks his round while the Major's cabinet run is on (majorsCabinet.ts).
     const lab = [...figuresOf(g.lab), ...(g.cabinet ? [{ id: 'duty', pose: dutyPose(g.cabinet.clock) }] : [])]
     b.labMen.forEach((e, id) => {
@@ -662,6 +666,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   const cone = (on: boolean): void => {
     state.cone = on
   }
+  const reduced = (on: boolean): void => {
+    state.reduced = on
+  }
 
-  return { app, camera, sync, pose, reset, groundAt, screenAt, cone }
+  return { app, camera, sync, pose, reset, groundAt, screenAt, cone, reduced }
 }

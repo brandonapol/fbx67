@@ -3,7 +3,7 @@ import type { ClipId } from './cast.ts'
 import type { Prop, Space } from './levels.ts'
 import type { Box, Vec } from './world.ts'
 import { distance, hits, vec } from './world.ts'
-import { CREEK_FAR, CREEK_NEAR, SPRUCE_IN_CAMP, WILLOWS, groundY, hash } from './campGround.ts'
+import { CREEK_FAR, CREEK_NEAR, SPRUCE_IN_CAMP, WILLOWS, groundY, hash, surfaceAt } from './campGround.ts'
 
 // The survey camp (#49), Prologue, place surveyCamp: a gravel bar on a clearwater creek (campGround.ts), Curly's
 // floatplane pulled up on it, the cook tent, the old meat cache on stilts, the survey marker on its rise, gear crates
@@ -30,6 +30,8 @@ export const LADDER_FOOT = vec(9.2, 3.95)
 export const MARKER_AT = vec(1.8, -9.3)
 export const DRUM = vec(-5.5, 6.7)
 export const FIRE_RING = vec(0.8, 3.4)
+// The west stump beside the fire ring where Curly sits with coffee once Owen has hidden the notes.
+export const FIRE_SEAT = vec(FIRE_RING.x - 1.2, FIRE_RING.z + 0.6)
 export const CRATES: readonly Readonly<{ at: Vec; yaw: number }>[] = [
   { at: vec(8.45, -2.0), yaw: 0.1 },
   { at: vec(8.5, -2.85), yaw: -0.05 },
@@ -88,19 +90,36 @@ export const camp: Space = {
 // How Owen looks while he hides the notes, k from 0 to 1 through the hold: kneeling in the tent door to lift the
 // floorboard behind the stove; up the cache's ladder and back down; down on one knee digging at the marker with the
 // trenching tool. `lift` raises him off the ground (the ladder), `facing` is the way he faces the work, `tool` is how
-// far the board is lifted or the shovel is in its stroke (0 to 1).
-export type HidePose = Readonly<{ spot: CacheSpot; lift: number; facing: number; clip: ClipId; tool: number; at?: Vec }>
+// far the board is lifted or the shovel is in its stroke (0 to 1), `rate` is the clip playback speed.
+export type HidePose = Readonly<{ spot: CacheSpot; lift: number; facing: number; clip: ClipId; rate: number; tool: number; at?: Vec }>
 
 const RUNG = 0.3
 
-export const hidePose = (spot: CacheSpot, k: number): HidePose => {
-  if (spot === 'stove') return { spot, lift: 0, facing: Math.PI, clip: 'sneak', tool: Math.min(1, Math.sin(Math.min(1, k * 1.15) * Math.PI) * 1.4) }
+export const hidePose = (spot: CacheSpot, k: number, reduced = false): HidePose => {
+  if (spot === 'stove')
+    return { spot, lift: 0, facing: Math.PI, clip: 'sneak', rate: reduced ? 0.45 : 0.65, tool: Math.min(1, Math.sin(Math.min(1, k * 1.15) * Math.PI) * 1.4) }
   if (spot === 'cache') {
     // Up four rungs in the first 40%, in at the hatch, and down again in the last 40%.
     const climb = k < 0.4 ? k / 0.4 : k > 0.6 ? (1 - k) / 0.4 : 1
-    return { spot, lift: 4 * RUNG * climb, facing: 0, clip: climb > 0 && climb < 1 ? 'walk' : 'idle', tool: k > 0.4 && k < 0.6 ? 1 : 0, at: LADDER_FOOT }
+    const climbing = climb > 0 && climb < 1
+    return {
+      spot,
+      lift: 4 * RUNG * climb,
+      facing: 0,
+      clip: climbing ? 'walk' : reduced ? 'idle' : 'talk',
+      rate: climbing ? (reduced ? 0.6 : 0.9) : reduced ? 0.5 : 0.75,
+      tool: k > 0.4 && k < 0.6 ? 1 : 0,
+      at: LADDER_FOOT,
+    }
   }
-  return { spot, lift: 0, facing: Math.PI, clip: 'sneak', tool: 0.5 + 0.5 * Math.sin(k * Math.PI * 6) }
+  return { spot, lift: 0, facing: Math.PI, clip: 'sneak', rate: reduced ? 0.45 : 0.7, tool: 0.5 + 0.5 * Math.sin(k * Math.PI * 6) }
+}
+
+// Whether Owen is in stealth cover at the camp: inside willow or tussock brush, or closing in on a hide spot.
+export const isCover = (p: Vec): boolean => {
+  const s = surfaceAt(p)
+  if (s === 'willow' || s === 'tussock') return true
+  return camp.spots.some((sp) => sp.id !== 'plane' && distance(p, sp) < 2.2)
 }
 
 // --- Camp dressing props (docs/art/README.md#density) ---
@@ -196,7 +215,7 @@ const TENT_BOX: Box = { x: TENT.x, z: TENT.z, w: TENT.w, d: TENT.d }
 const CACHE_FOOTPRINT: Box = { x: CACHE_BOX.x, z: CACHE_BOX.z, w: CACHE_BOX.w, d: CACHE_BOX.d }
 const FIRE_STUMPS: readonly Vec[] = [
   vec(FIRE_RING.x + 1.4, FIRE_RING.z + 0.2),
-  vec(FIRE_RING.x - 1.2, FIRE_RING.z + 0.6),
+  FIRE_SEAT,
   vec(FIRE_RING.x + 0.3, FIRE_RING.z - 1.3),
 ]
 // Winter's kicked-over stove & pipe (owensCamp.ts) so summer dressing never overlaps them.
