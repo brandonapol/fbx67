@@ -1,4 +1,4 @@
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'run' | 'interact' | 'lookLeft' | 'lookRight' | 'lookUp' | 'lookDown'
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'run' | 'crouch' | 'interact' | 'lookLeft' | 'lookRight' | 'lookUp' | 'lookDown'
 
 export type Bindings = Readonly<Record<Action, readonly string[]>>
 
@@ -12,7 +12,7 @@ export type Pad = Readonly<{ id: string; axes: readonly number[]; buttons: reado
 
 export const STORAGE_KEY = 'second-rush.controls'
 
-export const actions: readonly Action[] = ['forward', 'back', 'left', 'right', 'run', 'interact', 'lookLeft', 'lookRight', 'lookUp', 'lookDown']
+export const actions: readonly Action[] = ['forward', 'back', 'left', 'right', 'run', 'crouch', 'interact', 'lookLeft', 'lookRight', 'lookUp', 'lookDown']
 
 export const actionNames: Readonly<Record<Action, string>> = {
   forward: 'Walk forward',
@@ -20,6 +20,7 @@ export const actionNames: Readonly<Record<Action, string>> = {
   left: 'Step left',
   right: 'Step right',
   run: 'Run',
+  crouch: 'Crouch',
   interact: 'Interact',
   lookLeft: 'Look left',
   lookRight: 'Look right',
@@ -36,6 +37,7 @@ export const defaults: Controls = {
     left: ['KeyA', 'ArrowLeft'],
     right: ['KeyD', 'ArrowRight'],
     run: ['ShiftLeft', 'ShiftRight'],
+    crouch: ['KeyC', 'ControlLeft'],
     interact: ['KeyE', 'Space'],
     lookLeft: ['KeyJ'],
     lookRight: ['KeyL'],
@@ -136,6 +138,12 @@ export const pressedNow = (prev: readonly boolean[], now: readonly boolean[], i:
 export const runLatch = (latched: boolean, toggled: boolean, push: number): boolean =>
   toggled ? !latched : latched && push > 0
 
+export const crouchLatch = (latched: boolean, toggled: boolean, running: boolean): boolean =>
+  running ? false : toggled ? !latched : latched
+
+export const holdLatch = (latched: boolean, tapped: boolean, holding: boolean, tapHold: boolean): boolean =>
+  !tapHold || !holding ? false : tapped ? !latched : latched
+
 export const MOUSE_RATE = 0.0032
 export const STICK_RATE = 2.6
 export const KEY_RATE = 1.8
@@ -173,9 +181,9 @@ const named: Readonly<Record<string, string>> = {
 export const keyLabel = (code: string): string =>
   named[code] ?? (/^Key[A-Z]$/.test(code) ? code.slice(3) : /^Digit\d$/.test(code) ? code.slice(5) : code.replace(/^Numpad/, 'Num '))
 
-export const padGlyphs: Readonly<Record<'xbox' | 'playstation', Readonly<{ confirm: string; run: string }>>> = {
-  xbox: { confirm: 'A', run: 'LS' },
-  playstation: { confirm: '✕', run: 'L3' },
+export const padGlyphs: Readonly<Record<'xbox' | 'playstation', Readonly<{ confirm: string; run: string; crouch: string }>>> = {
+  xbox: { confirm: 'A', run: 'LS', crouch: 'B' },
+  playstation: { confirm: '✕', run: 'L3', crouch: '○' },
 }
 
 export const glyph = (device: Device, c: Controls): string | undefined =>
@@ -187,11 +195,11 @@ export const help = (device: Device, c: Controls): string => {
   if (device === 'touch') return 'Drag on the left to walk, drag on the right to look, tap the ground to walk there. Press and hold a prompt to hold.'
   if (device !== 'keyboard') {
     const g = padGlyphs[device]
-    return `Left stick to walk, press it (${g.run}) to run. Right stick to look. ${g.confirm} to interact; hold it when the prompt says so.`
+    return `Left stick to walk, press it (${g.run}) to run, ${g.crouch} to crouch. Right stick to look. ${g.confirm} to interact; hold it when the prompt says so.`
   }
   const move = (['forward', 'left', 'back', 'right'] as const).map((a) => keys(c, a)).join('')
   const turn = (['lookUp', 'lookLeft', 'lookDown', 'lookRight'] as const).map((a) => keys(c, a)).join('')
-  return `${move} to walk, ${keys(c, 'run')} to run. ${turn} or click and move the mouse to look, Esc to let go. ${keys(c, 'interact')} to interact; hold it when the prompt says so. Number keys pick an option. H toggles controls.`
+  return `${move} to walk, ${keys(c, 'run')} to run. ${turn} or click and move the mouse to look, Esc to let go. ${keys(c, 'interact')} to interact; hold it when the prompt says so. ${keys(c, 'crouch')} to crouch. Number keys pick an option. H toggles controls.`
 }
 
 export type Store = Readonly<{ read: (key: string) => string | null; write: (key: string, value: string) => boolean }>

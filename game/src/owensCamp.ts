@@ -12,7 +12,7 @@ import type { Exposure, Failure, Run } from './survival.ts'
 import { begin, expose, failure, handTime, reach, retry } from './survival.ts'
 import type { Box, Interactable, Vec } from './world.ts'
 import { angleTo, vec } from './world.ts'
-import { aidSeconds, canTend, cured } from './lucyAid.ts'
+import { HANDS_IN_PARKA, aidSeconds, canTend, cured } from './lucyAid.ts'
 import type { Pov } from '../../text-game/src/story.ts'
 import type { Footing, Ground } from './lucyFooting.ts'
 import { footing, sureFooted } from './lucyFooting.ts'
@@ -78,18 +78,23 @@ export const winter: readonly Prop[] = [
 // The prologue's camp without its summer things that the winter replaces: Curly's floatplane on the bar.
 export const winterCamp: readonly Prop[] = [...campProps.filter((p) => p.while !== 'parked'), ...winter]
 
-// Seconds of play a dig takes with good hands, mitts off on the shovel or the axe in frozen ground: ten game minutes.
+// Seconds of survival clock a dig takes with good hands, mitts off on the shovel or the axe in frozen ground: ten game minutes.
 export const DIG_TIME = 30
-// Reading Owen's second letter, mitts off: five game minutes.
+// Real-time seconds held to finish a dig (warm hands; white hands double it) while the survival clock advances the full DIG_TIME.
+export const DIG_HOLD = 6
+// Reading Owen's second letter, mitts off: five game minutes (READ_HOLD real seconds).
 export const READ_TIME = 15
+export const READ_HOLD = 3
+// Warming white fingers inside her parka: one minute of survival clock (HANDS_IN_PARKA) in WARM_HOLD real seconds.
+export const WARM_HOLD = 4
 // The reread after a wrong dig (a3_wrong_spot): twenty minutes of light for the line, mitts off.
 export const REREAD = 60
 
 // The three places, held to dig. None carries a note: the note is the story's to pick (dug, below).
 export const DIG_SPOTS: readonly Interactable[] = [
-  { id: 'stove', x: STOVE.x, z: STOVE.z, r: 1.1, prompt: 'Pry up the floorboards behind the stove', hold: DIG_TIME },
-  { id: 'cache', x: CACHE.x, z: CACHE.z, r: 1.1, prompt: 'Climb up to the meat cache', hold: DIG_TIME },
-  { id: 'marker', x: MARKER.x, z: MARKER.z, r: 1.1, prompt: 'Dig at the survey marker', hold: DIG_TIME },
+  { id: 'stove', x: STOVE.x, z: STOVE.z, r: 1.1, prompt: 'Pry up the floorboards behind the stove', hold: DIG_HOLD },
+  { id: 'cache', x: CACHE.x, z: CACHE.z, r: 1.1, prompt: 'Climb up to the meat cache', hold: DIG_HOLD },
+  { id: 'marker', x: MARKER.x, z: MARKER.z, r: 1.1, prompt: 'Dig at the survey marker', hold: DIG_HOLD },
 ]
 
 // The ways across the camp clear of the spruce and the tent: from the plane up the bar to the fire ring, and from there
@@ -149,10 +154,23 @@ export const campFooting = (who: Pov, p: Vec): Footing => footing(sureFooted(who
 
 const isSpot = (id: string): id is CacheSpot => DIG_SPOTS.some((d) => d.id === id)
 
-// What the run carries to its checkpoints: where Lucy stands and the spots she has dug.
-export type Carried = Readonly<{ at: Vec; facing: number; dug: readonly CacheSpot[] }>
+// What the run carries to its checkpoints: where Lucy stands, the spots she has dug, and any partial dig progress (0..1).
+export type Carried = Readonly<{ at: Vec; facing: number; dug: readonly CacheSpot[]; progress?: Readonly<Partial<Record<CacheSpot, number>>> }>
 
 export type Dig = Run<Carried>
+
+export const isDigSpot = (id: string): id is CacheSpot => isSpot(id)
+
+export const spotProgress = (d: Dig, spot: CacheSpot): number => d.carried.progress?.[spot] ?? 0
+
+export const saveProgress = (d: Dig, spot: CacheSpot, fraction: number): Dig => {
+  const clamped = Math.max(0, Math.min(1, fraction))
+  const next: Partial<Record<CacheSpot, number>> = { ...d.carried.progress }
+  if (clamped > 0) next[spot] = clamped
+  else delete next[spot]
+  const hasAny = Object.keys(next).length > 0
+  return { ...d, carried: hasAny ? { ...d.carried, progress: next } : { at: d.carried.at, facing: d.carried.facing, dug: d.carried.dug } }
+}
 
 // The notes the story's menu offers here. The dig plays while it offers a place to dig (the first dig's three) or the dig
 // in the right place; once it offers the way home the bundle is found and Jake is waiting.
@@ -171,8 +189,18 @@ export const arrival = (s: State): Dig => begin<Carried>({ at: SPAWN, facing: SP
 export const campSpot = (s: State, d: Dig | undefined, id: string): boolean =>
   id === JAKE ? found(s) : digging(s) && isSpot(id) && !(d?.carried.dug.includes(id) ?? false)
 
-// A dig takes twice as long with white hands (survival.ts, handTime).
+// A dig takes twice as long with white hands (survival.ts, handTime): DIG_TIME in survival seconds, DIG_HOLD in real seconds.
 export const digTime = (d: Dig): number => handTime(d.body, DIG_TIME)
+export const digHoldTime = (d: Dig): number => handTime(d.body, DIG_HOLD)
+
+// How many survival seconds pass per real second while holding a winter camp action, keeping in-world clock & cold cost intact.
+export const workRate = (id: string | undefined): number => {
+  if (!id) return 1
+  if (id === WARM_HANDS) return HANDS_IN_PARKA / WARM_HOLD
+  if (id === 'letter') return READ_TIME / READ_HOLD
+  if (isSpot(id)) return DIG_TIME / DIG_HOLD
+  return 1
+}
 
 // The world on Lucy this moment: the open bar at thirty-eight below, standing still or not, mitts off while she digs or
 // reads.
@@ -191,7 +219,10 @@ export const step = (d: Dig, e: Exposure, dt: number): Readonly<{ dig: Dig; fail
 export type Dug = Readonly<{ send?: string; dig: Dig }>
 
 export const dug = (s: State, d: Dig, spot: CacheSpot, at: Vec, facing: number): Dug => {
-  const carried: Carried = { at, facing, dug: [...d.carried.dug, spot] }
+  const rest: Partial<Record<CacheSpot, number>> = { ...d.carried.progress }
+  delete rest[spot]
+  const hasAny = Object.keys(rest).length > 0
+  const carried: Carried = { at, facing, dug: [...d.carried.dug, spot], ...(hasAny ? { progress: rest } : {}) }
   if (firstDig(s)) return { send: spot, dig: reach(d, carried) }
   if (cacheIsAt(s, spot)) return { send: DIG_NOTE, dig: { ...d, carried } }
   return { dig: { ...d, carried } }
@@ -211,6 +242,7 @@ export const WARM_PROMPT = 'Warm your hands inside your parka'
 
 export const canWarm = (d: Dig): boolean => canTend(d.body, 'hands')
 export const warmTime = (d: Dig): number => aidSeconds(d.body, 'hands', false)
+export const warmHoldTime = (): number => WARM_HOLD
 export const warmed = (d: Dig): Dig => ({ ...d, body: cured(d.body, 'hands') })
 
 // What the fade says before the checkpoint.

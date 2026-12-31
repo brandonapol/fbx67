@@ -21,8 +21,9 @@ export type Stealth = Readonly<{ shown: boolean; eye: Eye; aware: number; line?:
 export const WARN = 2
 
 const labStealth = (g: Game, l: Lab): Stealth => {
-  const now = spotter(l.way, l.clock, g.pos)
-  const soon = now ? undefined : [0.5, 1, 1.5, WARN].map((d) => spotter(l.way, l.clock + d, g.pos)).find(Boolean)
+  const crouching = g.crouching === true
+  const now = spotter(l.way, l.clock, g.pos, crouching)
+  const soon = now ? undefined : [0.5, 1, 1.5, WARN].map((d) => spotter(l.way, l.clock + d, g.pos, crouching)).find(Boolean)
   const caught = l.caught !== undefined ? catcher(l) : undefined
   return {
     shown: true,
@@ -36,8 +37,9 @@ const labStealth = (g: Game, l: Lab): Stealth => {
 // In the Major's office the eye reads the duty airman the same way.
 const cabinetStealth = (g: Game, c: Cabinet): Stealth => {
   const prying = g.holding?.id === PRY_SPOT.id
-  const now = spotted(c.clock, g.pos, prying)
-  const soon = !now && [0.5, 1, 1.5, WARN].some((d) => spotted(c.clock + d, g.pos, prying))
+  const crouching = g.crouching === true
+  const now = spotted(c.clock, g.pos, prying, crouching)
+  const soon = !now && [0.5, 1, 1.5, WARN].some((d) => spotted(c.clock + d, g.pos, prying, crouching))
   const caught = c.caught !== undefined
   return {
     shown: true,

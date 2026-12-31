@@ -1,10 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  crouchLatch,
   defaults,
   deadzone,
   glyph,
   help,
+  holdLatch,
   keyLabel,
   keyLook,
   keyStick,
@@ -76,6 +78,20 @@ test('a stick press latches run until the stick comes back to center', () => {
   assert.ok(runLatch(on, false, 0.8))
   assert.ok(!runLatch(on, false, 0))
   assert.ok(!runLatch(on, true, 1))
+})
+
+test('crouchLatch toggles crouch and clears when running; holdLatch latches long holds when tapHold is enabled', () => {
+  assert.equal(crouchLatch(false, true, false), true)
+  assert.equal(crouchLatch(true, false, false), true)
+  assert.equal(crouchLatch(true, true, false), false)
+  assert.equal(crouchLatch(true, false, true), false, 'running stands the player up')
+  assert.deepEqual(defaults.bindings.crouch, ['KeyC', 'ControlLeft'])
+
+  assert.equal(holdLatch(false, true, true, true), true)
+  assert.equal(holdLatch(true, false, true, true), true)
+  assert.equal(holdLatch(true, true, true, true), false, 'tapping again cancels the latched hold')
+  assert.equal(holdLatch(true, false, false, true), false, 'clears when the hold finishes')
+  assert.equal(holdLatch(true, false, true, false), false, 'inactive when tapHold pref is off')
 })
 
 test('look respects sensitivity and invert-Y', () => {

@@ -118,15 +118,21 @@ export const HALL_LINE = -56
 export const offLimits = (p: Vec): boolean => inside(SQUADRON, p) && p.z < HALL_LINE
 export const inOffice = (p: Vec): boolean => inside(MAJORS_OFFICE, p)
 
-export const sees = (clock: number, at: Vec): boolean => {
+export const CROUCH_RANGE = 0.75
+
+export const sees = (clock: number, at: Vec, crouching = false): boolean => {
   const p = poseAt(clock)
-  return distance(p.at, at) <= AIRMAN.range && angleBetween(p.facing, angleTo(p.at, at)) <= AIRMAN.halfAngle && lineOfSight(p.at, at, squadronOccluders)
+  return (
+    distance(p.at, at) <= AIRMAN.range * (crouching ? CROUCH_RANGE : 1) &&
+    angleBetween(p.facing, angleTo(p.at, at)) <= AIRMAN.halfAngle &&
+    lineOfSight(p.at, at, squadronOccluders)
+  )
 }
 
 // Whether the airman would catch Wade at `at`: his flashlight on him where he has no business, or the screwdriver
 // heard from close enough.
-export const spotted = (clock: number, at: Vec, prying: boolean): boolean =>
-  offLimits(at) && (sees(clock, at) || (prying && distance(poseAt(clock).at, at) <= AIRMAN.hears))
+export const spotted = (clock: number, at: Vec, prying: boolean, crouching = false): boolean =>
+  offLimits(at) && (sees(clock, at, crouching) || (prying && distance(poseAt(clock).at, at) <= AIRMAN.hears))
 
 // --- The run ---
 
@@ -236,11 +242,11 @@ export type Step = Readonly<{ cabinet: Cabinet; send?: string }>
 
 // One frame after Wade's step: the clock, the getaway as he steps out of the office with everything back (seen if the
 // airman is still on his round), and whether the airman catches him.
-export const step = (c: Cabinet, pos: Vec, prying: boolean, dt: number): Step => {
+export const step = (c: Cabinet, pos: Vec, prying: boolean, dt: number, crouching = false): Step => {
   const clock = c.clock + dt
   if (c.phase === 'back' && !inOffice(pos)) return { cabinet: { ...c, clock }, send: onRounds(clock) ? 'goNow' : 'getOut' }
-  const by = spotted(clock, pos, prying)
-  const aware = Math.max(0, Math.min(1, c.aware + (by ? dt / FILL : -dt / DRAIN)))
+  const by = spotted(clock, pos, prying, crouching)
+  const aware = Math.max(0, Math.min(1, c.aware + (by ? dt / (crouching ? FILL * 1.5 : FILL) : -dt / DRAIN)))
   return { cabinet: { ...c, clock, aware, ...(aware >= 1 && by ? { caught: 0 } : {}) } }
 }
 

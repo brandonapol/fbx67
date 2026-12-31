@@ -158,8 +158,10 @@ export const poseAt = (w: Walker, clock: number): Pose => {
 const near = (b: Box): boolean => b.x + b.w / 2 > LAB[0] - 8 && b.x - b.w / 2 < LAB[1] + 8 && b.z + b.d / 2 > LAB[2] - 8 && b.z - b.d / 2 < LAB[3] + 8
 export const labOccluders: readonly Box[] = pieces.filter((p) => p.occludes && near(p.box)).map((p) => p.box)
 
-export const looks = (w: Walker, p: Pose, at: Vec): boolean =>
-  !p.away && distance(p.at, at) <= w.range && angleBetween(p.facing, angleTo(p.at, at)) <= w.halfAngle && lineOfSight(p.at, at, labOccluders)
+export const CROUCH_RANGE = 0.75
+
+export const looks = (w: Walker, p: Pose, at: Vec, crouching = false): boolean =>
+  !p.away && distance(p.at, at) <= w.range * (crouching ? CROUCH_RANGE : 1) && angleBetween(p.facing, angleTo(p.at, at)) <= w.halfAngle && lineOfSight(p.at, at, labOccluders)
 
 const inside = (r: Rect, p: Vec, pad = 0): boolean => p.x > r[0] + pad && p.x < r[1] - pad && p.z > r[2] + pad && p.z < r[3] - pad
 
@@ -168,11 +170,12 @@ export const COUNTER_LINE = 38.3
 export const offLimits = (way: Way, p: Vec): boolean => inside(LAB, p) && (way === 'key' || p.z > COUNTER_LINE)
 
 // Who would see Wade standing at `at` at `clock`, if anyone: only where he has no business being.
-export const spotter = (way: Way, clock: number, at: Vec): Walker | undefined =>
-  offLimits(way, at) ? WATCH[way].find((w) => looks(w, poseAt(w, clock), at)) : undefined
+export const spotter = (way: Way, clock: number, at: Vec, crouching = false): Walker | undefined =>
+  offLimits(way, at) ? WATCH[way].find((w) => looks(w, poseAt(w, clock), at, crouching)) : undefined
 
 // Who looks at where Wade stands, his business there or not: the stealth eye reads it.
-export const watching = (way: Way, clock: number, at: Vec): Walker | undefined => WATCH[way].find((w) => looks(w, poseAt(w, clock), at))
+export const watching = (way: Way, clock: number, at: Vec, crouching = false): Walker | undefined =>
+  WATCH[way].find((w) => looks(w, poseAt(w, clock), at, crouching))
 
 // --- The run ---
 
@@ -239,15 +242,22 @@ export const searchTime = (lab: Lab): number => (lab.method ? SEARCH_TIME[lab.me
 // it with the prints), and whether anyone sees him.
 export type Step = Readonly<{ lab: Lab; send?: string }>
 
-export const step = (lab: Lab, pos: Vec, facing: number, holding: Readonly<{ id: string; progress: number }> | undefined, dt: number): Step => {
+export const step = (
+  lab: Lab,
+  pos: Vec,
+  facing: number,
+  holding: Readonly<{ id: string; progress: number }> | undefined,
+  dt: number,
+  crouching = false,
+): Step => {
   const clock = lab.clock + dt
   const searched = holding?.id === DRAWERS.id ? holding.progress : lab.searched
   if (lab.phase === 'in' && inside(RECORDS, pos, 0.4)) {
     return { lab: { ...lab, clock, phase: 'drawers', checkpoint: { at: pos, facing, clock, phase: 'drawers' } }, send: WAY_NOTE[lab.way] }
   }
   if (lab.found && lab.method && !inside(RECORDS, pos, -0.4)) return { lab: { ...lab, clock }, send: lab.method }
-  const by = spotter(lab.way, clock, pos)
-  const aware = Math.max(0, Math.min(1, lab.aware + (by ? dt / FILL : -dt / DRAIN)))
+  const by = spotter(lab.way, clock, pos, crouching)
+  const aware = Math.max(0, Math.min(1, lab.aware + (by ? dt / (crouching ? FILL * 1.5 : FILL) : -dt / DRAIN)))
   return { lab: { ...lab, clock, searched, aware, ...(aware >= 1 && by ? { caught: 0, by: by.id } : {}) } }
 }
 

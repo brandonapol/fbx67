@@ -8,14 +8,14 @@ import type { Game } from './prologue.ts'
 import { READ_LETTER, available, canRead, canWarmHands, inWorld, interact, press, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { starts } from '../smoke/starts.ts'
-import { DIG_SPOTS, DIG_TIME, DRIFTS, JAKE_SPOT, LETTER_TITLE, READ_TIME, SPAWN, WARM_HANDS, WARM_PROMPT, campFooting, groundAt, letterLine } from './owensCamp.ts'
+import { DIG_HOLD, DIG_SPOTS, DIG_TIME, DRIFTS, JAKE_SPOT, LETTER_TITLE, READ_HOLD, READ_TIME, SPAWN, WARM_HANDS, WARM_HOLD, WARM_PROMPT, WAYS, campFooting, groundAt, letterLine, spotProgress } from './owensCamp.ts'
 import type { Ground } from './lucyFooting.ts'
 import { footing } from './lucyFooting.ts'
 import { JOG, WALK } from './prologue.ts'
 import type { Vec } from './world.ts'
 import { length, vec } from './world.ts'
 import { HANDS_IN_PARKA } from './lucyAid.ts'
-import { backToJake, digOut, goDig } from './digBot.ts'
+import { backToJake, digOut, goDig, walkTo } from './digBot.ts'
 import { engineSenders, walk } from './notesRatchet.ts'
 
 // Lucy's dig played in the engine (owensCamp.ts, #139), headless, against the text build's `--choices` paths: for each
@@ -107,8 +107,8 @@ test('her white fingers warmed inside her parka: a minute of light, mitts on, an
   assert.equal(canWarmHands(g), true)
   let cur = interact(g)
   assert.equal(cur.holding?.id, WARM_HANDS, 'the held interact warms her hands before it reads the letter')
-  assert.equal(cur.holding?.time, HANDS_IN_PARKA)
-  for (let t = 0; t < HANDS_IN_PARKA + 0.1; t += DT) cur = tick(cur, { ...still, hold: true }, DT)
+  assert.equal(cur.holding?.time, WARM_HOLD)
+  for (let t = 0; t < WARM_HOLD + 0.1; t += DT) cur = tick(cur, { ...still, hold: true }, DT)
   assert.equal(cur.holding, undefined)
   assert.equal(cur.dig?.body.hands, 'fine')
   assert.equal(cur.dig?.body.bare, 0, 'mitts on: her hands inside her parka')
@@ -203,4 +203,38 @@ test("the ratchet counts the camp's dig as the sender of all three lucysDig note
   assert.deepEqual([...new Set(senders.map((s) => s.key))].sort(), ['lucysDig:cache', 'lucysDig:marker', 'lucysDig:stove'])
   senders.forEach((s) => assert.equal(s.space, 'owensCamp'))
   assert.ok(DIG_SPOTS.length === 3)
+})
+
+test('winter camp holds are trimmed in wall-clock time while preserving full survival cost and partial dig progress across releases', () => {
+  const g = startFrom(`#path=${pathFor('stove').join(',')}`, '')
+  // Walk to the stove spot.
+  const atStove = [vec(0.5, 4.0), ...WAYS.stove].reduce((cur, p) => walkTo(cur, p), g)
+  const facing = tick(atStove, { ...still, view: Math.atan2(DIG_SPOTS[0]!.x - atStove.pos.x, DIG_SPOTS[0]!.z - atStove.pos.z) }, DT)
+  const started = interact(facing)
+  assert.equal(started.holding?.id, 'stove')
+  assert.equal(started.holding?.time, DIG_HOLD, 'wall-clock hold is trimmed from 30 s to DIG_HOLD')
+  // Hold for half of DIG_HOLD, then release E.
+  let mid = started
+  for (let t = 0; t < DIG_HOLD / 2; t += DT) mid = tick(mid, { ...still, hold: true }, DT)
+  const released = tick(mid, still, DT)
+  assert.equal(released.holding, undefined)
+  assert.ok(spotProgress(released.dig!, 'stove') > 0.45 && spotProgress(released.dig!, 'stove') < 0.6, 'partial dig progress saved on release')
+  // Resume digging: starts from saved progress and finishes in roughly the remaining half of DIG_HOLD.
+  let resumed = interact(released)
+  assert.ok(resumed.holding!.progress > DIG_HOLD * 0.45, 'resumes from saved progress')
+  let ticks = 0
+  while (resumed.holding && ticks < 200) {
+    resumed = tick(resumed, { ...still, hold: true }, DT)
+    ticks++
+  }
+  assert.equal(resumed.story.scene, 'a3_found')
+  assert.ok(ticks * DT < DIG_HOLD * 0.65, `finished in ${(ticks * DT).toFixed(2)} s remaining`)
+  assert.ok(resumed.dig!.played - facing.dig!.played >= DIG_TIME - 1, 'in-world survival clock still advances full DIG_TIME')
+  // Reading the letter also uses trimmed READ_HOLD while advancing READ_TIME on the survival clock.
+  const readStart = interact(g)
+  assert.equal(readStart.holding?.time, READ_HOLD)
+  let readCur = readStart
+  for (let t = 0; t < READ_HOLD + 0.1; t += DT) readCur = tick(readCur, { ...still, hold: true }, DT)
+  assert.equal(readCur.panel?.title, LETTER_TITLE)
+  assert.ok(readCur.dig!.played >= READ_TIME - 1)
 })

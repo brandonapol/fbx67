@@ -171,9 +171,10 @@ export type Motion = 'system' | 'on' | 'off'
 // contrast swaps the winter cold's pale screen effects for words (survivalPlay.ts, tells); nothing else reads it yet.
 // cone keeps Curly's sight cone on the ground at the survey camp, for players who want the watcher's view drawn.
 // help keeps the bottom controls hint permanently visible instead of auto-fading after movement and interaction.
-export type Prefs = Readonly<{ text: TextSize; motion: Motion; contrast: boolean; cone: boolean; help: boolean }>
+// tapHold lets players tap interact once to latch held actions instead of holding the key continuously.
+export type Prefs = Readonly<{ text: TextSize; motion: Motion; contrast: boolean; cone: boolean; help: boolean; tapHold: boolean }>
 
-export const defaultPrefs: Prefs = { text: 'normal', motion: 'system', contrast: false, cone: false, help: false }
+export const defaultPrefs: Prefs = { text: 'normal', motion: 'system', contrast: false, cone: false, help: false, tapHold: false }
 
 export const parsePrefs = (raw: string | null): Prefs => {
   try {
@@ -184,6 +185,7 @@ export const parsePrefs = (raw: string | null): Prefs => {
       contrast: p.contrast === true,
       cone: p.cone === true,
       help: p.help === true,
+      tapHold: p.tapHold === true,
     }
   } catch {
     return defaultPrefs

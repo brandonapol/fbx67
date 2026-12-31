@@ -147,11 +147,12 @@ test('prefs round-trip and fall back to the defaults on anything else', () => {
   assert.deepEqual(parsePrefs(null), defaultPrefs)
   assert.deepEqual(parsePrefs('not json'), defaultPrefs)
   assert.deepEqual(parsePrefs('{"text":"huge","motion":"sometimes"}'), defaultPrefs)
-  const p = { text: 'large', motion: 'on', contrast: true, cone: true, help: true } as const
+  const p = { text: 'large', motion: 'on', contrast: true, cone: true, help: true, tapHold: true } as const
   assert.deepEqual(parsePrefs(JSON.stringify(p)), p)
   assert.equal(parsePrefs('{"cone":"yes"}').cone, false, 'the sight cone is off unless set')
   assert.equal(parsePrefs('{"text":"large","motion":"on","cone":true}').contrast, false, 'prefs saved before high contrast keep the rest')
   assert.equal(parsePrefs('{"text":"large","motion":"on","cone":true}').help, false, 'prefs saved before always-show controls default to auto-fade')
+  assert.equal(parsePrefs('{"text":"large","motion":"on","cone":true}').tapHold, false, 'prefs saved before tap-to-hold default to false')
   assert.equal(reduced(defaultPrefs, true), true)
   assert.equal(reduced(defaultPrefs, false), false)
   assert.equal(reduced({ ...defaultPrefs, motion: 'off' }, true), false)

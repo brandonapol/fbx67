@@ -29,9 +29,11 @@ import {
   STORAGE_KEY,
   TOUCH_RATE,
   actionFor,
+  crouchLatch,
   glyph,
   held,
   help,
+  holdLatch,
   keyLook,
   keyStick,
   look,
@@ -161,6 +163,8 @@ const live: {
   promptKey?: string
   pad: readonly boolean[]
   run: boolean
+  crouch: boolean
+  holdLatched: boolean
   stick?: Drag
   orbit?: Drag & Readonly<{ moved: boolean }>
   turn: { x: number; y: number }
@@ -196,6 +200,8 @@ const live: {
   touchHold: false,
   pad: [],
   run: false,
+  crouch: false,
+  holdLatched: false,
   turn: { x: 0, y: 0 },
   pace: 1,
   screen: firstShown,
@@ -268,6 +274,10 @@ const here = (): Visit => ({ game: live.g, talk: live.talk, clock: live.now, see
 // the way.
 const interactNow = (): void => {
   if (live.help) live.help = helpActivity(live.help, false, true, live.now)
+  if (live.prefs.tapHold && live.holdLatched && live.g.holding) {
+    live.holdLatched = false
+    return
+  }
   const v = here()
   const bar = barOffer(v)
   if (bar) {
@@ -282,6 +292,7 @@ const interactNow = (): void => {
   }
   live.log = metAt(live.log, live.g, focus(live.g)?.id)
   act(interact)
+  if (live.prefs.tapHold && live.g.holding) live.holdLatched = true
 }
 
 // Every change to the game goes through here or the tick, so the barfight's checkpoint follows it.
@@ -467,7 +478,7 @@ const renderHud = (g: Game): void => {
     const hold = f.hold !== undefined
     const key = glyph(live.device, live.controls)
     const text = target ? label(g, target) : passer ? ASK_PROMPT : f.id === WARM_HANDS ? WARM_PROMPT : f.id === READ_LETTER ? `Read ${LETTER_TITLE}, mitts off` : 'Light a cigarette'
-    const said = hold ? `Hold: ${text}` : text
+    const said = hold ? `${live.prefs.tapHold ? 'Tap' : 'Hold'}: ${text}` : text
     const id = `${f.id}|${key}|${said}`
     if (live.promptKey !== id) {
       live.promptKey = id
@@ -534,6 +545,7 @@ const padFrame = (pad: Pad | undefined): void => {
     return
   }
   if (pressedNow(prev, now, PAD.a)) interactNow()
+  if (pressedNow(prev, now, PAD.b)) live.crouch = crouchLatch(live.crouch, true, false)
 }
 
 const longest = (sticks: readonly Stick[]): Stick =>
@@ -556,11 +568,15 @@ const input = (pad: Pad | undefined, dt: number): Readonly<{ input: Input; look:
   const turnKeys = keyLook(keys, c.bindings)
   const keyTurn = look(turnKeys.x * dt, turnKeys.y * dt, { ...c, invertY: false }, KEY_RATE)
   live.turn = { x: 0, y: 0 }
+  const running = held(keys, c.bindings, 'run') || live.run
+  if (running) live.crouch = false
+  live.holdLatched = holdLatch(live.holdLatched, false, live.g.holding !== undefined, live.prefs.tapHold)
   return {
     input: {
       dir,
-      hold: held(keys, c.bindings, 'interact') || live.touchHold || !!pad?.buttons[PAD.a],
-      run: held(keys, c.bindings, 'run') || live.run,
+      hold: held(keys, c.bindings, 'interact') || live.touchHold || !!pad?.buttons[PAD.a] || live.holdLatched,
+      run: running,
+      crouch: live.crouch,
       limit: towards ? distance(towards, live.g.pos) : undefined,
       view: live.rig.yaw,
     },
@@ -617,6 +633,10 @@ window.addEventListener('keydown', (e) => {
   if (actionFor(live.controls.bindings, e.code) === 'interact') {
     e.preventDefault()
     interactNow()
+  }
+  if (actionFor(live.controls.bindings, e.code) === 'crouch') {
+    e.preventDefault()
+    live.crouch = crouchLatch(live.crouch, true, false)
   }
 })
 window.addEventListener('keyup', (e) => live.keys.delete(e.code))
@@ -743,6 +763,8 @@ const begin = (g: Game, log: Log): void => {
   live.shove = undefined
   live.log = log
   live.target = undefined
+  live.crouch = false
+  live.holdLatched = false
   live.objective = undefined
   live.help = undefined
   live.saved = undefined
@@ -860,7 +882,8 @@ view.app.on('update', (dtRaw: number) => {
   const calm = access()
   const cold = coldOf(g, calm)
   const sway = bob(g.t, length(g.vel), topSpeed(frame.input, isIndoors(g)), calm.reduced) + shiverAt(g.t, cold)
-  const next = follow(live.rig, spaces[g.space], g.pos, g.facing, g.panel ? { yaw: 0, pitch: 0 } : frame.look, dt, sway, playerBody(g).eye + footY(g), heldBehind(g), cameraOptions(g))
+  const crouchDrop = g.crouching ? 0.35 : 0
+  const next = follow(live.rig, spaces[g.space], g.pos, g.facing, g.panel ? { yaw: 0, pitch: 0 } : frame.look, dt, sway, playerBody(g).eye - crouchDrop + footY(g), heldBehind(g), cameraOptions(g))
   live.rig = next.rig
   view.sync(g, dt, next.pose, cold)
   audio.sync(g, dt)
