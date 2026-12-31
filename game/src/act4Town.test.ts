@@ -191,10 +191,15 @@ const playAct4Branch = (offerNote: 'take' | 'refuse' | 'fake', testifyNote: 'tes
   g = press(g, 'note:continue')
   assert.deepEqual(g.story, textBuild(g), 'a4_jake parity')
 
-  // Step through the ice-jam scenes (on story backdrop in this PR) until a4_testify.
+  // Step through the ice-jam scenes in iceJam until a4_testify.
   for (let n = 0; g.story.scene !== 'a4_testify'; n++) {
     assert.ok(n < 20, `stuck before a4_testify at ${g.story.scene}`)
-    assert.equal(g.space, 'story')
+    assert.equal(g.space, 'iceJam')
+    if (!g.panel) {
+      const spot = available(g)[0]
+      assert.ok(spot, `interactable available at ${g.story.scene}`)
+      g = interact(approach(g, spot))
+    }
     assert.ok(g.panel?.buttons[0], `panel open at ${g.story.scene}`)
     g = press(g, g.panel.buttons[0].id)
   }
