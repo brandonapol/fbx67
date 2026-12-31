@@ -247,6 +247,14 @@ committed target frames (`docs/art/targets/*.webp`, zero third-party imagery). S
 [`docs/design/genie4-prototypes.md`](../design/genie4-prototypes.md) for the full seed matrix, camera/luma evaluation
 checklist, and handoff tables for #113, #188, and #222 (tracked in #462).
 
+## Motion and atmosphere references (Veo)
+
+Shaders, particles, fog, and lighting in the engine build (#138, #185, #222, #471) use 5–8 s Google Veo
+image-to-video reference clips seeded strictly from [`targets/*.webp`](targets/). The shot specs, validation checks,
+and PlayCanvas parameter extraction table live in [`docs/design/veo-motion-refs.md`](../design/veo-motion-refs.md)
+(#464). Clips are reference-only (never shipped as game assets or committed as raw MP4s); every executed run is logged
+in [`assets.md`](assets.md).
+
 ## Follow-ups
 
 - Switch `game/tools/characters.ts` to meshopt (measured above: about 26% off each character, 30% off each clip).
