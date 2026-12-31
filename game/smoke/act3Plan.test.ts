@@ -59,23 +59,20 @@ const act = (g: Game, s: Step): Game => {
   return tick(g, still, DT)
 }
 
-type Played = Readonly<{ end: Game; beats: readonly Game[]; names: readonly string[] }>
+type Beat = Readonly<{ name: string; game: Game }>
+type Played = Readonly<{ end: Game; beats: readonly Beat[] }>
 
 const playTo = (path: string, to: string): Played => {
-  const beats: Game[] = []
-  const names: string[] = []
+  const beats: Beat[] = []
   let g = startFrom(`#path=${path}`, '')
   let before: Game | undefined
   for (let n = 0; g.story.scene !== to; n++) {
     if (n > 2000) throw new Error(`stuck at ${g.story.scene} in ${g.space} at ${g.pos.x.toFixed(2)},${g.pos.z.toFixed(2)}`)
-    if (isBeat(before, g)) {
-      beats.push(g)
-      names.push(beatName(before, g))
-    }
+    if (isBeat(before, g)) beats.push({ name: beatName(before, g), game: g })
     before = g
     g = act(g, nextStep(g))
   }
-  return { end: g, beats, names }
+  return { end: g, beats }
 }
 
 const played = (): Played => playTo(ACT3_PATH, ACT4_FIRST)
@@ -98,9 +95,9 @@ test('Act 3 plays from its start to Act 4’s first scene, every choice the firs
 })
 
 test('each Act 3 beat is a place on the path, and each has a pose in the space it plays in', () => {
-  const { beats, names } = played()
-  assert.deepEqual(names, act3Beats)
-  beats.forEach((b) => assert.equal(poses[poseFor[b.space]!]?.space, b.space, `${b.story.scene} in ${b.space}`))
+  const { beats } = played()
+  assert.deepEqual(beats.map((b) => b.name), act3Beats)
+  beats.forEach((b) => assert.equal(poses[poseFor[b.game.space]!]?.space, b.game.space, `${b.name} in ${b.game.space}`))
 })
 
 test('every Act 3 space has a pose, so the run can sample it and take its frame', () => {
@@ -111,6 +108,6 @@ test('every beat’s frame in each band is in that band, the heat the probe sets
   const { beats } = played()
   const want = { '': 'clear', _dusk: 'dusk', _night: 'night' } as const
   beats.forEach((b) =>
-    bands.forEach((band) => assert.equal(weather({ ...b.story, heat: band.heat }), want[band.suffix], `${b.story.scene}${band.suffix}`)),
+    bands.forEach((band) => assert.equal(weather({ ...b.game.story, heat: band.heat }), want[band.suffix], `${b.name}${band.suffix}`)),
   )
 })

@@ -120,7 +120,7 @@ Object.entries(standings).forEach(([standing, rash]) =>
         assert.deepEqual(end.story, textAt(want))
         assert.equal(end.story.scene, 'a3_joan')
         assert.equal(end.story.afterConfession, answer)
-        assert.equal(end.space, 'story')
+        assert.equal(end.space, 'hospital')
         assert.equal(end.home?.hand, 'joan', 'the letter view opens')
       }),
     )

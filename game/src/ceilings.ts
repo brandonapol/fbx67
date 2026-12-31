@@ -168,6 +168,15 @@ export const ceilings: Readonly<Partial<Record<SpaceId, readonly Ceiling[]>>> = 
   ],
   kitchen: [kitchenCeiling],
   winterKitchen: [kitchenCeiling],
+  hospital: [
+    flat(12, 9, 3.0, '#969186', 0.9, {
+      color: '#7a766c',
+      spacing: 3.0,
+      width: 0.14,
+      depth: 0.1,
+      along: 'z',
+    }),
+  ],
   post: [
     flat(7, 6, 3.0, '#7d7b70', 0.88, {
       color: '#5c5a50',

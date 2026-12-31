@@ -105,7 +105,7 @@ test('handing over the line opens the close-up on the two braids and sends goIns
 
   const after = press(shown, 'note:goInside')
   assert.equal(after.story.scene, 'a3_eli')
-  assert.equal(after.space, 'story')
+  assert.equal(after.space, 'hospitalLot')
   assert.equal(after.look, undefined)
   assert.deepEqual(after.story, textBuild(after), 'parity with node src/cli.ts --choices <path>')
 })

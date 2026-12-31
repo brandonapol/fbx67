@@ -124,6 +124,11 @@ export const poses: Readonly<Record<string, Pose>> = {
   lineMatch: { space: 'curlysHangar', pos: vec(0.1, -1.6), facing: Math.PI, t: 0, shot: LINE_MATCH_SHOT },
   lineMatch_dusk: { space: 'curlysHangar', pos: vec(0.1, -1.6), facing: Math.PI, t: 0, shot: LINE_MATCH_SHOT, heat: 2 },
   lineMatch_night: { space: 'curlysHangar', pos: vec(0.1, -1.6), facing: Math.PI, t: 0, shot: LINE_MATCH_SHOT, heat: 4 },
+  // St. Joseph's ward in winter: Wade in from the door, Eli by the beds, Joan at the desk with Mama's letter.
+  hospital: { space: 'hospital', pos: vec(0, 3.0), facing: Math.PI, t: 0, shot: { eye: [-2.6, 2.4, 3.8], at: [1.4, 0.9, -1.8] } },
+  // St. Joseph's parking lot at forty below: Wade outside the door smoking one-handed, Eli ahead under the lot lamp,
+  // parked cars plugged in along the lot.
+  hospitalLot: { space: 'hospitalLot', pos: vec(0, -4.5), facing: 0, t: 0, shot: { eye: [-3.5, 2.4, -6.2], at: [2.2, 1.0, 0.8] } },
   street: { space: 'street', pos: vec(12, 61.6), facing: Math.PI / 2, t: 0, shot: { eye: [9.5, 2.0, 63.2], at: [17.5, 1.1, 59.6] } },
   // The land office after hours: the dark room from over the back wall, her desk, the counter and the streetlight in the
   // front window; and the sign-out book open on the counter, as she reads it.
