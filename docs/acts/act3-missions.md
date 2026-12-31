@@ -41,7 +41,8 @@ declares whether it works one-handed; climbing, driving a stick shift and shooti
 night's play over them is `game/src/survivalPlay.ts` (section 2): where Lucy is, the tasks and how long they take, the
 order's gate, sweat that makes her wet, the fire, the checkpoints, and what the cold looks like (breath, white fingers,
 a slower walk, frost at the edge of the screen; reduced motion stills the breath and the shiver, high contrast trades
-the frost haze for words). The game loop plays it (`prologue.ts`, the `night` field); drawing the tells is #185. The numbers in `survival.ts` and `survivalPlay.ts`
+the frost haze for words). The game loop plays it (`prologue.ts`, the `night` field), and `game/src/coldView.ts` draws
+the tells over the dig, the night and the ski search. The numbers in `survival.ts` and `survivalPlay.ts`
 other than the clock rate are their own tuning. Hands held to a burning fire warm back: the bare-handed count starts
 again there, which is how *fire first* keeps Lucy's fingers and *Jake first* does not.
 
@@ -172,9 +173,9 @@ hillside of black spruce forty minutes out from the camp. Playing Lucy.
      to the end of the task under way. The run takes every first choice (fire first, smoke). The browser run waits on
      the night through the probe's `advance`, since under a panel the page draws one tick a frame. The steady player
      banks the fire before it signals, so the signal prompt keeps the night's tasks under the three signals.
-  5. Still to do, the view (issue #185): draw `tells(body, wet, access)` with `access.reduced` from `frontEnd.ts`'s
-     `reduced`. High contrast needs a preference that does not exist yet: whether it is a game-wide option is the
-     owner's call.
+  5. The view (`coldView.ts`, issue #185) draws `tells(body, wet, access)`: `access.reduced` is `frontEnd.ts`'s
+     `reduced`, `access.contrast` the settings panel's high contrast. So far high contrast changes only the cold;
+     whether it grows into a game-wide option is the owner's call.
 - **Tests.** `game/src/act3Play.test.ts` plays the crash from a path start at `a3_crash` and from `a3_found`'s note,
   then every order with every signal through the wired game, and checks the story lands where `sendMission` and the
   `--choices` path do, with the same notes one per menu; `game/src/engineOut.test.ts` covers the crash's beats, fade,

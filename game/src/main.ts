@@ -48,6 +48,8 @@ import {
 } from './input.ts'
 import { mountPrefs, mountSettings } from './settings.ts'
 import { mountStealth } from './stealthView.ts'
+import { coldOf, mountCold, overlayOf, shiverAt } from './coldView.ts'
+import type { Access } from './survivalPlay.ts'
 import type { Log, Objective, Prefs, Screen } from './frontEnd.ts'
 import {
   JOURNAL_KEY,
@@ -202,6 +204,8 @@ const applyPrefs = (): void => {
   view.cone(live.prefs.cone)
 }
 const syncStealth = mountStealth()
+const syncCold = mountCold()
+const access = (): Access => ({ reduced: reduced(live.prefs, reducedMotion.matches), contrast: live.prefs.contrast })
 applyPrefs()
 mountPrefs(
   () => live.prefs,
@@ -758,6 +762,7 @@ const offGame = (dt: number): void => {
   const next = follow(live.rig, spaces[g.space], g.pos, g.facing, { yaw: turn, pitch: 0 }, dt, 0, playerBody(g).eye + footY(g), undefined)
   live.rig = next.rig
   view.sync(g, dt, next.pose)
+  syncCold(overlayOf(g, access()))
 }
 
 drawFront()
@@ -797,15 +802,18 @@ view.app.on('update', (dtRaw: number) => {
   more(live.pace - 1)
   placeRig(live.g)
   const g = live.g
-  const sway = bob(g.t, length(g.vel), topSpeed(frame.input, spaces[g.space].interior), reduced(live.prefs, reducedMotion.matches))
+  const calm = access()
+  const cold = coldOf(g, calm)
+  const sway = bob(g.t, length(g.vel), topSpeed(frame.input, spaces[g.space].interior), calm.reduced) + shiverAt(g.t, cold)
   const next = follow(live.rig, spaces[g.space], g.pos, g.facing, g.panel ? { yaw: 0, pitch: 0 } : frame.look, dt, sway, playerBody(g).eye + footY(g), heldBehind(g))
   live.rig = next.rig
-  view.sync(g, dt, next.pose)
+  view.sync(g, dt, next.pose, cold)
   audio.sync(g, dt)
   // The guitar in the hotel bar covers the room's voices by how well it is played (mixer.ts, coverGain).
   audio.setCover(cover(g.bar))
   renderHud(g)
   syncStealth(g)
+  syncCold(overlayOf(g, calm))
   syncSigns(g, view.screenAt)
   const seen = seenAt(live.log.seen, g)
   if (seen !== live.log.seen) live.log = { ...live.log, seen }

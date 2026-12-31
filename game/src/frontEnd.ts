@@ -168,10 +168,11 @@ export type TextSize = 'normal' | 'large'
 // Reduced motion follows the system unless the player sets it.
 export type Motion = 'system' | 'on' | 'off'
 
+// contrast swaps the winter cold's pale screen effects for words (survivalPlay.ts, tells); nothing else reads it yet.
 // cone keeps Curly's sight cone on the ground at the survey camp, for players who want the watcher's view drawn.
-export type Prefs = Readonly<{ text: TextSize; motion: Motion; cone: boolean }>
+export type Prefs = Readonly<{ text: TextSize; motion: Motion; contrast: boolean; cone: boolean }>
 
-export const defaultPrefs: Prefs = { text: 'normal', motion: 'system', cone: false }
+export const defaultPrefs: Prefs = { text: 'normal', motion: 'system', contrast: false, cone: false }
 
 export const parsePrefs = (raw: string | null): Prefs => {
   try {
@@ -179,6 +180,7 @@ export const parsePrefs = (raw: string | null): Prefs => {
     return {
       text: p.text === 'large' ? 'large' : 'normal',
       motion: p.motion === 'on' || p.motion === 'off' ? p.motion : 'system',
+      contrast: p.contrast === true,
       cone: p.cone === true,
     }
   } catch {
