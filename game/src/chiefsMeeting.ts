@@ -1,5 +1,6 @@
 import type { State } from '../../text-game/src/types.ts'
 import { menu } from '../../text-game/src/story.ts'
+import { castFor } from './cast.ts'
 import type { Activity } from './cast.ts'
 import type { Figure, Prop, Space } from './levels.ts'
 import type { Interactable, Vec } from './world.ts'
@@ -134,17 +135,18 @@ export const people: readonly Person[] = [
 
 export const present = (p: Person, s: State): boolean => !p.meetingOnly || meeting(s)
 
-const figures: readonly Figure[] = people.map((p) => ({
-  id: p.id,
-  at: p.at,
-  facing: p.facing,
-  coat: p.coat,
-  skin: p.skin,
-  hair: p.hair,
-  height: p.height,
-  activity: p.activity,
-  ...(p.meetingOnly ? { when: (s: State) => present(p, s) } : {}),
-}))
+const figures: readonly Figure[] = people.map((p) => {
+  const cast = castFor(p.id)
+  const base = {
+    id: p.id,
+    at: p.at,
+    facing: p.facing,
+    height: p.height,
+    activity: p.activity,
+    ...(p.meetingOnly ? { when: (s: State) => present(p, s) } : {}),
+  }
+  return cast ? { ...base, cast } : { ...base, coat: p.coat, skin: p.skin, hair: p.hair }
+})
 
 const wall = (x: number, z: number, w: number, d: number, color: string): Prop => ({ box: { x, z, w, d }, h: 3.0, color, solid: true, occludes: true })
 const on = (x: number, z: number, w: number, d: number, y: number, h: number, color: string, shape?: 'cylinder'): Prop => ({
