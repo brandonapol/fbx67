@@ -129,7 +129,7 @@ test('Act 2 plays from its start to Act 3’s first scene, a frame per beat in e
         const name = beatName(before, g)
         beats.push(name)
         console.log(`  beat ${name} in ${g.space}: ${((Date.now() - started) / 1000).toFixed(0)} s in`)
-        for (const b of bands) await run.capture(page, `${name}${b.suffix}`, poseFor[g.space as keyof typeof poseFor]!, b.heat)
+        await run.captureBands(page, name, poseFor[g.space as keyof typeof poseFor]!, bands)
       }
       before = g
       const step = nextStep(g)
@@ -163,7 +163,7 @@ test('every Act 2 space renders from the Act 2 start, a frame in each band', { t
       await page.evaluate(() => (window as any).__prologue.record(true))
       await frames(page, VISIT_FRAMES)
       await page.evaluate(() => (window as any).__prologue.record(false))
-      for (const b of bands) await run.capture(page, `${space}${b.suffix}`, pose, b.heat)
+      await run.captureBands(page, space, pose, bands)
     }
     assert.deepEqual(errors, [])
   } finally {

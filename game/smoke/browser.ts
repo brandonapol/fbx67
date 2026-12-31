@@ -35,9 +35,12 @@ export type Run = Readonly<{
   report: string
 }>
 
+export type Band = Readonly<{ suffix: string; heat: number }>
+
 export type Smoke = Readonly<{
   open: (path?: string) => Promise<Opened>
   capture: (p: Page, name: string, pose: string, heat?: number) => Promise<void>
+  captureBands: (p: Page, name: string, pose: string, bands: readonly Band[]) => Promise<void>
   collect: (p: Page) => Promise<void>
   publish: () => readonly string[]
   failedFrames: () => readonly string[]
@@ -111,6 +114,34 @@ export const smoke = (run: Run): Smoke => {
     await p.evaluate(() => (window as any).__prologue.release())
   }
 
+  // Captures every moral-weather band of a beat without releasing the pose or ticking the game between bands (#576),
+  // so a timed transition (such as Mama's letter finishing at a3_hangar) cannot change spaces mid-capture.
+  const captureBands = async (p: Page, name: string, pose: string, bands: readonly Band[]): Promise<void> => {
+    let prevPace: number | undefined
+    try {
+      for (const [i, b] of bands.entries()) {
+        const frameName = `${name}${b.suffix}`
+        const prev = await p.evaluate(
+          ([n, at, h, freeze]) => {
+            const pro = (window as any).__prologue
+            const was = freeze ? (pro.pace(0) as number) : undefined
+            return Promise.resolve(pro.capture(n, at, h)).then(() => was)
+          },
+          [frameName, pose, b.heat, i === 0] as const,
+        )
+        if (i === 0) prevPace = prev
+        checked.push(checkFrame(dirs, frameName, await p.screenshot({ timeout: 120000 })))
+      }
+    } finally {
+      await p.evaluate((was) => {
+        const pro = (window as any).__prologue
+        return Promise.resolve(pro.release()).then(() => {
+          if (typeof was === 'number') pro.pace(was)
+        })
+      }, prevPace ?? null)
+    }
+  }
+
   const collect = async (p: Page): Promise<void> => {
     const got = (await p.evaluate(() => (window as any).__prologue?.samples?.()).catch(() => undefined)) as Sample[] | undefined
     samples.push(...(got ?? []))
@@ -130,7 +161,7 @@ export const smoke = (run: Run): Smoke => {
 
   const failedFrames = (): readonly string[] => checked.filter((f) => f.verdict === 'changed' || f.verdict === 'missing').map((f) => f.name)
 
-  return { open, capture, collect, publish, failedFrames, reportDir: report }
+  return { open, capture, captureBands, collect, publish, failedFrames, reportDir: report }
 }
 
 export const game = (p: Page) => p.evaluate(() => (window as any).__prologue.game())

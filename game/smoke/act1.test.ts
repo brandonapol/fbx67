@@ -128,9 +128,9 @@ test('Act 1 plays from its path to Act 2’s first scene, a frame per beat in ea
       if (beat) {
         beats.push(g.story.scene)
         console.log(`  beat ${g.story.scene} in ${g.space}: ${((Date.now() - started) / 1000).toFixed(0)} s in`)
-        for (const b of bands) await run.capture(page, `${g.story.scene}${b.suffix}`, poseFor[g.space as keyof typeof poseFor]!, b.heat)
+        await run.captureBands(page, g.story.scene, poseFor[g.space as keyof typeof poseFor]!, bands)
         if (g.story.scene === PEAK.scene) {
-          for (const b of bands) await run.capture(page, `${PEAK.frame}${b.suffix}`, PEAK.pose, b.heat)
+          await run.captureBands(page, PEAK.frame, PEAK.pose, bands)
           await page.evaluate(([m, n]) => (window as any).__prologue.sampleMoment(m, n), [PEAK.moment, PEAK_FRAMES] as const)
         }
       }

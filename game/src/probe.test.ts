@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import type { AnimLayerLike } from './probe.ts'
 import { freezeAnims, installProbe, posed, poses } from './probe.ts'
 import { centerOf, spaces } from './levels.ts'
-import { playerMotion, start } from './prologue.ts'
+import { playerMotion, press, start, still, tick } from './prologue.ts'
+import { replay } from '../../text-game/src/engine.ts'
+import { ACT2_PATH } from '../smoke/act2Plan.ts'
+import { stepAtPace } from './pace.ts'
 import { clipFor } from './cast.ts'
 import type { Placed } from './camera.ts'
 import { ARM, place, rigFor } from './camera.ts'
@@ -235,4 +238,67 @@ test('capture waits for view.ready() before rendering its settled frames so asyn
   while (!captured) await step()
   await pending
   assert.ok(framesAfterReady >= 2, `expected at least 2 frames after ready() settled, got ${framesAfterReady}`)
+})
+
+test('holding capture across bands at a3_hangar freezes Mama’s letter in its space until release (#576)', async () => {
+  const { app, view, emit } = page()
+  const path = ACT2_PATH.split(',').map(Number)
+  while (replay(path).at(-1)!.scene !== 'a3_curly') path.push(1)
+  const writing = press(startFrom(`#path=${path.join(',')}`, ''), 'note:continue')
+  assert.equal(writing.story.scene, 'a3_hangar')
+  assert.equal(writing.space, 'hospital')
+  assert.ok(writing.home?.writing)
+
+  const state: { g: Game; camera: Placed; pace: number } = {
+    g: writing,
+    camera: { rig: rigFor(0, ARM.interior), key: 'hospital|0' },
+    pace: 4,
+  }
+  installProbe(view, {
+    get: () => state.g,
+    set: (g) => {
+      state.g = g
+    },
+    camera: {
+      get: () => state.camera,
+      set: (c) => {
+        state.camera = c as Placed
+      },
+    },
+  })
+  const frame = (): void => {
+    emit('frameupdate')
+    const dt = 0.1 * app.timeScale
+    state.g = stepAtPace(state.g, state.pace, (g) => tick(g, still, dt))
+    emit('frameend')
+  }
+  const run = async (p: Promise<void>): Promise<void> => {
+    const done = { now: false }
+    void p.then(() => {
+      done.now = true
+    })
+    while (!done.now) {
+      frame()
+      await new Promise((r) => setImmediate(r))
+    }
+  }
+  const probe = (globalThis as unknown as {
+    window: { __prologue: { capture: (n: string, at?: string, heat?: number) => Promise<void>; release: () => Promise<void> } }
+  }).window.__prologue
+
+  // Freeze pace and capture all three bands without releasing in between: timed progression must not leave hospital.
+  state.pace = 0
+  const heats: number[] = []
+  for (const [name, heat] of [['a3_hangar', 0], ['a3_hangar_dusk', 2], ['a3_hangar_night', 4]] as const) {
+    await run(probe.capture(name, 'hospital', heat))
+    heats.push(state.g.story.heat)
+  }
+  assert.deepEqual(heats, [0, 2, 4])
+  await run(probe.release())
+  assert.equal(state.g.space, 'hospital', 'release restores the saved hospital state while pace is still 0')
+
+  // Restoring pace lets Mama’s letter finish and enter Curly’s hangar.
+  state.pace = 4
+  for (let i = 0; i < 5; i++) frame()
+  assert.equal(state.g.space, 'curlysHangar')
 })
