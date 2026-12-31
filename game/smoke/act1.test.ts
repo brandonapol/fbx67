@@ -97,6 +97,15 @@ const take = async (p: Page, s: Step): Promise<void> => {
   await frames(p, 10)
 }
 
+// Backspace mid-brawl goes back to the prompt at the shove, as the help line says (#540). The run then plays on from it.
+const restartBrawl = async (p: Page): Promise<void> => {
+  await p.keyboard.press('Backspace')
+  await p.waitForFunction(() => {
+    const g = (window as any).__prologue.game()
+    return g.brawl === undefined && g.space === 'pan' && g.panel?.buttons[0].id === 'fight:gotUp'
+  }, null, { timeout: STEP_MS })
+}
+
 const MAX_STEPS = 1500
 
 // Frames of the fight's peak sampled held still, as many as the story backdrop's in each start.
@@ -110,6 +119,7 @@ test('Act 1 plays from its path to Act 2’s first scene, a frame per beat in ea
     await page.evaluate(() => (window as any).__prologue.record(true))
     const beats: string[] = []
     let before
+    let restarted = false
     for (let n = 0; ; n++) {
       const g = await game(page)
       if (g.story.scene === ACT2_FIRST) break
@@ -125,6 +135,11 @@ test('Act 1 plays from its path to Act 2’s first scene, a frame per beat in ea
         }
       }
       before = g
+      if (g.brawl && !restarted) {
+        restarted = true
+        await restartBrawl(page)
+        continue
+      }
       // A capture poses the game and puts it back, and the camera with it may not be where it was: plan from the game
       // as it is now.
       await take(page, nextStep(beat ? await game(page) : g))
@@ -135,6 +150,7 @@ test('Act 1 plays from its path to Act 2’s first scene, a frame per beat in ea
     assert.ok(!('error' in text), 'the engine’s path replays in the text build')
     assert.deepEqual(end.story, text.story, 'the engine reaches the text build’s state on its path')
     assert.deepEqual(beats, ['a1_flood', 'a1_errand', 'a1_trail', 'a1_body', 'a1_ruling', 'a1_lucy', 'a1_barfight', 'a1_tank'])
+    assert.ok(restarted, 'the fight was restarted once')
     assert.deepEqual(errors, [])
     console.log(`  Act 1 took ${((Date.now() - started) / 1000).toFixed(0)} s`)
   } finally {

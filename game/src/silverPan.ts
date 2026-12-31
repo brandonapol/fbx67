@@ -73,8 +73,10 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   taps: [-4.05, -3.8, -3.55].map((x): Prop => ({ box: { x, z: -3.55, w: 0.06, d: 0.06 }, h: 0.26, y: 1.16, color: '#d7d2c4', shape: 'cylinder' })),
   // Stools: seats people sit on, so not solid.
   stools: STOOL_XS.map((x): Prop => ({ box: { x, z: STOOL_Z, w: 0.38, d: 0.38 }, h: 0.7, color: '#5a2a20', shape: 'cylinder' })),
-  // A moose rack over the door.
-  mooseRack: [hung(0, 4.78, 0.3, 0.2, 2.3, 0.35, '#6b5640'), hung(-0.55, 4.8, 0.7, 0.08, 2.45, 0.35, '#d8c8a4'), hung(0.55, 4.8, 0.7, 0.08, 2.45, 0.35, '#d8c8a4')],
+  // A moose rack over the door, until someone in the barfight pulls it down (barfight.ts, rackHangs).
+  mooseRack: [hung(0, 4.78, 0.3, 0.2, 2.3, 0.35, '#6b5640'), hung(-0.55, 4.8, 0.7, 0.08, 2.45, 0.35, '#d8c8a4'), hung(0.55, 4.8, 0.7, 0.08, 2.45, 0.35, '#d8c8a4')].map(
+    (p): Prop => ({ ...p, while: 'racked' }),
+  ),
   // Photographs of dredges and riverboats, in dark frames, on the south and west walls.
   photos: [
     ...[-4.2, -3.3, 3.2, 4.1].map((x, i): Prop => ({

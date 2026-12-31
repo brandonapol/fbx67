@@ -34,7 +34,7 @@ import { SLEEP_TIME } from './boardingHouseSleep.ts'
 import { POST_BOX, canMail, dockNote, morning } from './floatDock.ts'
 import { FLIGHT_TIME, OWEN_SEAT, flying, legAt, seatAt, skipSpot } from './flight.ts'
 import type { Brawl } from './barfight.ts'
-import { begin, done as fought, hankSpot, noteOf, openedOf, openingButtons, play, roomOf, sceneNotes, starts, wade } from './barfight.ts'
+import { FACING_HANK, begin, done as fought, hankSpot, noteOf, openedOf, openingButtons, play, rackHangs, roomOf, sceneNotes, starts, wade } from './barfight.ts'
 import type { Intent } from './combat.ts'
 import type { Lab } from './photoLab.ts'
 import { DRAWERS, arrival, baseEntry, catcher, counterNotes, found as searched, labSpot, messy, pick as pickLab, restart as restartLab, scold as scoldLab, searchTime, step as labStep } from './photoLab.ts'
@@ -868,7 +868,9 @@ export const shows = (g: Game, w: Mark | undefined): boolean =>
                     ? g.night?.run.carried.signal === 'stampX' && g.night.run.carried.signalled
                     : w === 'fuseLit'
                       ? g.space === 'iceJam' && fuseLit(g.story)
-                      : (w === 'folded') === (g.letter === 'folded'))
+                      : w === 'racked'
+                        ? rackHangs(g.brawl)
+                        : (w === 'folded') === (g.letter === 'folded'))
 
 // Lucy's menu with the folder first, so no key picks decision 5 by default.
 const confessionPanel = (story: State): Panel => {
