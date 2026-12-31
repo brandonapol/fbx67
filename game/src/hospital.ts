@@ -202,12 +202,63 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   records: [-3.85, -3.3, -2.75].map((z, i) => on(5.5, z, 0.36, 0.5, 0, 0.3 + (i % 2) * 0.06, i % 2 ? '#8a7e66' : '#7e735c')),
 }
 
-// The dressing chosen by the story's season, as data: August's flood is everything above. Act 3 brings St. Joseph's
-// back in deep winter (#145); its dressing goes in `winter`, empty until then. A season with no entry shows the bare
+// Deep winter dressing for the same hospital data (#222): the flood's mud, drips, puddles and sandbags are gone,
+// replaced by tracked snow at the doorway, frost along the cold walls, heavy winter wool blankets, space heaters,
+// parkas and bunny boots, and a thermos on Joan's table. Non-solid only, clear of every walking lane and Owen's cot.
+const snow = '#dce3ea'
+const frost = '#d9e6ee'
+const wool = '#4c5c6a'
+const woolAlt = '#5b645c'
+
+export const winterPieces: Readonly<Record<string, readonly Prop[]>> = {
+  // Tracked snow at the doorway and down the center aisle.
+  snowTracked: [flat(0, 3.6, 1.3, 1.2, snow), flat(0.4, 2.3, 0.9, 0.9, '#cfd7df')],
+  // Frost sheets along the north and west walls.
+  frostPanels: [
+    ...[-4.4, -1.6, 1.2, 4.0].map((x) => on(x, -4.36, 1.3, 0.02, 1.15, 1.25, frost)),
+    ...[-2.4, 0.6, 2.8].map((z) => on(-5.86, z, 0.02, 1.2, 1.15, 1.2, frost)),
+  ],
+  // Heavy winter wool blankets and pillows on every north and west cot.
+  pillows: [
+    ...NORTH_COTS.map((x) => on(x, NORTH_Z - 0.7, 0.55, 0.32, 0.48, 0.1, linen)),
+    ...WEST_COTS.map((z) => on(WEST_X - 0.7, z, 0.32, 0.55, 0.48, 0.1, linen)),
+  ],
+  winterBlankets: [
+    ...NORTH_COTS.map((x, i) => on(x, NORTH_Z + 0.15, 0.66, 1.35, 0.48, 0.1, i % 2 ? wool : woolAlt)),
+    ...WEST_COTS.map((z, i) => on(WEST_X + 0.15, z, 1.35, 0.66, 0.48, 0.1, i % 2 ? woolAlt : wool)),
+  ],
+  // Cast-iron radiators / space heaters along the walls, with warm pilot glow.
+  heaters: [
+    ...[-3.8, -0.4, 3.0].flatMap((x) => [
+      on(x, -4.22, 0.95, 0.22, 0, 0.62, '#6a6a66'),
+      { ...on(x, -4.1, 0.18, 0.04, 0.24, 0.12, '#ff9a3c'), glow: true },
+    ]),
+    on(-5.72, 3.1, 0.22, 0.9, 0, 0.62, '#6a6a66'),
+  ],
+  // Winter parkas on the uprights and white bunny boots / rubber-bottomed winter boots lined by the flap.
+  winterGear: [
+    on(-3, 0.12, 0.36, 0.16, 1.15, 0.72, '#4a5244'),
+    on(3, -0.12, 0.34, 0.16, 1.15, 0.7, '#5a4a3a'),
+    ...[-2.6, -2.25, -1.9].map((x, i) => on(x, 4.1, 0.22, 0.32, 0, 0.34, i === 1 ? '#d8d6cc' : '#3a3228')),
+  ],
+  // Joan's table in winter: thermos, enamel mug, chart ledger, and her warm lamp.
+  joansTable: [
+    can(2.85, 2.75, 0.14, 0.32, '#5a4a3c', 0.76),
+    can(2.6, 2.72, 0.1, 0.12, enamel, 0.76),
+    on(1.95, 3.0, 0.32, 0.24, 0.77, 0.04, '#3b3226'),
+    { ...can(3.0, 3.0, 0.16, 0.26, '#ffc27a', 0.77), glow: true },
+  ],
+  // Winter admission charts in the back corner and the sisters' crucifix on the north wall.
+  records: [-3.85, -3.3, -2.75].map((z, i) => on(5.5, z, 0.36, 0.5, 0, 0.3 + (i % 2) * 0.06, i % 2 ? '#8a7e66' : '#7e735c')),
+  crucifix: [on(-1.6, -4.37, 0.06, 0.02, 1.75, 0.5, '#5a4630'), on(-1.6, -4.37, 0.32, 0.02, 2.05, 0.06, '#5a4630')],
+}
+
+// The dressing chosen by the story's season, as data: August's flood is `pieces`, and deep winter (#222) is
+// `winterPieces`, so the same hospital data renders summer-flood and winter. A season with no entry shows the bare
 // space.
 export const dressing: Readonly<Partial<Record<Season, readonly Prop[]>>> = {
   flood: Object.values(pieces).flat(),
-  winter: [],
+  winter: Object.values(winterPieces).flat(),
 }
 
 export const dressedFor = (season: Season | undefined): readonly Prop[] => (season === undefined ? [] : (dressing[season] ?? []))

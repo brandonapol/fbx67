@@ -9,11 +9,14 @@ import type { Game } from './prologue.ts'
 import { available, focus, interact, press, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { walk } from './drive.ts'
-import { solids, spaces } from './levels.ts'
-import { lighting } from './lighting.ts'
-import { act3Soundscapes, soundscapes } from './soundscape.ts'
+import { propsIn, solids, spaces } from './levels.ts'
+import { ICE_FOG_HALO, bandBySeason, lighting } from './lighting.ts'
+import { act1Soundscapes, act3Soundscapes, soundscapes } from './soundscape.ts'
 import { sheet } from './letters.ts'
-import { ELI_LOT_AT, ELI_WARD_AT, HOSPITAL_SPAWN, LOT_SPAWN } from './winterHospital.ts'
+import { poses } from './probe.ts'
+import { parseBudgets } from '../smoke/budget.ts'
+import { act3Spaces, poseFor } from '../smoke/act3Plan.ts'
+import { ELI_LOT_AT, ELI_WARD_AT, HOSPITAL_SPAWN, LOT_LAMPS, LOT_SPAWN, LOT_VEHICLES, lotPieces, wardPieces } from './winterHospital.ts'
 import { blocked } from './world.ts'
 
 // St. Joseph's in winter (#223): coming home (`a3_home`), Mama's letter at the desk (`a3_curly`), Eli in the parking
@@ -217,4 +220,102 @@ test('a3_joan: opens in the winter hospital ward using the letters view with Joa
     assert.deepEqual(done.path, [...TO_JOAN, opt.n])
     assert.deepEqual(done.story, textBuild(done), `a3_joan:${opt.note} parity`)
   }
+})
+
+// --- #222: St. Joseph's in winter (hospital ward, seasonal hook, and forty-below parking lot) ---
+
+test('the same hospital space data (helpTent) renders summer-flood and deep winter with distinct probe shots (#222)', () => {
+  const tent = spaces.helpTent
+  const flood = propsIn(tent, 'flood', '1967-08-15T20:00')
+  const winter = propsIn(tent, 'winter', '1968-01-20T12:00')
+  assert.deepEqual(flood.slice(0, tent.props.length), tent.props)
+  assert.deepEqual(winter.slice(0, tent.props.length), tent.props)
+  assert.ok(flood.length > tent.props.length && winter.length > tent.props.length)
+  assert.notDeepEqual(flood, winter)
+  assert.equal(poses.tent?.space, 'helpTent')
+  assert.equal(poses.tent_winter?.space, 'helpTent')
+  assert.equal(poses.tent_winter?.shot.clock, '1968-01-20T12:00')
+})
+
+test('winter hospital ward has brick entrance trim, frosted windows, radiators, beds, desk and clear walking lanes (#222)', () => {
+  for (const id of ['brickEntrance', 'windowsAndRadiators', 'beds', 'bedside', 'curtainRails', 'desk', 'cabinet', 'ceilingLights']) {
+    assert.ok(wardPieces[id]?.length, `ward piece ${id} is present`)
+  }
+  assert.ok(
+    spaces.hospital.props.every((p) => [p.box.x, p.box.z, p.box.w, p.box.d, p.h].every((n) => Number.isFinite(n)) && p.box.w > 0 && p.box.d > 0 && p.h > 0),
+    'all ward props have finite positive dimensions',
+  )
+  assert.equal(blocked(HOSPITAL_SPAWN, solids(spaces.hospital)), false)
+  const wardLight = lighting('hospital', 'winter', 'night')
+  assert.deepEqual([wardLight.fogStart, wardLight.fogEnd], [2, 60], 'ward uses indoor fog')
+  assert.equal(wardLight.rain, false)
+  assert.equal(wardLight.breath, false)
+  assert.equal(wardLight.snowLoad, false)
+  assert.equal(soundscapes.hospital, act1Soundscapes.hospital)
+})
+
+test('forty-below parking lot has brick entrance, snowbanks, plugged-in 1950s-60s vehicles, block-heater posts, pole lamps and idling exhaust plumes (#222)', () => {
+  for (const id of ['brickHospital', 'snowBanks', 'vehicles', 'blockHeaterPosts', 'poleLamps', 'exhaustPlumes']) {
+    assert.ok(lotPieces[id]?.length, `lot piece ${id} is present`)
+  }
+  assert.ok(LOT_VEHICLES.length >= 4, 'multiple 1950s-60s vehicles parked in the lot')
+  assert.ok(LOT_VEHICLES.some((v) => v.kind === 'sedan') && LOT_VEHICLES.some((v) => v.kind === 'wagon') && LOT_VEHICLES.some((v) => v.kind === 'pickup'))
+  const idlingCount = LOT_VEHICLES.filter((v) => v.idling).length
+  assert.ok(idlingCount >= 2, 'at least two vehicles idling in the forty-below air')
+  // Every vehicle has a solid plug-in post and a flat cord; idling vehicles have rising non-solid flat exhaust plumes.
+  assert.ok(lotPieces.blockHeaterPosts!.filter((p) => p.solid).length >= LOT_VEHICLES.length, 'a block-heater post for every parked vehicle')
+  assert.ok(lotPieces.blockHeaterPosts!.filter((p) => p.flat).length >= LOT_VEHICLES.length, 'a plug-in cord for every parked vehicle')
+  assert.equal(lotPieces.exhaustPlumes!.length, idlingCount * 3, 'three rising plume tiers per idling vehicle')
+  assert.ok(lotPieces.exhaustPlumes!.every((p) => !p.solid && p.flat && p.shape === 'cylinder'), 'exhaust plumes are flat cylinders casting no shadows')
+  assert.ok(LOT_LAMPS.length >= 2, 'multiple pole lamps light the lot')
+  assert.ok(
+    spaces.hospitalLot.props.every((p) => [p.box.x, p.box.z, p.box.w, p.box.d, p.h].every((n) => Number.isFinite(n)) && p.box.w > 0 && p.box.d > 0 && p.h > 0),
+    'all lot props have finite positive dimensions',
+  )
+  assert.equal(blocked(LOT_SPAWN, solids(spaces.hospitalLot)), false)
+})
+
+test('parking lot lighting, soundscape and perf budget match docs/art/README.md Act 3 winter row and docs/perf.md (#222)', () => {
+  const clear = lighting('hospitalLot', 'winter', 'clear', '1968-01-20T12:00')
+  const dusk = lighting('hospitalLot', 'winter', 'dusk', '1968-01-20T15:30')
+  const night = lighting('hospitalLot', 'winter', 'night', '1968-01-20T18:00')
+
+  assert.deepEqual([clear.fogStart, clear.fogEnd], bandBySeason.winter.alpenglow.fog)
+  assert.equal(clear.sunUp, true)
+  assert.ok(clear.sunElevation >= 0 && clear.sunElevation <= 12)
+  assert.ok(clear.sunAzimuth >= 160 && clear.sunAzimuth <= 220)
+
+  assert.deepEqual([dusk.fogStart, dusk.fogEnd], bandBySeason.winter.blueHour.fog)
+  assert.equal(dusk.sunUp, false)
+  assert.equal(dusk.lamp?.color, '#ffd9a0')
+  assert.equal(dusk.lamp?.halo, undefined)
+
+  assert.deepEqual([night.fogStart, night.fogEnd], bandBySeason.winter.sodium.fog)
+  assert.equal(night.sunUp, false)
+  assert.equal(night.lamp?.color, '#ff9a3c')
+  assert.equal(night.lamp?.halo, ICE_FOG_HALO, '4 m ice-fog halo on sodium pole lamp at danger')
+
+  for (const l of [clear, dusk, night]) {
+    assert.equal(l.rain, false)
+    assert.equal(l.breath, true)
+    assert.equal(l.snowLoad, true)
+  }
+
+  // Soundscape: -40°F snow ground with an idling car layer.
+  const bed = soundscapes.hospitalLot
+  assert.equal(bed, act3Soundscapes.icefog)
+  assert.equal(bed.ground.surface, 'snow')
+  assert.equal(bed.ground.tempF, -40)
+  assert.ok(bed.layers.some((l) => l.kind === 'idle'), 'idling vehicle engine in the forty-below soundscape')
+
+  // Smoke pose wiring and perf budget headroom.
+  assert.equal(poses.hospitalLot?.space, 'hospitalLot')
+  assert.equal(poseFor.hospitalLot, 'hospitalLot')
+  assert.ok(act3Spaces.includes('hospital') && act3Spaces.includes('hospitalLot'))
+  const budgets = parseBudgets(readFileSync(new URL('../../docs/perf.md', import.meta.url), 'utf8'))
+  assert.ok(budgets.spaces.hospital, 'hospital has a perf budget row')
+  assert.ok(budgets.spaces.hospitalLot, 'hospitalLot has a perf budget row')
+  // Keep primitive counts well under the 1,500 draw-call budget even with shadow cascades and fog.
+  assert.ok(spaces.hospitalLot.props.length < 250, `lot prop count ${spaces.hospitalLot.props.length} stays well under perf budget`)
+  assert.ok(spaces.hospital.props.length < 200, `ward prop count ${spaces.hospital.props.length} stays well under perf budget`)
 })

@@ -11,7 +11,7 @@ import { wait, walk } from './drive.ts'
 import { propsIn, solids, spaces } from './levels.ts'
 import { lighting } from './lighting.ts'
 import { soundscapes } from './soundscape.ts'
-import { FLAP_AT, JOAN_AT, OWEN_COT_AT, SPAWN, bodyIn, dressing, pieces } from './hospital.ts'
+import { FLAP_AT, JOAN_AT, OWEN_COT_AT, SPAWN, bodyIn, dressing, pieces, winterPieces } from './hospital.ts'
 import type { Vec } from './world.ts'
 import { RADIUS, blocked, hits, vec } from './world.ts'
 
@@ -121,15 +121,33 @@ test('the morning errand plays at the same tent: Joan and the pills, with no bod
   assert.ok(propsIn(tent, 'flood', clock(ruling.story)).length > propsIn(tent, 'flood', clock(errand.story)).length)
 })
 
-test("the dressing is chosen by the story's season, as data, with a winter hook that is empty for now", () => {
+test("the dressing is chosen by the story's season, as data, rendering both summer-flood and winter from the same hospital space", () => {
   assert.equal(seasonOn(clock(ruling.story)!), 'flood')
-  assert.ok(propsIn(tent, 'flood').length > tent.props.length, 'August dresses the tent with the flood')
-  assert.deepEqual(dressing.winter, [])
-  assert.equal(propsIn(tent, 'winter', '1968-01-20T12:00'), tent.props, 'no body and no dressing in winter')
-  assert.ok(propsIn(tent, 'winter').every((p) => Number.isFinite(p.box.x + p.box.z + p.box.w + p.box.d + p.h)))
+  const floodProps = propsIn(tent, 'flood', clock(ruling.story))
+  const winterProps = propsIn(tent, 'winter', '1968-01-20T12:00')
+  assert.ok(floodProps.length > tent.props.length, 'August dresses the tent with the flood')
+  assert.ok(dressing.winter!.length > 0, 'winter hook is filled (#222)')
+  assert.ok(winterProps.length > tent.props.length, 'winter dresses the same space with winter props')
+  assert.deepEqual(winterProps.slice(0, tent.props.length), tent.props, 'base hospital geometry is shared')
+  assert.equal(bodyIn('winter', '1968-01-20T12:00'), false, 'no body tarp in winter')
+  assert.notDeepEqual(winterProps, floodProps, 'summer-flood and winter dressings differ')
+  assert.ok(winterProps.every((p) => Number.isFinite(p.box.x + p.box.z + p.box.w + p.box.d + p.h)))
   assert.ok(lighting('helpTent', 'winter', 'clear').lamp, 'the tent is lit in winter too')
   assert.ok(soundscapes.helpTent)
   assert.ok(Object.values(dressing).flat().every((p) => !p.solid), 'season layers add nothing solid')
+  const { w, d } = tent.size
+  for (const p of dressing.winter!) {
+    assert.ok(Math.abs(p.box.x) + p.box.w / 2 <= w / 2 && Math.abs(p.box.z) + p.box.d / 2 <= d / 2, `winter prop inside canvas at ${p.box.x}, ${p.box.z}`)
+    assert.ok([p.box.w, p.box.d, p.h].every((n) => Number.isFinite(n) && n > 0), 'a size to draw')
+  }
+  for (const id of ['snowTracked', 'frostPanels', 'pillows', 'winterBlankets', 'heaters', 'winterGear', 'joansTable', 'records', 'crucifix']) {
+    assert.ok(winterPieces[id]?.length, `winter ${id} is present`)
+  }
+  // Winter dressing leaves every walking lane and Owen's cot clear too.
+  const standingWinter = winterProps.filter((p) => !p.flat && (p.y ?? 0) < 1.9 && p.h > 0.03)
+  for (const lane of lanes)
+    for (const at of along(lane)) assert.deepEqual(standingWinter.filter((p) => hits(at, p.box)).map((p) => p.box), [], `winter lane at ${at.x.toFixed(2)}, ${at.z.toFixed(2)}`)
+  assert.deepEqual((dressing.winter ?? []).filter((p) => (p.y ?? 0) >= 0.42 && hits(OWEN_COT_AT, p.box, 0.9)), [])
 })
 
 // The dressing (#171): dripping, emptied, cots down the hall, at the art guide's interior density.
