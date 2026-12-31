@@ -70,7 +70,11 @@ test('a place with a space routes into it', () => {
 
 test('a later act at a prologue place leaves for the text build, not the prologue space', () => {
   const later = replay(best).filter(
-    (s) => menu(s).act !== 'Prologue' && spaceFor(menu(s).act, place(s)) === undefined && Object.values(spaces).some((sp) => sp.act === 'Prologue' && sp.place === place(s)),
+    (s) =>
+      menu(s).act !== 'Prologue' &&
+      sceneSpace(s) === undefined &&
+      spaceFor(menu(s).act, place(s)) === undefined &&
+      Object.values(spaces).some((sp) => sp.act === 'Prologue' && sp.place === place(s)),
   )
   assert.ok(later.length > 0, 'the best route revisits a prologue place')
   later.forEach((s) => assert.deepEqual(route(s, 'bar'), { to: 'text' }, s.scene))

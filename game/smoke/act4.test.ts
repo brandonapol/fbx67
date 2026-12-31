@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replayPath } from '../src/start.ts'
+import type { Step } from './act4Plan.ts'
 import { ACT4_LAST, ACT4_PATH, act4Beats, act4Spaces, bands, isBeat, label, nextStep, poseFor } from './act4Plan.ts'
 import type { Page } from './browser.ts'
 import { frames, game, smoke } from './browser.ts'
@@ -35,6 +36,42 @@ const changed = async (p: Page, from: string, what: string): Promise<void> => {
   }
 }
 
+const walkTo = async (p: Page, x: number, z: number): Promise<void> => {
+  const space = await p.evaluate(() => (window as any).__prologue.game().space as string)
+  await p.evaluate(([x, z]) => (window as any).__prologue.walkTo(x, z), [x, z] as const)
+  await p.waitForFunction(
+    ([x, z, space]) => {
+      const g = (window as any).__prologue.game()
+      return Math.hypot(g.pos.x - x, g.pos.z - z) < 0.2 || g.space !== space
+    },
+    [x, z, space] as const,
+    { timeout: STEP_MS },
+  )
+}
+
+const take = async (p: Page, s: Step): Promise<void> => {
+  const from = await where(p)
+  if (s.kind === 'key') {
+    await p.keyboard.press(s.key)
+    return changed(p, from, label(s))
+  }
+  if (s.kind === 'interact') {
+    await p.keyboard.press('e')
+    return changed(p, from, label(s))
+  }
+  if (s.kind === 'walk') {
+    const space = await p.evaluate(() => (window as any).__prologue.game().space as string)
+    for (const [x, z] of s.points) {
+      if ((await p.evaluate(() => (window as any).__prologue.game().space as string)) !== space) break
+      await walkTo(p, x, z)
+    }
+    await p.evaluate((yaw) => (window as any).__prologue.aim(yaw, 0), s.yaw)
+    await frames(p, 3)
+    return
+  }
+  await frames(p, 10)
+}
+
 const MAX_STEPS = 200
 
 test('Act 4 plays from its start to the end, a frame per beat in each band', { timeout: 900000 }, async () => {
@@ -55,11 +92,7 @@ test('Act 4 plays from its start to the end, a frame per beat in each band', { t
         for (const b of bands) await run.capture(page, `${g.story.scene}${b.suffix}`, poseFor[g.space as keyof typeof poseFor]!, b.heat)
       }
       before = g
-      const step = nextStep(g)
-      assert.equal(step.kind, 'key', `${g.story.scene}: Act 4 plays as panels, a key press`)
-      const from = await where(page)
-      await page.keyboard.press((step as { key: string }).key)
-      await changed(page, from, label(step))
+      await take(page, nextStep(g))
     }
     await page.evaluate(() => (window as any).__prologue.record(false))
     const end = await game(page)

@@ -66,10 +66,10 @@ From the same path past the fall it also captures Wade in the sling (`sling`, `s
 Act 4 has its own run the same way (`make test/game/smoke/act4`, `game/smoke/act4.test.ts`). It opens `a4_news` where the
 Act 3 run ends and plays to `end`, every choice the first except the offer's, which takes `fake` (found by asking
 `logic.ts`), so it passes the backed wire and the stopped ice jam, with the steps `game/smoke/act4Plan.test.ts` plays
-headless. Act 4 has no space of its own and its scenes no place yet, so the whole act is panels over `story` and the beats
-are scenes: `a4_news`, `a4_offer`, `a4_wire`, `a4_curly`, `a4_jake`, `a4_icejam`, `a4_chase`, `a4_defuse` and `a4_testify`,
-each captured in each band into `game/smoke/baselines/act4/` (27 frames, all the story backdrop, so identical). No Act 4
-space is budgeted until one is built. `make generate/baselines/act4` regenerates only its baselines.
+headless. The breakup ice jam (`a4_icejam` through `a4_aftermath`) has its own space, `iceJam` (`game/src/iceJam.ts`),
+budgeted below; the remaining Act 4 town, wire, and testimony scenes play as panels over `story`. The beats are scenes:
+`a4_news`, `a4_offer`, `a4_wire`, `a4_curly`, `a4_jake`, `a4_icejam`, `a4_chase`, `a4_defuse` and `a4_testify`, each
+captured in each band into `game/smoke/baselines/act4/`. `make generate/baselines/act4` regenerates only its baselines.
 
 `game/smoke/budget.test.ts` fails, per act, when a space in `game/src/levels.ts` has no row below, so a new space in
 any act is budgeted before it is played.
@@ -117,6 +117,7 @@ job summary. The smoke test reads only the two tables under this heading, and ch
 | `wreck` |      1,500 | 1,500,000 |                 512 |
 | `owensCamp` |  1,500 | 1,500,000 |                 512 |
 | `curlysHangar` | 1,500 | 1,500,000 |               512 |
+| `iceJam` |     1,500 | 1,500,000 |                 512 |
 | `story` |      1,500 | 1,500,000 |                 512 |
 | `panPeak` |    1,500 | 1,500,000 |                 512 |
 

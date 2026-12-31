@@ -21,6 +21,7 @@ import { LAB } from './eielson.ts'
 import { CRUISER } from './officerStop.ts'
 import { FIRE_AT, SPRUCE_AT, crashCues } from './engineOut.ts'
 import { PLANE } from './owensCamp.ts'
+import { CHARGES_AT } from './iceJam.ts'
 import type { AudioKnobs } from './audioTier.ts'
 
 export type Color = 'white' | 'pink' | 'brown'
@@ -531,8 +532,26 @@ const curlysHangar: Soundscape = {
   events: [{ spot: 'snap', bus: 'ambience', every: [18, 45], spread: 8 }],
 }
 
+// The breakup river ice jam (iceJam.ts): fast-running silty water through the open lead, cold spring wind over the
+// pans, river ice cracking and groaning, and the sizzling fuse near the charges.
+const iceJam: Soundscape = {
+  ground: {
+    surface: 'snow',
+    regions: [{ box: { x: 0, z: 2.0, w: 44, d: 2.4 }, surface: 'water' }],
+  },
+  layers: [
+    rushing(0.35, 560, 0.22, vec(0, 2.0)),
+    ...wind(0.16),
+  ],
+  events: [
+    { spot: 'snap', bus: 'ambience', every: [4, 14], at: vec(0, -4), spread: 14 },
+    { spot: 'crackle', bus: 'ambience', every: [1.5, 5], at: CHARGES_AT, spread: 1.5 },
+    { spot: 'raven', bus: 'ambience', every: [18, 45], at: vec(0, -14), spread: 12 },
+  ],
+}
+
 // The spaces built so far. An Act 1, 2 or 3 bed joins here when its space is added to levels.ts.
-export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, search: slope, wreck: crash, owensCamp, curlysHangar, story }
+export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, search: slope, wreck: crash, owensCamp, curlysHangar, iceJam, story }
 
 // Curly's routine clock at the camp (curly.ts): refueling is its first beat.
 export const refueling = (t: number): boolean => beatOf(t) === 'refuel'

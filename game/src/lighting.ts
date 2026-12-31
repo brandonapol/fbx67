@@ -336,8 +336,9 @@ export const timeOf = (space: Space, s: State, path: readonly number[] = []): Ti
   if (space.id === 'story') return { season: BACKDROP }
   const here = sceneHere(space, s, path)
   const dated = here ? lastDated(here) : space.place && firstAt(space.place)
-  const lit = (dated && season(dated)) ?? 'summer'
   const at = here && clock(here)
+  // An Act 4 space whose scenes have no clock yet lights in spring breakup daylight rather than winter's last clock.
+  const lit = at === undefined && space.act === 'Act 4: Breakup' ? 'breakup' : ((dated && season(dated)) ?? 'summer')
   return at === undefined ? { season: lit } : { season: lit, clock: at }
 }
 

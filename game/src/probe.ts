@@ -123,6 +123,9 @@ export const poses: Readonly<Record<string, Pose>> = {
   lineMatch_dusk: { space: 'curlysHangar', pos: vec(0.1, -1.6), facing: Math.PI, t: 0, shot: LINE_MATCH_SHOT, heat: 2 },
   lineMatch_night: { space: 'curlysHangar', pos: vec(0.1, -1.6), facing: Math.PI, t: 0, shot: LINE_MATCH_SHOT, heat: 4 },
   street: { space: 'street', pos: vec(12, 61.6), facing: Math.PI / 2, t: 0, shot: { eye: [9.5, 2.0, 63.2], at: [17.5, 1.1, 59.6] } },
+  // The breakup river ice jam (iceJam.ts): from the south ice pan past Eli's boat across the open black-water lead,
+  // the drift logs, the heaved slabs with the charges, and the Major against the frozen north cutbank.
+  iceJam: { space: 'iceJam', pos: vec(-8, 10), facing: Math.PI, t: 0, shot: { eye: [-9.5, 3.6, 13.5], at: [-1.0, 1.0, -5.5] } },
   story: { space: 'story', pos: vec(0, 0), facing: Math.PI, t: 0, shot: { eye: [0, 5, 6], at: [0, 0, 0] } },
 }
 

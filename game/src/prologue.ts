@@ -62,6 +62,7 @@ import * as night from './survivalPlay.ts'
 import * as rash from './rashPlans.ts'
 import { burning, pace as footPace } from './survival.ts'
 import { COME_TO, COME_TO_FACING, CRASH_TIME, crashing, gliding, lucySeat, skipSpot as skipCrash, standOf } from './engineOut.ts'
+import { crossedLead, entryFor as iceJamEntry, fuseLit, iceJamSpot, useIceJamSpot } from './iceJam.ts'
 
 import { lightingFor } from './lighting.ts'
 import type { Body, ClipId, Motion } from './cast.ts'
@@ -289,6 +290,7 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'cafe') return counterSpot(g.story, i.id)
     if (g.space === 'owensCamp') return campSpot(g.story, g.dig, i.id)
     if (g.space === 'curlysHangar') return hangarSpot(g.story, i.id)
+    if (g.space === 'iceJam') return iceJamSpot(g.story, i.id)
     return true
   })
 
@@ -369,7 +371,7 @@ const arrive = (g: Game): Game => {
   // The Major's cabinet plays on the base: in the hall outside his office, or at the cabinet already open.
   const cab = cabinetArrival(g.story)
   if (cab) return { ...enter(g, 'eielson', cab.at, cab.facing), cabinet: cab.cabinet }
-  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar')) return arrive(enter(g, 'story'))
+  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam')) return arrive(enter(g, 'story'))
   if (r.to === 'text') return { ...g, panel: undefined, holding: undefined, handoff: true }
   const rashScene = rash.beginsAtScene(g.story)
   if (rashScene) return withRash(g.space === 'story' ? g : enter(g, 'story'), rashScene)
@@ -404,6 +406,19 @@ const arrive = (g: Game): Game => {
   // At Owen's camp Lucy steps off Jake's plane onto the bar, three hours of grey light ahead (owensCamp.ts). In the camp
   // the story moving on (a wrong spot, the bundle found) opens nothing: she walks to the next spot, or back to Jake.
   if (r.space === 'owensCamp') return g.space === 'owensCamp' ? { ...g, panel: undefined } : { ...enter(g, 'owensCamp'), dig: digArrival(g.story) }
+  // At the breakup ice jam Wade arrives on the ice pan and walks between the lead, the drift logs, the cutbank, and
+  // the lit charges (iceJam.ts). Crossing the lead moves him onto the north pan.
+  if (r.space === 'iceJam') {
+    if (g.space !== 'iceJam') {
+      const e = iceJamEntry(g.story)
+      return enter(g, 'iceJam', e.at, e.facing)
+    }
+    if (crossedLead(g.story)) {
+      const e = iceJamEntry(g.story)
+      return { ...g, pos: e.at, facing: e.facing, view: e.facing, vel: zero, panel: undefined, holding: undefined }
+    }
+    return { ...g, panel: undefined }
+  }
   // On the Richardson Highway Wade is at the wheel of the borrowed truck from the first frame: the stop, or the quiet
   // drive, plays before the scene's menu comes up (roadsideStop.ts).
   if (r.space === 'highway' && g.space !== 'highway') return atWheel(enter(g, 'highway'), 0)
@@ -773,7 +788,9 @@ export const shows = (g: Game, w: Mark | undefined): boolean =>
                   ? g.night?.run.fire !== undefined && burning(g.night.run.fire)
                   : w === 'stamped'
                     ? g.night?.run.carried.signal === 'stampX' && g.night.run.carried.signalled
-                    : (w === 'folded') === (g.letter === 'folded'))
+                    : w === 'fuseLit'
+                      ? g.space === 'iceJam' && fuseLit(g.story)
+                      : (w === 'folded') === (g.letter === 'folded'))
 
 export const interact = (g: Game): Game => {
   if (flying(g.flight)) return touchDown(g)
@@ -859,6 +876,11 @@ export const interact = (g: Game): Game => {
   if (g.space === 'curlysHangar' && id === HANGAR_BENCH_SPOT.id) return { ...g, vel: zero, look: 'lineMatch', panel: storyPanel(g.story, allNotes(g.story)) }
   // At the wheel the scene's menu asks what Wade does now; during the stage, interact skips to its end first.
   if (g.space === 'highway' && id === WHEEL.id) return { ...atWheel(g, stageTime(g.story)), panel: storyPanel(g.story, allNotes(g.story), [close('Sit a minute.')]) }
+  // At the breakup ice jam each staged spot opens the scene's own menu (iceJam.ts).
+  if (g.space === 'iceJam') {
+    const u = useIceJamSpot(g.story, id)
+    if (u) return { ...g, vel: zero, panel: storyPanel(g.story, u.notes, u.back ? [close(u.back)] : []) }
+  }
   if (g.space === 'flood' && id === 'skiff') return { ...g, panel: storyPanel(g.story, ['continue']) }
   // A stool in the hotel bar: Wade sits and the next song starts.
   if (g.space === 'hotelBar' && g.bar && isSeat(id)) {
