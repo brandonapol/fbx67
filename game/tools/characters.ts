@@ -10,6 +10,7 @@ import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/function
 import { MeshoptEncoder } from 'meshoptimizer'
 import sharp from 'sharp'
 import { cachedFetcher } from './fetchCache.ts'
+import { MAX_EDGE, encodeTextures, formatFromEnv, stillFormat } from './textures.ts'
 
 type Source = Readonly<{ url: string; job: string }>
 type Character = Source & Readonly<{ name: string; image: string; heightMeters: number }>
@@ -26,6 +27,7 @@ const cacheDir = join(here, '..', '.cache', 'characters')
 const outDir = join(here, '..', 'public', 'characters')
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder })
+const format = formatFromEnv()
 
 const fetchTo = cachedFetcher()
 
@@ -86,10 +88,11 @@ const character = async (id: string, c: Character): Promise<string> => {
   const doc = cleanNeckWeights(dropEmissive(await io.read(raw)))
   doc.getRoot().listAnimations().forEach((a) => a.dispose())
   await doc.transform(
-    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], slots: /^(?!baseColor)/ }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [2048, 2048], slots: /^baseColor/ }),
+    textureCompress({ encoder: sharp, targetFormat: stillFormat(format), resize: [MAX_EDGE.character, MAX_EDGE.character], slots: /^(?!baseColor)/ }),
+    textureCompress({ encoder: sharp, targetFormat: stillFormat(format), resize: [MAX_EDGE.characterColor, MAX_EDGE.characterColor], slots: /^baseColor/ }),
     prune(),
     dedup(),
+    encodeTextures(format),
     meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
   )
   const out = join(outDir, `${id}.glb`)

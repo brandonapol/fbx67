@@ -12,8 +12,10 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
 import sharp from 'sharp'
+import { buildKit } from './atlas.ts'
 import type { BrickBlock, CurbBay, FalseFront, MaterialId, Piece, PowerPole, Surface } from './procedural.ts'
 import { brickBlockPieces, buildDocument, curbBayPieces, falseFrontPieces, powerPolePieces } from './procedural.ts'
+import { MAX_EDGE, encodeTextures, formatFromEnv, stillFormat } from './textures.ts'
 
 type Pinned = Readonly<{ asset: string; resolution: string; files: Readonly<Record<string, string>> }>
 type Prop = Pinned
@@ -24,7 +26,11 @@ type Building =
   | (BrickBlock & BuildingSurfaces & Readonly<{ kind: 'brickBlock' }>)
   | (PowerPole & BuildingSurfaces & Readonly<{ kind: 'powerPole' }>)
   | (CurbBay & BuildingSurfaces & Readonly<{ kind: 'curbBay' }>)
+// Props that share one texture set, by atlas name, each with the pixel size of its square cell. They ship together as
+// props/atlas-<name>.glb instead of one file each.
+type Atlas = Readonly<Record<string, number>>
 type Manifest = Readonly<{
+  atlases?: Readonly<Record<string, Atlas>>
   props: Readonly<Record<string, Prop>>
   materials: Readonly<Record<string, CC0Material>>
   buildings: Readonly<Record<string, Building>>
@@ -38,8 +44,10 @@ const API = 'https://api.polyhaven.com/files/'
 
 // Prop textures stay at their 1k source size (hero-prop density, 512 px/m or more on a 1 m prop); tiling
 // architecture materials drop to 512 px, about 330 px/m on the 1.57 m siding tile (target 256 px/m).
-const PROP_TEXTURE = 1024
-const TILING_TEXTURE = 512
+const PROP_TEXTURE = MAX_EDGE.prop
+const TILING_TEXTURE = MAX_EDGE.tiling
+
+const format = formatFromEnv()
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder })
 
@@ -92,8 +100,8 @@ const fetchMaterial = async (m: CC0Material): Promise<Readonly<Record<string, Ui
   return Object.fromEntries(entries)
 }
 
-const webp = (jpg: Uint8Array, size: number): Promise<Uint8Array> =>
-  sharp(jpg).resize(size, size, { fit: 'inside' }).webp({ quality: 85 }).toBuffer().then((b) => new Uint8Array(b))
+const still = (jpg: Uint8Array, size: number): Promise<Uint8Array> =>
+  sharp(jpg).resize(size, size, { fit: 'inside' }).toFormat(stillFormat(format), format === 'webp' ? { quality: 85 } : {}).toBuffer().then((b) => new Uint8Array(b))
 
 const triangles = (doc: Document): number =>
   doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())
@@ -104,7 +112,7 @@ type Row = Readonly<{ id: string; route: string; ms: number; source: number; pla
 // The shared finish for every model: prune, dedup, then quantize and meshopt-compress the geometry. Writes the
 // .glb and reports its size with and without meshopt.
 const finish = async (id: string, route: string, doc: Document, source: number, started: number): Promise<Row> => {
-  await doc.transform(prune(), dedup())
+  await doc.transform(prune(), dedup(), encodeTextures(format))
   const tris = triangles(doc)
   const plain = (await io.writeBinary(doc)).length
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }))
@@ -118,7 +126,7 @@ const prop = async (id: string, p: Prop): Promise<Row> => {
   const started = performance.now()
   const src = await fetchModel(p)
   const doc = await io.read(src.path)
-  await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [PROP_TEXTURE, PROP_TEXTURE] }))
+  await doc.transform(textureCompress({ encoder: sharp, targetFormat: stillFormat(format), resize: [PROP_TEXTURE, PROP_TEXTURE] }))
   return finish(id, `CC0 ${p.asset}`, doc, src.bytes, started)
 }
 
@@ -131,6 +139,20 @@ const piecesFor = (b: Building): Piece[] => {
   }
 }
 
+const atlas = async (name: string, cells: Atlas, props: Manifest['props']): Promise<Row> => {
+  const started = performance.now()
+  const parts = await Promise.all(
+    Object.entries(cells).map(async ([id, cell]) => {
+      if (!props[id]) throw new Error(`atlas ${name}: no prop ${id}`)
+      const src = await fetchModel(props[id])
+      return { id, cell, bytes: src.bytes, doc: await io.read(src.path) }
+    }),
+  )
+  const doc = await buildKit(name, parts)
+  await doc.transform(textureCompress({ encoder: sharp, targetFormat: stillFormat(format) }))
+  return finish(`atlas-${name}`, `CC0 ${parts.map((p) => p.id).join(' + ')}`, doc, parts.reduce((n, p) => n + p.bytes, 0), started)
+}
+
 const building = async (id: string, b: Building, materials: Manifest['materials']): Promise<Row> => {
   const started = performance.now()
   if (!b.material) {
@@ -140,8 +162,8 @@ const building = async (id: string, b: Building, materials: Manifest['materials'
   const m = materials[b.material]
   if (!m) throw new Error(`${id}: no material ${b.material}`)
   const jpgs = await fetchMaterial(m)
-  const [baseColor, normal, orm] = await Promise.all([jpgs.diff, jpgs.nor_gl, jpgs.arm].map((j) => webp(j, TILING_TEXTURE)))
-  const doc = buildDocument(id, piecesFor(b), b.surfaces, { baseColor, normal, orm, mimeType: 'image/webp', tileMeters: m.tileMeters })
+  const [baseColor, normal, orm] = await Promise.all([jpgs.diff, jpgs.nor_gl, jpgs.arm].map((j) => still(j, TILING_TEXTURE)))
+  const doc = buildDocument(id, piecesFor(b), b.surfaces, { baseColor, normal, orm, mimeType: `image/${stillFormat(format)}`, tileMeters: m.tileMeters })
   const source = Object.values(jpgs).reduce((n, j) => n + j.length, 0)
   return finish(id, `procedural ${b.kind} + CC0 ${m.asset}`, doc, source, started)
 }
@@ -150,8 +172,11 @@ const kb = (n: number): string => `${(n / 1024).toFixed(0)} KB`
 
 const main = async (): Promise<void> => {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as Manifest
+  const atlases = Object.entries(manifest.atlases ?? {})
+  const shared = new Set(atlases.flatMap(([, cells]) => Object.keys(cells)))
   const rows = [
-    ...(await Promise.all(Object.entries(manifest.props).map(([id, p]) => prop(id, p)))),
+    ...(await Promise.all(Object.entries(manifest.props).filter(([id]) => !shared.has(id)).map(([id, p]) => prop(id, p)))),
+    ...(await Promise.all(atlases.map(([name, cells]) => atlas(name, cells, manifest.props)))),
     ...(await Promise.all(Object.entries(manifest.buildings).map(([id, b]) => building(id, b, manifest.materials)))),
   ]
   console.log('| Asset | Route | Time | Source | No meshopt | Shipped | Gzipped | Triangles |')

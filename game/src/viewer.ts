@@ -2,7 +2,7 @@
 // one rigged, animated character through the game's loaders. `make test/assets/viewer` reads its numbers.
 import * as pc from 'playcanvas'
 import { loadCast } from './characters.ts'
-import { loadContainer, propUrl, spawnProp } from './props.ts'
+import { basisConfig, loadContainer, propUrl, spawnProp } from './props.ts'
 
 type Loaded = Readonly<{ id: string; ms: number }>
 
@@ -40,6 +40,7 @@ ground.addComponent('render', { type: 'plane', material: dirt })
 ground.setLocalScale(40, 1, 40)
 app.root.addChild(ground)
 app.start()
+pc.basisInitialize(basisConfig(base))
 
 const timed = async <T>(id: string, f: () => Promise<T>): Promise<readonly [T, Loaded]> => {
   const t = performance.now()

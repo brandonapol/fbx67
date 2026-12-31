@@ -154,7 +154,7 @@ src/main.ts       devices, HUD and the frame loop
 src/drive.ts      a headless player for tests
 src/probe.ts      test-only hooks: fixed capture poses (`poses`, among them `brawl`, the barfight at its peak via `fightAt`), the
                   `moments` sampled under their own budget row (`panPeak`) and per-frame stats; loaded only with ?test=1
-src/props.ts      the glTF loader for every model (meshopt decoding), and prop placement
+src/props.ts      the glTF loader for every model (meshopt decoding, KTX2 transcoder paths), and prop placement
 src/viewer.ts     viewer.html: the generated assets and one animated character, for make test/assets
 src/barfight.ts   the barfight at the Silver Pan: the patrons who join and sit out, the clock to the law, the checkpoint at the shove
 src/trailDrive.ts a scripted player for the search for Eli: wades to each stop and presses the note (`playSearch`); pure
@@ -164,6 +164,7 @@ src/fightSpace.ts the fight's test space: one room, the player and one man again
 src/fightControls.ts the fight's keys and gamepad buttons; pure
 src/fightView.ts  fight.html: the test space drawn in blocks, on keyboard or gamepad (make serve/game)
 tools/            asset generators: characters.ts, assets.ts and procedural.ts (docs/art/pipeline.md); audio.ts builds public/audio;
+                  textures.ts (WebP or KTX2), atlas.ts (props onto one shared texture set), textureBudget.ts (what public/ costs);
                   fetchCache.ts (one shared download per source file, kept only when its length matches Content-Length);
                   retarget.ts (clips onto each rig, then grounded: the hips move so the lowest foot is as high off the floor as on
                   Curly's); testSuite.test.ts fails on a smoke/*.test.ts that no npm script runs

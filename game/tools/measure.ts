@@ -1,23 +1,17 @@
 // Loads viewer.html in headless Chromium (software GL, as CI) and prints what the generated assets cost in engine:
-// load time per asset, bytes fetched, draw calls, triangles and texture memory. Also reports what meshopt would save
-// on the shipped characters. `make test/assets`; SHOT=<file.png> saves the frame.
-import { readdir, readFile, stat } from 'node:fs/promises'
+// load time per asset, bytes fetched, draw calls, triangles and texture memory. Also prints each
+// shipped file's texture memory, today and as KTX2. `make test/assets`; SHOT=<file.png> saves the frame.
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { gzipSync } from 'node:zlib'
-import { NodeIO } from '@gltf-transform/core'
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { meshopt } from '@gltf-transform/functions'
-import { MeshoptEncoder } from 'meshoptimizer'
 import { createServer } from 'vite'
+import { readShipped, table } from './textureBudget.ts'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright') as typeof import('playwright')
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const mb = (n: number): string => `${(n / 1e6).toFixed(2)} MB`
-const kb = (n: number): string => `${(n / 1024).toFixed(0)} KB`
 
 type Stats = Readonly<{ loads: readonly { id: string; ms: number }[]; drawCalls: number; triangles: number; textureBytes: number }>
 
@@ -52,30 +46,5 @@ const inEngine = async (): Promise<void> => {
   }
 }
 
-// What meshopt would do to the shipped cast, which is quantized but not meshopt-compressed today.
-const castSavings = async (): Promise<void> => {
-  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder })
-  const dir = join(root, 'public', 'characters')
-  const files = [
-    ...(await readdir(dir)).filter((f) => f.endsWith('.glb')).map((f) => join(dir, f)),
-    ...(await readdir(join(dir, 'anims', 'curly'))).map((f) => join(dir, 'anims', 'curly', f)),
-  ]
-  const rows = await Promise.all(
-    files.map(async (f) => {
-      const before = (await stat(f)).size
-      const gzBefore = gzipSync(await readFile(f)).length
-      const doc = await io.read(f)
-      await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }))
-      const after = await io.writeBinary(doc)
-      return { f: f.replace(dir + '/', ''), before, gzBefore, after: after.length, gzAfter: gzipSync(after).length }
-    }),
-  )
-  console.log('| Cast file | Today | Today gzipped | Meshopt | Meshopt gzipped |')
-  console.log('| --- | ---: | ---: | ---: | ---: |')
-  rows.forEach((r) => console.log(`| \`${r.f}\` | ${kb(r.before)} | ${kb(r.gzBefore)} | ${kb(r.after)} | ${kb(r.gzAfter)} |`))
-  const decoder = await readFile(join(root, 'node_modules', 'meshoptimizer', 'meshopt_decoder.mjs'))
-  console.log(`meshopt decoder: ${kb(decoder.length)}, ${kb(gzipSync(decoder).length)} gzipped`)
-}
-
-await castSavings()
+console.log(table(readShipped(join(root, 'public')).assets))
 await inEngine()
