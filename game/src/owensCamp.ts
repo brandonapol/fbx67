@@ -8,6 +8,7 @@ import type { Surface } from './campGround.ts'
 import { CREEK_FAR, CREEK_NEAR, groundY, surfaceAt } from './campGround.ts'
 import type { Figure, Prop, Space } from './levels.ts'
 import { JAKE_HEIGHT } from './bushStrip.ts'
+import { bushSkiPlane, placeProps } from './heroVehicles.ts'
 import type { Exposure, Failure, Run } from './survival.ts'
 import { begin, expose, failure, handTime, reach, retry } from './survival.ts'
 import type { Box, Interactable, Vec } from './world.ts'
@@ -67,12 +68,22 @@ export const winter: readonly Prop[] = [
   ...CRATES.map((c, i): Prop => ({ box: { x: c.at.x - 0.7, z: c.at.z + 0.3 * (i - 1), w: 0.6, d: 0.04 }, h: 0.02, color: '#7a6248', flat: true })),
   { box: { x: 7.3, z: -0.7, w: 0.5, d: 0.35 }, h: 0.05, color: '#c9c0a8', flat: true },
   { box: { x: 7.9, z: -0.3, w: 0.3, d: 0.4 }, h: 0.05, color: '#8a7c5a', flat: true },
-  // Jake's plane on the ice: on skis, high wing, the cowling's exhaust smoking in the cold.
-  { box: { x: PLANE.x, z: PLANE.z, w: 1.0, d: 6.4 }, h: 1.1, y: 0.45, color: '#b8432f', solid: true, occludes: true },
-  { box: { x: PLANE.x, z: PLANE.z - 0.6, w: 10.4, d: 1.5 }, h: 0.12, y: 1.75, color: '#e3d9c2' },
-  { box: { x: PLANE.x - 0.7, z: PLANE.z - 0.4, w: 0.25, d: 2.2 }, h: 0.12, y: -0.1, color: '#8a8478' },
-  { box: { x: PLANE.x + 0.7, z: PLANE.z - 0.4, w: 0.25, d: 2.2 }, h: 0.12, y: -0.1, color: '#8a8478' },
-  { box: { x: PLANE.x + 0.4, z: PLANE.z - 3.0, w: 0.2, d: 0.2 }, h: 0.25, y: 0.75, color: '#e4e8ea', shape: 'cylinder' },
+  // Jake's plane on the ice: on winter skis, high braced wing, cowling exhaust smoking in the cold.
+  ...placeProps(
+    bushSkiPlane({
+      cabinFloor: 0.45,
+      wingSpan: 10.4,
+      wingZ: 0.6,
+      wingY: 1.75,
+      fuselageSolid: { w: 1.0, d: 6.4, h: 1.1, y: 0.45 },
+      skiY: -0.1,
+      skiTrackHalf: 0.7,
+      skiZ: 0.4,
+      exhaust: true,
+    }),
+    PLANE,
+    'north',
+  ),
 ]
 
 // The prologue's camp without its summer things that the winter replaces: Curly's floatplane on the bar.

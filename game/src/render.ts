@@ -73,11 +73,15 @@ const color = (hex: string, a = 1): pc.Color => {
   return new pc.Color(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, a)
 }
 
-const material = (hex: string, opts: Readonly<{ glow?: boolean; opacity?: number; unlit?: boolean }> = {}): pc.StandardMaterial => {
+const material = (
+  hex: string,
+  opts: Readonly<{ glow?: boolean; opacity?: number; unlit?: boolean; roughness?: number; metalness?: number }> = {},
+): pc.StandardMaterial => {
   const m = new pc.StandardMaterial()
   m.diffuse = color(hex)
-  m.gloss = 0.15
-  m.metalness = 0
+  const roughness = opts.roughness ?? 0.85
+  m.gloss = Math.max(0, Math.min(1, 1 - roughness))
+  m.metalness = opts.metalness ?? 0
   m.useMetalness = true
   if (opts.glow) {
     m.emissive = color(hex)
@@ -102,13 +106,14 @@ const primitive = (
   hex: string,
   pos: readonly [number, number, number],
   size: readonly [number, number, number],
-  opts: Readonly<{ glow?: boolean; shadows?: boolean }> = {},
+  opts: Readonly<{ glow?: boolean; shadows?: boolean; roughness?: number; metalness?: number; rot?: readonly [number, number, number] }> = {},
 ): pc.Entity => {
   const e = new pc.Entity(type)
   e.addComponent('render', { type, castShadows: opts.shadows ?? true, receiveShadows: true })
-  if (e.render) e.render.material = material(hex, { glow: opts.glow })
+  if (e.render) e.render.material = material(hex, { glow: opts.glow, roughness: opts.roughness, metalness: opts.metalness })
   e.setLocalPosition(pos[0], pos[1], pos[2])
   e.setLocalScale(size[0], size[1], size[2])
+  if (opts.rot) e.setLocalEulerAngles(opts.rot[0], opts.rot[1], opts.rot[2])
   parent.addChild(e)
   return e
 }
@@ -139,7 +144,13 @@ const addProp = (
     return holder
   }
   const y = (p.y ?? 0) + p.h / 2
-  const e = primitive(root, p.shape ?? 'box', p.color, [p.box.x, y, p.box.z], [p.box.w, p.h, p.box.d], { glow: p.glow, shadows: !p.glow && !p.flat })
+  const e = primitive(root, p.shape ?? 'box', p.color, [p.box.x, y, p.box.z], [p.box.w, p.h, p.box.d], {
+    glow: p.glow,
+    shadows: !p.glow && !p.flat,
+    roughness: p.roughness,
+    metalness: p.metalness,
+    rot: p.rot,
+  })
   if (p.texture && bindTexture && e.render?.material instanceof pc.StandardMaterial) bindTexture(e.render.material, p.texture, p.tile)
   return e
 }

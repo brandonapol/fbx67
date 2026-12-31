@@ -1,6 +1,7 @@
 import type { State } from '../../text-game/src/types.ts'
 import { menu, offers, place } from '../../text-game/src/story.ts'
 import type { Figure, Prop, Space } from './levels.ts'
+import { bushSkiPlane, placeProps } from './heroVehicles.ts'
 import type { Shot } from './render.ts'
 import type { Interactable, Vec } from './world.ts'
 import { add, angleTo, vec } from './world.ts'
@@ -86,24 +87,31 @@ export const lineProps: readonly Prop[] = [
 ]
 
 const snow = '#e4e7ea'
-const hull = '#d9d2bd'
-const band = '#9b2f22'
+const hull = '#d8d1bc'
+const band = '#96493d'
 const tarp = '#4f5a3c'
 const wood = '#6b5038'
-const alloy = '#b9bcbc'
 
-// A high-wing plane in its own frame, at `at` with its nose east: on skis, or with its floats off on blocks beside it.
-const plane = (at: Vec, gear: 'skis' | 'blocks', color: string): readonly Prop[] => [
-  { box: { x: at.x, z: at.z, w: 5.0, d: 1.2 }, h: 1.3, y: 0.7, color, solid: true, occludes: true },
-  { box: { x: at.x, z: at.z, w: 5.0, d: 1.24 }, h: 0.16, y: 1.25, color: band },
-  { box: { x: at.x + 0.4, z: at.z, w: 1.6, d: 11 }, h: 0.14, y: WING_Y, color },
-  { box: { x: at.x - 3.6, z: at.z, w: 0.9, d: 3.4 }, h: 0.08, y: 1.5, color },
-  { box: { x: at.x - 3.6, z: at.z, w: 1.1, d: 0.1 }, h: 1.4, y: 1.5, color },
-  ...(gear === 'skis'
-    ? [-0.9, 0.9].map((dz): Prop => ({ box: { x: at.x + 0.6, z: at.z + dz, w: 2.2, d: 0.35 }, h: 0.08, color: '#2c2c2a' }))
-    : [-1.3, 1.3].map((dz): Prop => ({ box: { x: at.x, z: at.z + dz + 3, w: 6.4, d: 0.5 }, h: 0.45, y: 0.3, color: alloy, solid: true }))),
-  ...(gear === 'blocks' ? [{ box: { x: at.x, z: at.z, w: 3, d: 0.8 }, h: 0.7, color: wood, solid: true } satisfies Prop] : []),
-]
+// A high-wing 1960s bush plane in its own frame, at `at` with its nose east: on skis, or with its floats off on blocks beside it.
+const plane = (at: Vec, gear: 'skis' | 'blocks', color: string): readonly Prop[] =>
+  placeProps(
+    bushSkiPlane({
+      hullColor: color,
+      bandColor: band,
+      cabinFloor: 0.7,
+      wingSpan: 11,
+      wingZ: 0.4,
+      wingY: WING_Y,
+      fuselageSolid: { w: 1.2, d: 5.0, h: 1.3, y: 0.7 },
+      gear,
+      skiY: 0,
+      skiTrackHalf: 0.9,
+      skiZ: 0.6,
+      blockWoodColor: wood,
+    }),
+    at,
+    'east',
+  )
 
 const stripProps: readonly Prop[] = [
   // The strip itself, packed snow, the treeline beyond it, the hangar shed on the north side.

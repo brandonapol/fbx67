@@ -2,6 +2,7 @@ import { CENTER, SIZE, pieces, spawnAt } from './downtown.ts'
 import { standing } from './freezeup.ts'
 import { streetSigns } from './streetSigns.ts'
 import type { Figure, Prop, Space } from './levels.ts'
+import { placeProps, policeCruiser } from './heroVehicles.ts'
 import type { Interactable } from './world.ts'
 import { angleTo, vec } from './world.ts'
 
@@ -44,18 +45,13 @@ export const OFFICER_SPOT: Interactable = { id: OFFICER, x: OFFICER_AT.x, z: OFF
 export const LAMP_AT = vec(21.5, CURB + 0.3)
 export const LAMP_HEAD = 4.4
 
-const black = '#1d2026'
-const white = '#d8dadc'
-
-// A 1960s city cruiser, gray-box and unlettered: black, white doors, the one red dome on the roof, and its exhaust
-// smoking in the cold at the tailpipe.
-export const cruiser: readonly Prop[] = [
-  { box: { x: CRUISER.x, z: CRUISER.z, w: CAR_L, d: CAR_W }, h: 0.95, y: 0.2, color: black, solid: true },
-  { box: { x: CRUISER.x - 0.2, z: CRUISER.z, w: 1.6, d: CAR_W + 0.02 }, h: 0.6, y: 0.35, color: white },
-  { box: { x: CRUISER.x - 0.3, z: CRUISER.z, w: 2.4, d: CAR_W - 0.2 }, h: 0.5, y: 1.15, color: black },
-  { box: { x: CRUISER.x - 0.3, z: CRUISER.z, w: 0.22, d: 0.22 }, h: 0.2, y: 1.65, color: '#b3221c', shape: 'cylinder', glow: true },
-  { box: { x: CRUISER.x - CAR_L / 2 - 0.2, z: CRUISER.z + 0.5, w: 0.22, d: 0.22 }, h: 0.22, y: 0.22, color: '#e4e8ea', shape: 'cylinder' },
-]
+// A 1967 Fairbanks PD city cruiser, unlettered: black body, white doors, single red roof gumball beacon, whip antenna,
+// chrome-grey bumpers, and idling exhaust smoking in the cold at the tailpipe.
+export const cruiser: readonly Prop[] = placeProps(
+  policeCruiser({ length: CAR_L, width: CAR_W, beacon: 'dome', solid: true, exhaust: true }),
+  CRUISER,
+  'east',
+)
 
 export const streetlight: readonly Prop[] = [
   { box: { x: LAMP_AT.x, z: LAMP_AT.z, w: 0.14, d: 0.14 }, h: LAMP_HEAD, color: '#3a3c3e', shape: 'cylinder', solid: true },

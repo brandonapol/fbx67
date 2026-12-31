@@ -1,6 +1,7 @@
 import type { State } from '../../text-game/src/types.ts'
 import { barnetteStops, barnetteTrustsWade } from '../../text-game/src/logic.ts'
 import type { Figure, Prop, Space } from './levels.ts'
+import { highwayPickup, policeCruiser } from './heroVehicles.ts'
 import type { Interactable, Vec } from './world.ts'
 import { add, scale, vec } from './world.ts'
 
@@ -174,23 +175,21 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
 }
 
 // The truck and the cruiser in their own frames, as the boats are (boat.ts): x across, z forward, centered.
-export const TRUCK_HULL: readonly Prop[] = [
-  { box: { x: 0, z: 0, w: 1.9, d: TRUCK_LENGTH }, h: 0.7, y: 0.45, color: '#5a6a4a' },
-  { box: { x: 0, z: 0.9, w: 1.8, d: 1.7 }, h: 0.85, y: 1.15, color: '#5a6a4a' },
-  { box: { x: 0, z: 1.75, w: 1.6, d: 0.05 }, h: 0.6, y: 1.25, color: '#9fb2bc' },
-  ...[-1.6, 1.6].flatMap((z) => [-0.85, 0.85].map((x): Prop => ({ box: { x, z, w: 0.3, d: 0.8 }, h: 0.8, color: '#1e1e1e', shape: 'cylinder' }))),
-]
+export const TRUCK_HULL: readonly Prop[] = highwayPickup(TRUCK_LENGTH, 1.9)
 
-export const CRUISER_HULL: readonly Prop[] = [
-  { box: { x: 0, z: 0, w: 1.9, d: 5.0 }, h: 0.7, y: 0.4, color: '#1d2a3a' },
-  { box: { x: 0, z: -0.2, w: 1.75, d: 2.3 }, h: 0.6, y: 1.1, color: '#e8e8e2' },
-  ...[-1.6, 1.6].flatMap((z) => [-0.85, 0.85].map((x): Prop => ({ box: { x, z, w: 0.3, d: 0.75 }, h: 0.75, color: '#1e1e1e', shape: 'cylinder' }))),
-]
+export const CRUISER_HULL: readonly Prop[] = policeCruiser({
+  length: 5.0,
+  width: 1.9,
+  bodyColor: '#2d3b4d',
+  doorColor: '#dadad4',
+  roofColor: '#dadad4',
+  beacon: 'bar',
+})
 
 // The light bar on the cruiser's roof, its two lamps; the view lights one at a time from lightColor.
 export const LIGHT_BAR: Readonly<Record<'red' | 'blue', Prop>> = {
-  red: { box: { x: -0.45, z: -0.2, w: 0.5, d: 0.3 }, h: 0.2, y: 1.72, color: '#e0322a', glow: true },
-  blue: { box: { x: 0.45, z: -0.2, w: 0.5, d: 0.3 }, h: 0.2, y: 1.72, color: '#2a5ae0', glow: true },
+  red: { box: { x: -0.45, z: -0.2, w: 0.5, d: 0.3 }, h: 0.2, y: 1.72, color: '#b84a44', roughness: 0.46, glow: true },
+  blue: { box: { x: 0.45, z: -0.2, w: 0.5, d: 0.3 }, h: 0.2, y: 1.72, color: '#4a6ab5', roughness: 0.46, glow: true },
 }
 
 const figures: readonly Figure[] = [
