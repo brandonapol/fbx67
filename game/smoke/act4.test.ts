@@ -95,7 +95,7 @@ test('Act 4 plays from its start to the end, a frame per beat in each band', { t
       if (isBeat(before, g)) {
         beats.push(g.story.scene)
         console.log(`  beat ${g.story.scene} in ${g.space}: ${((Date.now() - started) / 1000).toFixed(0)} s in`)
-        for (const b of bands) await run.capture(page, `${g.story.scene}${b.suffix}`, poseFor[g.space as keyof typeof poseFor]!, b.heat)
+        await run.captureBands(page, g.story.scene, poseFor[g.space as keyof typeof poseFor]!, bands)
       }
       before = g
       await take(page, nextStep(g))

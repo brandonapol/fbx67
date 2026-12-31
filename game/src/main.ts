@@ -105,6 +105,7 @@ import { distance, length, sub, vec } from './world.ts'
 import { fightHelp, intent as fightIntent } from './fightControls.ts'
 import { PROMPT_BOTTOM_CLEAR, promptHeight, promptScreenPos } from './promptLayout.ts'
 import { fightBlocks, fightHeading } from './fightCamera.ts'
+import { clampPace, stepAtPace } from './pace.ts'
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id)
@@ -881,32 +882,32 @@ view.app.on('update', (dtRaw: number) => {
     live.interactive = performance.now()
     performance.mark('second-rush:interactive')
   }
-  live.now += dt
+  const stepDt = live.pace > 0 ? dt : 0
+  live.now += stepDt
   const l3 = pad ? pressedNow(live.pad, pad.buttons, PAD.l3) : false
   const lean = pad ? padMove(pad) : { x: 0, y: 0 }
   live.run = runLatch(live.run, l3, Math.hypot(lean.x, lean.y))
   const padBefore = live.pad
   padFrame(pad)
   if (restartsBrawl(live.g, live.shove, settings.open() || live.g.panel !== undefined, live.pressed, pad, padBefore)) go('shove')
-  const frame = input(pad, dt)
-  if (length(frame.input.dir) > 0.05 && live.help) live.help = helpActivity(live.help, true, false, live.now)
+  const frame = input(pad, stepDt)
+  if (live.pace > 0 && length(frame.input.dir) > 0.05 && live.help) live.help = helpActivity(live.help, true, false, live.now)
   // In the barfight the verbs pressed since the last tick go with this one (fightControls.ts).
   const verbs = live.g.brawl ? fightIntent(live.controls.bindings, live.keys, live.pressed, pad, padBefore) : undefined
   live.pressed.clear()
-  moved(tick(live.g, verbs ? { ...frame.input, verbs } : frame.input, dt))
-  if (live.fighting !== !!live.g.brawl) {
-    live.fighting = !!live.g.brawl
-    renderHelp()
-    // The fight opens on its own framing: Wade is up off his stool with his back to the bar he was facing.
-    if (live.g.brawl) live.rig = { ...live.rig, yaw: headingFor(live.g), reach: 1, idle: 0 }
-  }
-  syncHelp()
-  const more = (n: number): void => {
-    if (n <= 0 || live.g.panel) return
-    moved(tick(live.g, input(pad, dt).input, dt))
-    more(n - 1)
-  }
-  more(live.pace - 1)
+  stepAtPace(live.g, live.pace, (cur, first) => {
+    moved(tick(cur, first ? (verbs ? { ...frame.input, verbs } : frame.input) : input(pad, stepDt).input, stepDt))
+    if (first) {
+      if (live.fighting !== !!live.g.brawl) {
+        live.fighting = !!live.g.brawl
+        renderHelp()
+        // The fight opens on its own framing: Wade is up off his stool with his back to the bar he was facing.
+        if (live.g.brawl) live.rig = { ...live.rig, yaw: headingFor(live.g), reach: 1, idle: 0 }
+      }
+      syncHelp()
+    }
+    return live.g
+  })
   placeRig(live.g)
   const g = live.g
   const calm = access()
@@ -921,15 +922,15 @@ view.app.on('update', (dtRaw: number) => {
     g.pos,
     headingFor(g),
     g.panel ? { yaw: 0, pitch: 0 } : frame.look,
-    dt,
+    stepDt,
     sway,
     playerBody(g).eye - crouchDrop + footY(g),
     heldBehind(g),
     men ? { ...camOpts, blocks: men } : camOpts,
   )
   live.rig = next.rig
-  view.sync(g, dt, next.pose, cold, calm.reduced)
-  audio.sync(g, dt)
+  view.sync(g, stepDt, next.pose, cold, calm.reduced)
+  audio.sync(g, stepDt)
   // The guitar in the hotel bar covers the room's voices by how well it is played (mixer.ts, coverGain); in
   // the Silver Pan the room hushes for it (barTalk.ts).
   audio.setCover(Math.max(cover(g.bar), barCover(g)))
@@ -968,8 +969,10 @@ Object.assign(window, {
       live.rig = { ...live.rig, yaw, pitch, idle: 0 }
     },
     audio: () => audio.status(),
-    pace: (n: number) => {
-      live.pace = Math.max(1, Math.round(n))
+    pace: (n?: number) => {
+      const was = live.pace
+      if (n !== undefined) live.pace = clampPace(n)
+      return was
     },
   },
 })
