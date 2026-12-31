@@ -126,6 +126,10 @@ classes; data over code.
 Run the cheap checks yourself: `make check/fast`, the one test file you touched, and `make generate/routes` when
 you changed text. Leave the sweep and the long verify to CI unless you are reproducing a failure.
 
+### Models
+
+- **Do not use Opus 5.6.** When using Claude, only use Claude Opus 5.5.
+
 ## Git and pull requests
 
 - **Branch off `main`.** `feat/<issue>-short-description`, `fix/<issue>-short-description`,
