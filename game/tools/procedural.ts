@@ -5,7 +5,7 @@ import type { Material, Texture } from '@gltf-transform/core'
 
 type V3 = readonly [number, number, number]
 
-export type MaterialId = 'siding' | 'trim' | 'roof' | 'glass' | 'awning' | 'metal' | 'concrete'
+export type MaterialId = 'siding' | 'trim' | 'roof' | 'glass' | 'awning' | 'metal' | 'concrete' | 'body' | 'rubber'
 
 // One piece is a hexahedron: four bottom corners then the four top corners above them, counterclockwise from below
 // starting at the front-left. Boxes and roof slabs are both pieces.
@@ -50,6 +50,17 @@ export type CurbBay = Readonly<{
   pluginX?: number
 }>
 
+export type VehicleStyle = 'sedan' | 'pickup' | 'wagon'
+
+export type Vehicle = Readonly<{
+  style: VehicleStyle
+  length: number
+  width: number
+  bodyHeight: number
+  cabinHeight: number
+  wheelRadius: number
+}>
+
 export type Surface = Readonly<{ baseColor: readonly [number, number, number]; roughness: number; metallic: number }>
 
 export type Textures = Readonly<{ baseColor: Uint8Array; normal: Uint8Array; orm: Uint8Array; mimeType: string; tileMeters: number }>
@@ -70,6 +81,26 @@ export const box = (material: MaterialId, min: V3, max: V3): Piece => {
     corners: [
       [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1],
       [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1],
+    ],
+  }
+}
+
+// Axis-aligned bottom rectangle at y0 tapering linearly to an axis-aligned top rectangle at y1; every side face is a
+// planar trapezoid with outward normals.
+const taperBox = (
+  material: MaterialId,
+  y0: number,
+  y1: number,
+  bottom: readonly [number, number, number, number],
+  top: readonly [number, number, number, number],
+): Piece => {
+  const [bx0, bx1, bz0, bz1] = bottom
+  const [tx0, tx1, tz0, tz1] = top
+  return {
+    material,
+    corners: [
+      [bx0, y0, bz0], [bx1, y0, bz0], [bx1, y0, bz1], [bx0, y0, bz1],
+      [tx0, y1, tz0], [tx1, y1, tz0], [tx1, y1, tz1], [tx0, y1, tz1],
     ],
   }
 }
@@ -289,6 +320,108 @@ export const curbBayPieces = (c: CurbBay): Piece[] => {
     )
   }
   return pieces
+}
+
+// 1950s-60s Fairbanks parked vehicle centered at (0, 0), resting on y = 0, facing +x (east at yawDeg 0, west at 180).
+// Pure geometric silhouette with zero brand badges or text.
+export const vehiclePieces = (v: Vehicle): Piece[] => {
+  if (v.length < 3.5 || v.length > 6.0) throw new Error(`vehicle length ${v.length} m must be between 3.5 and 6.0 m`)
+  if (v.width < 1.4 || v.width > 2.3) throw new Error(`vehicle width ${v.width} m must be between 1.4 and 2.3 m`)
+  if (v.bodyHeight <= 0.4 || v.cabinHeight <= 0.35) throw new Error('vehicle bodyHeight and cabinHeight must be positive')
+  if (v.wheelRadius < 0.25 || v.wheelRadius > 0.5) throw new Error(`vehicle wheelRadius ${v.wheelRadius} m out of range`)
+
+  const hl = v.length / 2
+  const hw = v.width / 2
+  const r = v.wheelRadius
+  const clearance = Math.max(0.22, r * 0.72)
+  const beltY = clearance + v.bodyHeight
+  const roofY = beltY + v.cabinHeight
+  const axleX = hl - 0.85
+  const tireW = 0.22
+
+  // Four wheels touching y = 0, each with an outer steel hubcap.
+  const wheels: Piece[] = [-axleX, axleX].flatMap((wx) =>
+    [-1, 1].flatMap((side) => {
+      const zOut = side * (hw - 0.02)
+      const zIn = side * (hw - 0.02 - tireW)
+      const z0 = Math.min(zIn, zOut)
+      const z1 = Math.max(zIn, zOut)
+      const capZ0 = side < 0 ? zOut - 0.02 : zOut
+      const capZ1 = side < 0 ? zOut : zOut + 0.02
+      return [
+        box('rubber', [wx - r, 0, z0], [wx + r, r * 2, z1]),
+        box('metal', [wx - r * 0.48, r * 0.52, capZ0], [wx + r * 0.48, r * 1.48, capZ1]),
+      ]
+    }),
+  )
+
+  // Front and rear steel bumpers, front grille, headlights and taillights.
+  const hardware: Piece[] = [
+    box('metal', [hl, clearance + 0.02, -hw + 0.04], [hl + 0.1, clearance + 0.2, hw - 0.04]),
+    box('metal', [-hl - 0.1, clearance + 0.02, -hw + 0.04], [-hl, clearance + 0.2, hw - 0.04]),
+    box('metal', [hl - 0.02, clearance + 0.24, -hw + 0.34], [hl + 0.03, beltY - 0.14, hw - 0.34]),
+    box('glass', [hl - 0.02, beltY - 0.32, -hw + 0.14], [hl + 0.03, beltY - 0.12, -hw + 0.3]),
+    box('glass', [hl - 0.02, beltY - 0.32, hw - 0.3], [hl + 0.03, beltY - 0.12, hw - 0.14]),
+    box('trim', [-hl - 0.02, beltY - 0.3, -hw + 0.12], [-hl + 0.02, beltY - 0.1, -hw + 0.28]),
+    box('trim', [-hl - 0.02, beltY - 0.3, hw - 0.28], [-hl + 0.02, beltY - 0.1, hw - 0.12]),
+  ]
+
+  if (v.style === 'pickup') {
+    const cabBack = -0.25
+    const cabFront = 0.72
+    const bedWall = 0.12
+    const bedFloorY = clearance + 0.24
+    return [
+      ...wheels,
+      ...hardware,
+      // Front hood and cab lower body.
+      taperBox('body', clearance, beltY, [cabBack, hl, -hw, hw], [cabBack, hl - 0.06, -hw + 0.04, hw - 0.04]),
+      // Cargo bed floor, side walls, tailgate, and timber stake rails.
+      box('trim', [-hl + bedWall, clearance, -hw + bedWall], [cabBack, bedFloorY, hw - bedWall]),
+      box('body', [-hl, clearance, -hw], [cabBack, beltY, -hw + bedWall]),
+      box('body', [-hl, clearance, hw - bedWall], [cabBack, beltY, hw]),
+      box('body', [-hl, clearance, -hw + bedWall], [-hl + bedWall, beltY, hw - bedWall]),
+      box('trim', [-hl + 0.06, beltY, -hw + 0.02], [cabBack - 0.04, beltY + 0.1, -hw + 0.08]),
+      box('trim', [-hl + 0.06, beltY, hw - 0.08], [cabBack - 0.04, beltY + 0.1, hw - 0.02]),
+      // Two-door cab greenhouse and two-tone cab roof.
+      taperBox('glass', beltY, roofY - 0.07, [cabBack + 0.04, cabFront, -hw + 0.08, hw - 0.08], [cabBack + 0.08, cabFront - 0.22, -hw + 0.18, hw - 0.18]),
+      taperBox('trim', roofY - 0.07, roofY, [cabBack + 0.04, cabFront - 0.2, -hw + 0.16, hw - 0.16], [cabBack + 0.08, cabFront - 0.24, -hw + 0.2, hw - 0.2]),
+    ]
+  }
+
+  if (v.style === 'wagon') {
+    const cabBack = -hl + 0.22
+    const cabFront = 0.72
+    return [
+      ...wheels,
+      ...hardware,
+      taperBox('body', clearance, beltY, [-hl, hl, -hw, hw], [-hl + 0.04, hl - 0.06, -hw + 0.04, hw - 0.04]),
+      // Side beltline trim.
+      box('trim', [-hl + 0.12, beltY - 0.2, -hw - 0.015], [hl - 0.12, beltY - 0.12, -hw + 0.02]),
+      box('trim', [-hl + 0.12, beltY - 0.2, hw - 0.02], [hl - 0.12, beltY - 0.12, hw + 0.015]),
+      // Long station-wagon greenhouse and two-tone roof.
+      taperBox('glass', beltY, roofY - 0.07, [cabBack, cabFront, -hw + 0.07, hw - 0.07], [cabBack + 0.18, cabFront - 0.26, -hw + 0.17, hw - 0.17]),
+      taperBox('trim', roofY - 0.07, roofY, [cabBack + 0.16, cabFront - 0.24, -hw + 0.15, hw - 0.15], [cabBack + 0.2, cabFront - 0.28, -hw + 0.19, hw - 0.19]),
+      // Roof rack rails.
+      box('metal', [cabBack + 0.35, roofY, -hw + 0.26], [cabFront - 0.45, roofY + 0.06, -hw + 0.31]),
+      box('metal', [cabBack + 0.35, roofY, hw - 0.31], [cabFront - 0.45, roofY + 0.06, hw - 0.26]),
+    ]
+  }
+
+  // Classic two-tone 1950s-60s sedan.
+  const cabBack = -1.15
+  const cabFront = 0.65
+  return [
+    ...wheels,
+    ...hardware,
+    taperBox('body', clearance, beltY, [-hl, hl, -hw, hw], [-hl + 0.06, hl - 0.08, -hw + 0.04, hw - 0.04]),
+    // Chrome side trim strips.
+    box('metal', [-hl + 0.15, beltY - 0.18, -hw - 0.015], [hl - 0.15, beltY - 0.12, -hw + 0.02]),
+    box('metal', [-hl + 0.15, beltY - 0.18, hw - 0.02], [hl - 0.15, beltY - 0.12, hw + 0.015]),
+    // Raked cabin greenhouse and two-tone roof cap.
+    taperBox('glass', beltY, roofY - 0.07, [cabBack, cabFront, -hw + 0.07, hw - 0.07], [cabBack + 0.28, cabFront - 0.28, -hw + 0.18, hw - 0.18]),
+    taperBox('trim', roofY - 0.07, roofY, [cabBack + 0.25, cabFront - 0.25, -hw + 0.16, hw - 0.16], [cabBack + 0.3, cabFront - 0.3, -hw + 0.21, hw - 0.21]),
+  ]
 }
 
 const materialFor = (doc: Document, id: MaterialId, s: Surface, tex: Textures | undefined): Material => {

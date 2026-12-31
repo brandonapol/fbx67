@@ -8,9 +8,15 @@ import { place } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
 import { available, focus, interact, press, start } from './prologue.ts'
 import { leaveBar, talk, toBed, upstairs, walk, walkLeg, writeLetter } from './drive.ts'
-import { BRIDGE, PLAY, buildings, doors, gaps, legs, pieces, placements, spawnAt, spawns, toWorld, yawOf } from './downtown.ts'
+import { BRIDGE, PLAY, buildings, doors, gaps, legs, pieces, placements, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
+import { townLayer } from './freezeup.ts'
+import { WATER_Y } from './highwater.ts'
+import { CRUISER, OFFICER_AT, SPAWN as OFFICER_SPAWN } from './officerStop.ts'
+import { poses } from './probe.ts'
+import { RIDE_PATH } from './skiff.ts'
+import { LEGS } from './trail.ts'
 import { spaces, solids } from './levels.ts'
-import { blocked, distance, hits, vec } from './world.ts'
+import { RADIUS, blocked, distance, hits, vec } from './world.ts'
 
 const map = readFileSync(new URL('../../docs/town-map.md', import.meta.url), 'utf8')
 
@@ -230,4 +236,88 @@ test('every downtown kit mesh references an existing .glb in game/public/props/ 
   const poles = meshed.filter((p) => p.mesh!.id === 'powerPole').map((p) => p.box.x).sort((a, b) => a - b)
   assert.ok(poles.length >= 6)
   for (let i = 1; i < poles.length; i++) assert.ok(poles[i] - poles[i - 1] <= 30, `pole gap ${poles[i] - poles[i - 1]} m > 30 m`)
+})
+
+test('Second Ave curb vehicles use all 3 variants, sit every ~15-20 m within blocks, and stay clear of walks, doors, alleys, skiff, and camera poses', () => {
+  const vehicleMeshes = secondAveVehicles.map(vehiclePiece)
+  const usedKinds = new Set(secondAveVehicles.map((v) => v.kind))
+  assert.deepEqual([...usedKinds].sort(), ['pickup50s', 'sedan50s', 'wagon50s'])
+
+  // Within-block spacing along each Second Ave curb stays <= 20 m (skipping cross-street & officerStop gaps).
+  for (const curb of [52, 60] as const) {
+    const xs = secondAveVehicles.filter((v) => v.curb === curb).map((v) => v.x).sort((a, b) => a - b)
+    assert.ok(xs.length >= 9, `curb ${curb} should have parked vehicles along Second Ave`)
+    for (let i = 1; i < xs.length; i++) {
+      const gap = xs[i]! - xs[i - 1]!
+      assert.ok(gap >= 10, `vehicles at x=${xs[i - 1]} and x=${xs[i]} on curb ${curb} are too close`)
+      // Same-block neighbors (not separated by Cushman [-7..7], Lacey [74..88], Noble [154..168], or officerStop/toWindow)
+      const sameBlock =
+        (xs[i - 1]! < -7 && xs[i]! < -7) ||
+        (xs[i - 1]! > 88 && xs[i]! < 154)
+      if (sameBlock) assert.ok(gap <= 20, `same-block gap ${gap} m on curb ${curb} exceeds 20 m`)
+    }
+  }
+
+  // No vehicle overlaps cross-streets, Blanchfield lane, or another vehicle.
+  const boxes = vehicleMeshes.map((p) => p.box)
+  const forbiddenX: readonly (readonly [number, number, number | undefined])[] = [
+    [-7, 7, undefined], // Cushman St
+    [39, 44, 52], // Blanchfield lane (north curb)
+    [74, 88, undefined], // Lacey St
+    [154, 168, undefined], // Noble St
+    [CRUISER.x - 2.6, CRUISER.x + 2.6, 60], // officerStop cruiser
+  ]
+  for (const v of secondAveVehicles) {
+    const b = vehiclePiece(v).box
+    for (const [x0, x1, curb] of forbiddenX) {
+      if (curb !== undefined && v.curb !== curb) continue
+      assert.ok(b.x + b.w / 2 <= x0 || b.x - b.w / 2 >= x1, `vehicle at x=${v.x} curb=${v.curb} intrudes on [${x0}, ${x1}]`)
+    }
+  }
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]!
+      const b = boxes[j]!
+      const overlap = Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.z - b.z) * 2 < a.d + b.d
+      assert.equal(overlap, false, `vehicles ${i} and ${j} overlap`)
+    }
+  }
+
+  // Sample points along prologue legs, Act 1 search legs, officerStop walk, skiff channel, doors, spawns, and smoke poses.
+  const sampleSegs = (pts: readonly (readonly [number, number])[]) =>
+    pts.slice(1).flatMap(([x1, z1], i) => {
+      const [x0, z0] = pts[i]!
+      const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.25)
+      return Array.from({ length: n + 1 }, (_, k) => vec(x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n))
+    })
+
+  const clearancePoints = [
+    ...legs.flatMap((l) => sampleSegs(l.route)),
+    ...Object.values(LEGS).flatMap((l) => sampleSegs(l)),
+    ...sampleSegs([[OFFICER_SPAWN.x, OFFICER_SPAWN.z], [OFFICER_AT.x - 0.8, OFFICER_AT.z + 0.3]]),
+    ...sampleSegs(RIDE_PATH.map((p) => [p.x, p.z] as const)),
+    ...spawns.filter((s) => !s.inside).map((s) => vec(s.x, s.z)),
+    ...doors.map((d) => d.at),
+    ...buildings.flatMap((b) => (b.door ? [b.door] : [])),
+    ...Object.values(poses)
+      .filter((p) => p.space === 'downtown' || p.space === 'flood' || p.space === 'line' || p.space === 'street')
+      .flatMap((p) => [p.pos, vec(p.shot.eye[0], p.shot.eye[2])]),
+  ]
+
+  for (const pt of clearancePoints) {
+    for (const b of boxes) {
+      assert.ok(!hits(pt, b, RADIUS + 0.05), `point (${pt.x.toFixed(2)}, ${pt.z.toFixed(2)}) collides with vehicle ${JSON.stringify(b)}`)
+    }
+  }
+
+  // Seasonal flood & winter checks: half-submerged in Act 1 flood, snow-dusted + plugged in during Act 2/3 winter.
+  for (const p of vehicleMeshes) {
+    assert.ok((p.y ?? 0) < WATER_Y && (p.y ?? 0) + p.h > WATER_Y, 'curb vehicle sits half-submerged in Act 1 floodwater')
+  }
+  const winter = townLayer('winter', '1967-12-21T12:00')
+  for (const v of secondAveVehicles) {
+    const vp = vehiclePiece(v)
+    const cap = winter.find((p) => p.color === '#dfe2e6' && p.box.x === vp.box.x && p.box.z === vp.box.z && p.y === vp.h)
+    assert.ok(cap && cap.flat && !cap.solid, `vehicle at x=${v.x} curb=${v.curb} missing winter snow cap`)
+  }
 })

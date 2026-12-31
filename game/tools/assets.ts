@@ -13,8 +13,8 @@ import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/function
 import { MeshoptEncoder } from 'meshoptimizer'
 import sharp from 'sharp'
 import { buildKit } from './atlas.ts'
-import type { BrickBlock, CurbBay, FalseFront, MaterialId, Piece, PowerPole, Surface } from './procedural.ts'
-import { brickBlockPieces, buildDocument, curbBayPieces, falseFrontPieces, powerPolePieces } from './procedural.ts'
+import type { BrickBlock, CurbBay, FalseFront, MaterialId, Piece, PowerPole, Surface, Vehicle } from './procedural.ts'
+import { brickBlockPieces, buildDocument, curbBayPieces, falseFrontPieces, powerPolePieces, vehiclePieces } from './procedural.ts'
 import { MAX_EDGE, encodeTextures, formatFromEnv, stillFormat } from './textures.ts'
 
 type Pinned = Readonly<{ asset: string; resolution: string; files: Readonly<Record<string, string>> }>
@@ -26,6 +26,7 @@ type Building =
   | (BrickBlock & BuildingSurfaces & Readonly<{ kind: 'brickBlock' }>)
   | (PowerPole & BuildingSurfaces & Readonly<{ kind: 'powerPole' }>)
   | (CurbBay & BuildingSurfaces & Readonly<{ kind: 'curbBay' }>)
+  | (Vehicle & BuildingSurfaces & Readonly<{ kind: 'vehicle' }>)
 // Props that share one texture set, by atlas name, each with the pixel size of its square cell. They ship together as
 // props/atlas-<name>.glb instead of one file each.
 type Atlas = Readonly<Record<string, number>>
@@ -136,6 +137,7 @@ const piecesFor = (b: Building): Piece[] => {
     case 'brickBlock': return brickBlockPieces(b)
     case 'powerPole': return powerPolePieces(b)
     case 'curbBay': return curbBayPieces(b)
+    case 'vehicle': return vehiclePieces(b)
   }
 }
 

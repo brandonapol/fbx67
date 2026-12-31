@@ -32,6 +32,9 @@ Generated from parameters by committed code; no third-party content except the m
 | `brickBlock` | `brickBlockPieces` in `game/tools/procedural.ts` | `buildings.brickBlock` in `environment.json` |
 | `powerPole` | `powerPolePieces` in `game/tools/procedural.ts` | `buildings.powerPole` in `environment.json` |
 | `curbBay` | `curbBayPieces` in `game/tools/procedural.ts` | `buildings.curbBay` in `environment.json` |
+| `sedan50s` | `vehiclePieces` in `game/tools/procedural.ts` | `buildings.sedan50s` in `environment.json` |
+| `pickup50s` | `vehiclePieces` in `game/tools/procedural.ts` | `buildings.pickup50s` in `environment.json` |
+| `wagon50s` | `vehiclePieces` in `game/tools/procedural.ts` | `buildings.wagon50s` in `environment.json` |
 | Silver Pan dressing | `pieces` in `game/src/silverPan.ts` | Gray-box primitives (box, cylinder, cone) in flat colors, no textures or meshes |
 | Help tent dressing (St. Joseph's in the flood) | `pieces` and the furniture in `game/src/hospital.ts` | Gray-box primitives (box, cylinder) in flat colors, no textures or meshes |
 | Land office dressing (Act 1, after the water) | `pieces` in `game/src/landoffice.ts` | Gray-box primitives (box, cylinder) in flat colors, no textures or meshes |
