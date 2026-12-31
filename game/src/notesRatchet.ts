@@ -32,6 +32,8 @@ import { rashOut } from './rashBot.ts'
 import { ROUTE_NOTES } from './skiing.ts'
 import { skiOut } from './skiBot.ts'
 import { digOut } from './digBot.ts'
+import { CHOICE_NOTES, WRECK_MISSION } from './wreck.ts'
+import { wreckOut } from './wreckBot.ts'
 import type { SpaceId } from './levels.ts'
 import { playSearch, start as startWalk } from './trailDrive.ts'
 import type { Interactable } from './world.ts'
@@ -162,10 +164,12 @@ const labSenders = (stop: Stop, arrived: Game): readonly Sender[] => {
 // the spot being the trail itself.
 export const TRAIL = 'trail'
 const SEARCH = 'searchForEli'
+const trailed = new WeakMap<Stop, readonly State[]>()
 const trailSenders = (stop: Stop, g: Game): readonly Sender[] => {
   const m = mission(stop.state)
   if (m?.id !== SEARCH || g.space !== 'line') return []
-  const landed = m.endings.map((e) => playSearch(startWalk(g), e.applies, endOf(m, e)).game.story)
+  const landed = trailed.get(stop) ?? m.endings.map((e) => playSearch(startWalk(g), e.applies, endOf(m, e)).game.story)
+  trailed.set(stop, landed)
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: TRAIL }))
 }
 
@@ -212,10 +216,12 @@ const barSenders = (stop: Stop, arrived: Game): readonly Sender[] => {
 // (engineOut.ts), the order prompt starts it, and its steady player (nightBot.ts) plays each order with each signal to
 // first light, the spot being the night itself.
 export const NIGHT = 'night'
+const nighted = new WeakMap<Stop, readonly State[]>()
 const nightSenders = (stop: Stop): readonly Sender[] => {
   if (mission(stop.state)?.id !== LONG_NIGHT) return []
   const g = resume(stop.state, [0])
-  const landed = ORDERS.flatMap((o) => SIGNALS.map((sig) => nightOut(press(g, `note:${o}`), sig).story))
+  const landed = nighted.get(stop) ?? ORDERS.flatMap((o) => SIGNALS.map((sig) => nightOut(press(g, `note:${o}`), sig).story))
+  nighted.set(stop, landed)
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: NIGHT }))
 }
 
@@ -223,9 +229,11 @@ const nightSenders = (stop: Stop): readonly Sender[] => {
 // skier (skiBot.ts) skis it to the top of the slope, the spot being the slope itself.
 export const SLOPE = 'slope'
 const SKI = 'theSkiSearch'
+const skied = new WeakMap<Stop, readonly State[]>()
 const skiSenders = (stop: Stop, g: Game): readonly Sender[] => {
   if (mission(stop.state)?.id !== SKI || g.space !== 'search') return []
-  const landed = Object.values(ROUTE_NOTES).map((n) => skiOut(press(g, `note:${n}`)).story)
+  const landed = skied.get(stop) ?? Object.values(ROUTE_NOTES).map((n) => skiOut(press(g, `note:${n}`)).story)
+  skied.set(stop, landed)
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: SLOPE }))
 }
 
@@ -234,9 +242,11 @@ const skiSenders = (stop: Stop, g: Game): readonly Sender[] => {
 export const DIG = 'dig'
 const DIG_MISSION = 'lucysDig'
 const FIRST_DIGS = ['stove', 'cache', 'marker'] as const
+const dug = new WeakMap<Stop, readonly State[]>()
 const digSenders = (stop: Stop, g: Game): readonly Sender[] => {
   if (mission(stop.state)?.id !== DIG_MISSION || g.space !== 'owensCamp') return []
-  const landed = FIRST_DIGS.map((first) => digOut(g, first).story)
+  const landed = dug.get(stop) ?? FIRST_DIGS.map((first) => digOut(g, first).story)
+  dug.set(stop, landed)
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: DIG }))
 }
 
@@ -270,6 +280,17 @@ const recordsSenders = (stop: Stop, g: Game): readonly Sender[] => {
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: LOCK_SPOT.id }))
 }
 
+// Wade's morning at the wreck (wreck.ts): after the fall's yell, its steady player (wreckBot.ts) examines all three
+// engine clues one-handed and then wakes Jake to pick wakeJake or keepIt, the spot being the wreck itself.
+export const WRECK = 'wreck'
+const wrecked = new WeakMap<Stop, readonly State[]>()
+const wreckSenders = (stop: Stop, g: Game): readonly Sender[] => {
+  if (mission(stop.state)?.id !== WRECK_MISSION || g.space !== 'wreck') return []
+  const landed = wrecked.get(stop) ?? CHOICE_NOTES.map((choice) => wreckOut(g, choice).story)
+  wrecked.set(stop, landed)
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: WRECK }))
+}
+
 export const sendersAt = (stop: Stop, without: (space: SpaceId, spot: string) => boolean = () => false): readonly Sender[] => {
   const r = route(stop.state, 'story')
   if (openLetter(stop.state)) {
@@ -282,7 +303,7 @@ export const sendersAt = (stop: Stop, without: (space: SpaceId, spot: string) =>
   if (g.records) return without(g.space, LOCK_SPOT.id) ? [] : recordsSenders(stop, g)
   // The space Wade is in, which is not always the one the story routes to: the photo lab is asked in Lucy's kitchen.
   const space = g.space
-  return [...(without(r.space, FIGHT) ? [] : fightSenders(stop, g)), ...(without(space, NIGHT) ? [] : nightSenders(stop)), ...(without(space, SLOPE) ? [] : skiSenders(stop, g)), ...(without(space, DIG) ? [] : digSenders(stop, g)), ...(without(space, TRAIL) ? [] : trailSenders(stop, g)), ...(without('eielson', LAB_SPOT.id) ? [] : labSenders(stop, g)), ...(without('eielson', DIAL_SPOT.id) ? [] : cabinetSenders(stop, g)), ...(without('hotelBar', SET) ? [] : barSenders(stop, g)), ...available(g)
+  return [...(without(r.space, FIGHT) ? [] : fightSenders(stop, g)), ...(without(space, NIGHT) ? [] : nightSenders(stop)), ...(without(space, SLOPE) ? [] : skiSenders(stop, g)), ...(without(space, DIG) ? [] : digSenders(stop, g)), ...(without(space, WRECK) ? [] : wreckSenders(stop, g)), ...(without(space, TRAIL) ? [] : trailSenders(stop, g)), ...(without('eielson', LAB_SPOT.id) ? [] : labSenders(stop, g)), ...(without('eielson', DIAL_SPOT.id) ? [] : cabinetSenders(stop, g)), ...(without('hotelBar', SET) ? [] : barSenders(stop, g)), ...available(g)
     .filter((i) => !without(space, i.id))
     .flatMap((i) => {
       const at = facing(g, i)

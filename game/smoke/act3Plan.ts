@@ -6,6 +6,7 @@ import { nextPress } from '../src/survivalPlay.ts'
 import { CRASH_TIME } from '../src/engineOut.ts'
 import { skiTarget } from '../src/skiBot.ts'
 import { nextSpot, wayTo } from '../src/digBot.ts'
+import { nextWreckSpot, wayToWreck } from '../src/wreckBot.ts'
 import { available, focus } from '../src/prologue.ts'
 import { yawTo } from './act1Plan.ts'
 import type { Step } from './act2Plan.ts'
@@ -42,6 +43,17 @@ export const nextStep = (g: Game): Step => {
     if (spot && focus(g)?.id === spot.id) return { kind: 'interact', spot: spot.id, hold: spot.hold !== undefined }
     if (spot) {
       const points = wayTo(g.pos, id!).map((p) => [p.x, p.z] as const)
+      const end = points.at(-1)!
+      return { kind: 'walk', spot: spot.id, points, yaw: yawTo({ x: end[0], z: end[1] }, spot) }
+    }
+  }
+  // At the wreck Wade examines all three engine clues one-handed, then walks back to Jake (wreckBot.ts).
+  if (g.space === 'wreck' && g.wreck && !g.panel && !g.holding) {
+    const id = nextWreckSpot(g)
+    const spot = available(g).find((i) => i.id === id)
+    if (spot && focus(g)?.id === spot.id) return { kind: 'interact', spot: spot.id, hold: false }
+    if (spot) {
+      const points = wayToWreck(g.pos, id!).map((p) => [p.x, p.z] as const)
       const end = points.at(-1)!
       return { kind: 'walk', spot: spot.id, points, yaw: yawTo({ x: end[0], z: end[1] }, spot) }
     }

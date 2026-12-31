@@ -69,6 +69,8 @@ import { hallClose, hallNote, hallSpot, standFor } from './chiefsMeeting.ts'
 import { confessing, confessionEntry, confessionSpot, isConfessionSpace } from './confession.ts'
 import { OPEN_FOLDER, folderPanel, leafOf } from './folder.ts'
 import { act4TownBack, act4TownSpot, isAct4TownSpace } from './act4Town.ts'
+import type { Wreck, WreckLook } from './wreck.ts'
+import { CLUE_DETAIL, JAKE_SPOT, WADE_FACING, WADE_SPAWN, allExamined, atFall, examine, examining, freshWreck, isClue, wreckSpot } from './wreck.ts'
 
 import { lightingFor } from './lighting.ts'
 import type { Body, ClipId, Motion } from './cast.ts'
@@ -121,9 +123,10 @@ export type Game = Readonly<{
   lit?: true
   carrying?: 'ledger'
   doused?: true
-  // What Wade is leaning over to look at close: the knot at the cabin (knot.ts), Curly's hands (bushStrip.ts), or the
-  // line match on the workbench in Curly's hangar (curlysHangar.ts), while its menu is open.
-  look?: Look | TieLook | HangarLook
+  // What Wade is leaning over to look at close: the knot at the cabin (knot.ts), Curly's hands (bushStrip.ts), the
+  // line match on the workbench in Curly's hangar (curlysHangar.ts), or a clue on the wrecked engine (wreck.ts),
+  // while its panel is open.
+  look?: Look | TieLook | HangarLook | WreckLook
   // Seconds since the current took Wade's feet on the search for Eli, while the screen fades (hazards.ts).
   swept?: number
   // The letter to Lucy is out of Owen's jacket and in the post box on Cushman; the dock's note says so (floatDock.ts).
@@ -168,6 +171,8 @@ export type Game = Readonly<{
   crouching?: boolean
   // The leaf of the Major's folder Wade is reading while Lucy holds it out (folder.ts).
   folder?: number
+  // Wade's morning at the wreck (wreck.ts): which engine clues he has examined one-handed before waking Jake.
+  wreck?: Wreck
 }>
 
 // The fight's verbs, pressed this frame (fightControls.ts); only the barfight reads them.
@@ -246,6 +251,7 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
   rash: undefined,
   crouching: undefined,
   folder: undefined,
+  wreck: undefined,
 })
 
 export const start = (): Game => ({
@@ -311,6 +317,7 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'hall') return hallSpot(g.story, i.id)
     if (isConfessionSpace(g.space)) return confessionSpot(g.story, i.id)
     if (isAct4TownSpace(g.space)) return act4TownSpot(g.story, g.space, i.id)
+    if (g.space === 'wreck') return wreckSpot(g.story, g.wreck, i.id)
     return true
   })
 
@@ -458,6 +465,13 @@ const arrive = (g: Game): Game => {
   // Engine out: at the night's start the crash plays from the engine's first cough, and Lucy comes to in the wreck to
   // the story's order prompt (engineOut.ts).
   if (r.space === 'wreck' && g.space !== 'wreck' && night.starts(g.story)) return inCrash({ ...enter(g, 'wreck'), crash: 0 }, 0)
+  // Wade's morning at the wreck (wreck.ts): the fall opens a3_arm's menu on the hillside, and after the yell Wade
+  // stands by the fire ready to examine the engine one-handed.
+  if (r.space === 'wreck' && atFall(g.story)) return menuPanel(g.space === 'wreck' ? g : enter(g, 'wreck', WADE_SPAWN, WADE_FACING))
+  if (r.space === 'wreck' && examining(g.story)) {
+    const into = g.space === 'wreck' ? { ...g, panel: undefined } : enter(g, 'wreck', WADE_SPAWN, WADE_FACING)
+    return { ...into, wreck: into.wreck ?? freshWreck() }
+  }
   if (r.space === 'search') {
     const into = g.space === 'search' ? g : enter(g, 'search')
     const way = routeOf(g.path)
@@ -863,7 +877,7 @@ export const shows = (g: Game, w: Mark | undefined): boolean =>
               : w === 'wrecked'
                 ? !gliding(g.crash)
                 : w === 'burning'
-                  ? g.night?.run.fire !== undefined && burning(g.night.run.fire)
+                  ? (g.night?.run.fire !== undefined && burning(g.night.run.fire)) || (g.space === 'wreck' && pov(g.story) === 'wade')
                   : w === 'stamped'
                     ? g.night?.run.carried.signal === 'stampX' && g.night.run.carried.signalled
                     : w === 'fuseLit'
@@ -971,6 +985,15 @@ export const interact = (g: Game): Game => {
   // Lucy says it, and decision 5 is Wade's: her folder to read first, no way to walk off from her and no clock. In his
   // room or at Barnette's desk the scene's own text and its one note come up.
   if (isConfessionSpace(g.space)) return { ...g, vel: zero, panel: confessing(g.story) ? confessionPanel(g.story) : storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
+  // At the wreck, Wade examines each engine clue one-handed; once all three are examined, waking Jake opens a3_wreck's
+  // own menu (wreck.ts).
+  if (g.space === 'wreck' && g.wreck && isClue(id)) {
+    const d = CLUE_DETAIL[id]
+    return { ...g, vel: zero, look: id, wreck: examine(g.wreck, id), panel: { kind: 'story', title: d.title, text: d.text, buttons: [close('Step back.')] } }
+  }
+  if (g.space === 'wreck' && id === JAKE_SPOT.id && allExamined(g.wreck)) {
+    return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
+  }
   // At the officer the scene's own text is his read of Wade's heat, and its menu is walking on. He has his say whatever
   // Wade does: there is no stepping back from it.
   if (g.space === 'street' && id === OFFICER_SPOT.id) return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story)) }

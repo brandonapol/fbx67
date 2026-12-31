@@ -14,5 +14,3 @@ a3_home:police
 a3_home:tellEli
 theRashPlan:safe
 theRashPlan:stayedOut
-theWreck:notShown
-theWreck:shown
