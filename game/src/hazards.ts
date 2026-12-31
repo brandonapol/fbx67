@@ -10,7 +10,8 @@ import type { Box, Vec } from './world.ts'
 import { RADIUS, add, distance, length, move, normalize, scale, sub, vec } from './world.ts'
 import { avenues, streets } from './downtown.ts'
 import { WATER_Y, depthAt } from './highwater.ts'
-import { FROM_TENT, LEGS, wadePace } from './trail.ts'
+import { FROM_TENT, KNEE, LEGS, wadePace } from './trail.ts'
+import type { Footing } from './lucyFooting.ts'
 import { drift, takesFeet } from './current.ts'
 
 // The flood as texture on the search for Eli (issue #229, docs/acts/act1-missions.md, section 1): what is under the
@@ -36,6 +37,19 @@ export const depthOver = (p: Vec): number => depthAt(p.z) + HOLES.filter((h) => 
 
 // Wading pace over the street with what is under it (trail.ts, wadePace). A deck he stands on is dry.
 export const paceThrough = (p: Vec, raised: number): number => (raised > 0 ? 1 : wadePace(depthOver(p)))
+
+// Wading footing over the flooded street: dry on a deck; below the knee Wade can jog; at or above the knee (0.5 m)
+// deep water suppresses jogging, matching lucyFooting.ts's deep-snow footing rules.
+export const wadeFooting = (p: Vec, raised: number): Footing => {
+  if (raised > 0) return { pace: 1, run: true }
+  const d = depthOver(p)
+  return { pace: wadePace(d), run: d < KNEE }
+}
+
+// How far below y = 0 Wade's soles sit in deep floodwater so the flat WATER_Y plane reads at the true depth
+// (thigh/waist) rather than ankle-deep everywhere.
+export const wadeSink = (p: Vec, raised: number): number =>
+  raised > 0 ? 0 : Math.min(0.85, Math.max(0, depthOver(p) - WATER_Y))
 
 // The swirl over each hole, a shade darker than the water around it.
 export const swirls: readonly Prop[] = HOLES.map((h) => ({

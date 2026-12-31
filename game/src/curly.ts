@@ -148,8 +148,12 @@ export const HEARING: Readonly<Record<Surface, Readonly<{ walk: number; run: num
   water: { walk: 3, run: 12 },
 }
 
-export const noiseRadius = (surface: Surface, speed: number): number =>
-  speed <= MOVING ? 0 : speed > RUN_FROM ? HEARING[surface].run : HEARING[surface].walk
+export const noiseRadius = (surface: Surface, speed: number, crouching = false): number => {
+  if (speed <= MOVING) return 0
+  if (speed > RUN_FROM) return HEARING[surface].run
+  if (crouching) return surface === 'water' ? HEARING.water.walk * 0.5 : 0
+  return HEARING[surface].walk
+}
 
 // --- What Curly is doing in the game: his clock, the noise he turned to, how much he has seen ---
 
@@ -230,20 +234,20 @@ export const curlyCampAnim = (pose: Pose, reduced = false): Readonly<{ clip: Cli
 }
 
 // One step of Curly's attention: whether he hears Owen, how his alarm runs out, how the indicator fills.
-export type Heard = Readonly<{ pos: Vec; vel: Vec; surface: Surface }>
+export type Heard = Readonly<{ pos: Vec; vel: Vec; surface: Surface; crouching?: boolean }>
 
 export const listen = (w: Watch, t: number, owen: Heard): Watch => {
   const ended = w.alarm && t - w.alarm.since >= ALARM_TIME ? { ...w, lost: w.lost + ALARM_TIME, alarm: undefined } : w
   if (ended.alarm || ended.caught !== undefined) return ended
   const pose = routine(clockOf(ended, t))
   if (pose.eyes || pose.beat === 'glance') return ended
-  const r = noiseRadius(owen.surface, length(owen.vel))
+  const r = noiseRadius(owen.surface, length(owen.vel), owen.crouching === true)
   return r > 0 && distance(owen.pos, pose.at) <= r ? { ...ended, alarm: { at: owen.pos, since: t } } : ended
 }
 
-export const notice = (w: Watch, seen: boolean, dt: number): Watch => ({
+export const notice = (w: Watch, seen: boolean, dt: number, crouching = false): Watch => ({
   ...w,
-  aware: Math.max(0, Math.min(1, w.aware + (seen ? dt / FILL : -dt / DRAIN))),
+  aware: Math.max(0, Math.min(1, w.aware + (seen ? dt / (crouching ? FILL * 1.5 : FILL) : -dt / DRAIN))),
 })
 
 // His lighter: the cue that he has finished a task and is about to look. Heard as the glance begins.

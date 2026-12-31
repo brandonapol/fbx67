@@ -184,6 +184,13 @@ test('a link into the records room starts the run at its door; anywhere else it 
   assert.equal(arrival(photos, COUNTER, 0), undefined)
 })
 
+test('crouching in the photo lab reduces watcher detection range and slows awareness buildup', () => {
+  const lab: Lab = { ...begin('lunch', COUNTER, 0), clock: seen.clock }
+  const upright = step(lab, seen.pos, 0, undefined, FILL / 2, false).lab
+  const crouched = step(lab, seen.pos, 0, undefined, FILL / 2, true).lab
+  assert.ok(crouched.aware < upright.aware, `crouched aware (${crouched.aware}) < upright (${upright.aware})`)
+})
+
 test("the base entry is the story place's spawn, and a place off the base is an error, not a guess", () => {
   const e = baseEntry(photos)
   assert.ok(Number.isFinite(e.at.x) && Number.isFinite(e.at.z) && Number.isFinite(e.facing))

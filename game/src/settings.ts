@@ -91,18 +91,22 @@ export const mountPrefs = (get: () => Prefs, set: (p: Prefs) => void): void => {
   const contrast = $<HTMLInputElement>('high-contrast')
   const cone = $<HTMLInputElement>('sight-cone')
   const help = $<HTMLInputElement>('show-help')
+  const tapHold = $<HTMLInputElement>('tap-hold')
   const draw = (): void => {
     text.value = get().text
     motion.value = get().motion
     contrast.checked = get().contrast
     cone.checked = get().cone
     help.checked = get().help
+    tapHold.checked = get().tapHold
   }
-  const change = (): void => set(parsePrefs(JSON.stringify({ text: text.value, motion: motion.value, contrast: contrast.checked, cone: cone.checked, help: help.checked })))
+  const change = (): void =>
+    set(parsePrefs(JSON.stringify({ text: text.value, motion: motion.value, contrast: contrast.checked, cone: cone.checked, help: help.checked, tapHold: tapHold.checked })))
   text.addEventListener('change', change)
   motion.addEventListener('change', change)
   contrast.addEventListener('change', change)
   cone.addEventListener('change', change)
   help.addEventListener('change', change)
+  tapHold.addEventListener('change', change)
   draw()
 }

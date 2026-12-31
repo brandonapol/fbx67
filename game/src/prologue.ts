@@ -25,7 +25,7 @@ import type { Look } from './knot.ts'
 import { knotSpot } from './knot.ts'
 import { searchSpot } from './searchEli.ts'
 import { entryFrom, walksUp } from './trail.ts'
-import { paceThrough, wash } from './hazards.ts'
+import { wadeFooting, wadeSink, wash } from './hazards.ts'
 import { isRoomThing, roomThingsOpen, useRoom } from './room.ts'
 import type { Playing } from './jukebox.ts'
 import { JUKEBOX_SPOT, jukeboxPanel, pickSong } from './jukebox.ts'
@@ -57,7 +57,7 @@ import type { RouteId } from './skiing.ts'
 import type { Night } from './survivalPlay.ts'
 import type { Rash } from './rashPlans.ts'
 import type { Dig } from './owensCamp.ts'
-import { FAILED, JAKE, LETTER_TITLE, READ_TIME, WARM_HANDS, arrival as digArrival, campFooting, campSpot, canWarm, digTime, digging, dug as dugAt, exposure as digExposure, letterLine, reread, step as digStep, warmTime, warmed } from './owensCamp.ts'
+import { FAILED, JAKE, LETTER_TITLE, READ_HOLD, WARM_HANDS, arrival as digArrival, campFooting, campSpot, canWarm, digHoldTime, digging, dug as dugAt, exposure as digExposure, isDigSpot, letterLine, reread, saveProgress, spotProgress, step as digStep, warmHoldTime, warmed, workRate } from './owensCamp.ts'
 import * as night from './survivalPlay.ts'
 import * as rash from './rashPlans.ts'
 import { burning, pace as footPace } from './survival.ts'
@@ -77,11 +77,12 @@ export { HIDE_TIME } from './camp.ts'
 export const WALK = WALK_SPEED
 export const JOG = JOG_SPEED
 export { INDOOR_PACE }
+export const CROUCH_PACE = 0.65
 export const ACCEL = 9
-export const INDOOR_ACCEL = 5
+export const INDOOR_ACCEL = 7
 export const DECEL = 12
-export const TURN_RATE = 10
-export const TURN_GO = 0.5
+export const TURN_RATE = 14
+export const TURN_GO = 1.25
 
 export type Button = Readonly<{ id: string; label: string }>
 
@@ -155,12 +156,14 @@ export type Game = Readonly<{
   // Wade's rash plan lead-in (burn or gunpoint, rashPlans.ts): the one-handed staged beat and on-foot lead-in up to
   // Lucy's interception, played as a live panel over the story backdrop.
   rash?: Rash
+  // Explicit stealth crouch state (input.ts, crouch).
+  crouching?: boolean
 }>
 
 // The fight's verbs, pressed this frame (fightControls.ts); only the barfight reads them.
 export type Verbs = Readonly<{ shove: boolean; grab: boolean; use: boolean }>
 
-export type Input = Readonly<{ dir: Vec; hold: boolean; run?: boolean; limit?: number; view?: number; verbs?: Verbs }>
+export type Input = Readonly<{ dir: Vec; hold: boolean; run?: boolean; crouch?: boolean; limit?: number; view?: number; verbs?: Verbs }>
 
 const zero = vec(0, 0)
 
@@ -230,6 +233,7 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
   night: undefined,
   dig: undefined,
   rash: undefined,
+  crouching: undefined,
 })
 
 export const start = (): Game => ({
@@ -615,16 +619,17 @@ const scolded = (g: Game, dt: number): Game => {
 // he can see him.
 const attend = (g: Game, dt: number): Game => {
   if (g.space !== 'camp') return g
-  const heard = listen(watchOf(g), g.t, { pos: g.pos, vel: g.vel, surface: surfaceAt(g.pos) })
+  const crouching = g.crouching === true
+  const heard = listen(watchOf(g), g.t, { pos: g.pos, vel: g.vel, surface: surfaceAt(g.pos), crouching })
   const next = { ...g, watch: heard }
-  return { ...next, watch: notice(heard, seen(next), dt) }
+  return { ...next, watch: notice(heard, seen(next), dt, crouching) }
 }
 
 // The photo lab run, once a frame after Wade's step (photoLab.ts): the way in goes as he steps into the records room,
 // the drawers' note as he walks out with the prints, and a watcher who sees him where he has no business stops him.
 const labWatch = (g: Game, dt: number): Game => {
   if (!g.lab || g.space !== 'eielson') return g
-  const s = labStep(g.lab, g.pos, g.facing, g.holding, dt)
+  const s = labStep(g.lab, g.pos, g.facing, g.holding, dt, g.crouching === true)
   if (s.send && s.lab.found) return press({ ...g, lab: s.lab }, `note:${s.send}`)
   const sent = s.send ? sendNote(g, s.send) : g
   return s.lab.caught !== undefined ? { ...sent, lab: s.lab, holding: undefined, vel: zero } : { ...sent, lab: s.lab }
@@ -647,7 +652,7 @@ const retryLab = (g: Game, lab: Lab): Game => {
 // office with everything back, and the duty airman's light, or his ear while the screwdriver works, stops him.
 const cabinetWatch = (g: Game, dt: number): Game => {
   if (!g.cabinet || g.space !== 'eielson') return g
-  const s = cabinetStep(g.cabinet, g.pos, g.holding?.id === PRY_SPOT.id, dt)
+  const s = cabinetStep(g.cabinet, g.pos, g.holding?.id === PRY_SPOT.id, dt, g.crouching === true)
   if (s.send) return press({ ...g, cabinet: undefined }, `note:${s.send}`)
   return s.cabinet.caught !== undefined ? { ...g, cabinet: s.cabinet, holding: undefined, vel: zero } : { ...g, cabinet: s.cabinet }
 }
@@ -798,11 +803,14 @@ export const interact = (g: Game): Game => {
   // In the hotel bar, mid-song, interact is the strum (hotelBar.ts).
   if (g.space === 'hotelBar' && g.bar?.song) return { ...g, bar: strum(g.bar) }
   const target = focus(g)
-  if (!target && canWarmHands(g)) return { ...g, vel: zero, holding: { id: WARM_HANDS, progress: 0, time: warmTime(g.dig!) } }
-  if (!target) return canRead(g) ? { ...g, vel: zero, holding: { id: READ_LETTER, progress: 0, time: READ_TIME } } : canLight(g) ? { ...g, vel: zero, holding: { id: CIGARETTE, progress: 0, time: LIGHT_TIME } } : g
+  if (!target && canWarmHands(g)) return { ...g, vel: zero, holding: { id: WARM_HANDS, progress: 0, time: warmHoldTime() } }
+  if (!target) return canRead(g) ? { ...g, vel: zero, holding: { id: READ_LETTER, progress: 0, time: READ_HOLD } } : canLight(g) ? { ...g, vel: zero, holding: { id: CIGARETTE, progress: 0, time: LIGHT_TIME } } : g
   const id = target.id
-  // A dig at Owen's camp takes twice as long with white hands (owensCamp.ts).
-  if (g.space === 'owensCamp' && g.dig && target.hold) return { ...g, vel: zero, holding: { id, progress: 0, time: digTime(g.dig) } }
+  // A dig at Owen's camp takes twice as long with white hands and resumes partial progress (owensCamp.ts).
+  if (g.space === 'owensCamp' && g.dig && target.hold && isDigSpot(id)) {
+    const time = digHoldTime(g.dig)
+    return { ...g, vel: zero, holding: { id, progress: spotProgress(g.dig, id) * time, time } }
+  }
   if (target.hold) return { ...g, vel: zero, holding: { id, note: target.note, progress: 0, time: target.hold } }
   if (g.space === 'bar') {
     if (id === 'wade') return { ...g, panel: g.story.scene === 'p_bar' ? storyPanel(g.story, ['texas', 'munitions'], [close('Not yet.')]) : storyPanel(g.story, [], [close('Back to the table.')]) }
@@ -1001,10 +1009,13 @@ const dugOut = (g: Game, d: Dig, spot: CacheSpot): Game => {
 
 // The cold and the light at Owen's camp, once a frame: mitts off while she digs or reads. Freezing too long or the
 // light gone is a fade to the last checkpoint, with what she had dug then; the story never hears of it (Rule 4).
+// While holding a winter camp action, the survival clock advances at workRate so real-time holds stay ergonomic while
+// keeping the full in-world clock and cold cost intact.
 const campCold = (g: Game, dt: number): Game => {
   if (g.space !== 'owensCamp' || !g.dig || !digging(g.story)) return g
   const working = g.holding !== undefined && g.holding.id !== WARM_HANDS
-  const r = digStep(g.dig, digExposure(length(g.vel) > 0.1 || (working && g.holding?.id !== READ_LETTER), working), dt)
+  const rate = workRate(g.holding?.id)
+  const r = digStep(g.dig, digExposure(length(g.vel) > 0.1 || (working && g.holding?.id !== READ_LETTER), working), dt * rate)
   if (!r.failed) return { ...g, dig: r.dig }
   const c = r.dig.carried
   return { ...g, dig: r.dig, pos: c.at, facing: c.facing, view: c.facing, vel: zero, holding: undefined, busts: g.busts + 1, panel: { kind: 'busted', title: FAILED[r.failed], text: '', buttons: [close('Try again')] } }
@@ -1034,7 +1045,10 @@ export const inReach = (g: Game, id: string): boolean => {
 const hold = (g: Game, input: Input, dt: number): Game => {
   const h = g.holding
   if (!h) return g
-  if (!input.hold || (h.id !== CIGARETTE && h.id !== READ_LETTER && h.id !== WARM_HANDS && !inReach(g, h.id))) return { ...g, holding: undefined }
+  if (!input.hold || (h.id !== CIGARETTE && h.id !== READ_LETTER && h.id !== WARM_HANDS && !inReach(g, h.id))) {
+    const dig = g.space === 'owensCamp' && g.dig && isDigSpot(h.id) ? saveProgress(g.dig, h.id, h.progress / h.time) : g.dig
+    return { ...g, holding: undefined, dig }
+  }
   if (isSpot(h.id) && watchOf(g).aware >= 1) return caught(g)
   const progress = h.progress + dt
   return progress < h.time ? { ...g, holding: { ...h, progress } } : finish(g, h)
@@ -1061,16 +1075,24 @@ const walk = (g: Game, input: Input, dt: number): Game => {
   const off = angleBetween(facing, heading)
   const space = spaces[g.space]
   const interior = isIndoors(g)
-  // At Owen's camp in winter the snow underfoot sets the pace, and whether there is a run on it (lucyFooting.ts); numb
-  // feet slow it as they do the night's walks and the skis (survival.ts, pace).
-  const foot = space.id === 'owensCamp' ? campFooting(pov(g.story), g.pos) : undefined
-  const pace = space.id === 'line' ? paceThrough(g.pos, standAt(space, g.pos)) : (foot?.pace ?? 1) * (foot && g.dig ? footPace(g.dig.body) : 1)
-  const want = off <= TURN_GO ? topSpeed({ ...input, run: input.run === true && (foot?.run ?? true) }, interior) * push * Math.cos(off) * pace : 0
+  // At Owen's camp in winter the snow underfoot sets the pace and run; on the flooded street deep water does the same
+  // (lucyFooting.ts, hazards.ts); numb feet slow it as they do the night's walks and the skis (survival.ts, pace).
+  const foot =
+    space.id === 'owensCamp'
+      ? campFooting(pov(g.story), g.pos)
+      : space.id === 'line'
+        ? wadeFooting(g.pos, standAt(space, g.pos))
+        : undefined
+  const pace = (foot?.pace ?? 1) * (space.id === 'owensCamp' && g.dig ? footPace(g.dig.body) : 1)
+  const crouching = input.crouch === true && !input.run
+  const canRun = input.run === true && !crouching && (foot?.run ?? true)
+  const speed = topSpeed({ ...input, run: canRun }, interior) * (crouching ? CROUCH_PACE : 1)
+  const want = off <= TURN_GO ? speed * push * Math.cos(off) * pace : 0
   const vel = toward(g.vel, scale(ahead(facing), want), (want >= length(g.vel) ? (interior ? INDOOR_ACCEL : ACCEL) : DECEL) * dt)
   const arriving = push > 0 && input.limit !== undefined && length(vel) * dt >= input.limit
   const step = arriving ? scale(normalize(input.dir), input.limit ?? 0) : scale(vel, dt)
   const pos = length(step) > 0 ? move(g.pos, step, length(step), solids(space, g.story, g.path)) : g.pos
-  return { ...g, pos, facing, vel: arriving ? zero : dt > 0 ? scale(sub(pos, g.pos), 1 / dt) : g.vel }
+  return { ...g, pos, facing, vel: arriving ? zero : dt > 0 ? scale(sub(pos, g.pos), 1 / dt) : g.vel, crouching: crouching || undefined }
 }
 
 // On the flooded street the water has its turn after Wade's step: the current, debris, what's under it (hazards.ts).
@@ -1136,7 +1158,7 @@ const talkingInCamp = (g: Game): boolean =>
 
 export const playerMotion = (g: Game): Motion => ({
   speed: length(g.vel),
-  sneaking: sneakingInCamp(g),
+  sneaking: g.crouching === true || sneakingInCamp(g),
   activity: sitting(g) ? 'sit' : 'stand',
   talking: talkingInCamp(g),
 })
@@ -1152,9 +1174,21 @@ export const playerClip = (g: Game, reduced = false): Readonly<{ clip: ClipId; r
 }
 
 // How high Owen's feet are: on the plane's cabin floor in the air, on the skiff's floor while riding, else on whatever deck he stands on (the flood's porch
-// and walkway), else the ground.
+// and walkway), else the ground (sunk into deep floodwater in line so WATER_Y reads at true depth).
 export const footY = (g: Game): number =>
-  flying(g.flight) ? seatAt(g.flight, OWEN_SEAT).y : gliding(g.crash) ? lucySeat(g.crash ?? 0).y : riding(g.ride) ? boatIn(g.space).deck : g.space === 'camp' || g.space === 'owensCamp' ? groundY(g.pos.x, g.pos.z) : g.space === 'search' ? heightAt(g.pos) : standAt(spaces[g.space], g.pos)
+  flying(g.flight)
+    ? seatAt(g.flight, OWEN_SEAT).y
+    : gliding(g.crash)
+      ? lucySeat(g.crash ?? 0).y
+      : riding(g.ride)
+        ? boatIn(g.space).deck
+        : g.space === 'camp' || g.space === 'owensCamp'
+          ? groundY(g.pos.x, g.pos.z)
+          : g.space === 'search'
+            ? heightAt(g.pos)
+            : g.space === 'line'
+              ? standAt(spaces.line, g.pos) - wadeSink(g.pos, standAt(spaces.line, g.pos))
+              : standAt(spaces[g.space], g.pos)
 
 // Whether the player is inside a building: the space itself is interior, or Wade is inside one of Eielson's
 // walkable buildings (eielson.ts).

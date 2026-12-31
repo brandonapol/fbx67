@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { initialState } from '../../text-game/src/state.ts'
 import { menu } from '../../text-game/src/story.ts'
 import type { Game, Input } from './prologue.ts'
-import { HIDE_TIME, INDOOR_PACE, JOG, ROUND_TIME, TURN_GO, WALK, available, beingCaught, curlyNow, footY, hiding, inWorld, playerBody, playerMotion, ended, focus, handedOff, inReach, interact, label, press, seen, start, still, textBuildHash, tick, watcher } from './prologue.ts'
+import { CROUCH_PACE, HIDE_TIME, INDOOR_PACE, JOG, ROUND_TIME, TURN_GO, WALK, available, beingCaught, curlyNow, footY, hiding, inWorld, playerBody, playerMotion, ended, focus, handedOff, inReach, interact, label, press, seen, start, still, textBuildHash, tick, watcher } from './prologue.ts'
 import { DT, back, flyNorth, hold, holdWhenSafe, holdWhenWatched, leaveBar, phase, playPrologue, routes, talk, toBed, toRoom, wait, walk, walkLeg, writeLetter } from './drive.ts'
 import { ALARM_GLANCE, CAUGHT_LINE, CAUGHT_TIME, FILL, beatStart } from './curly.ts'
 import { groundY, surfaceAt } from './campGround.ts'
@@ -334,6 +334,47 @@ test('reversing at a jog slows down along the old way and never moves the new wa
     if (angleBetween(g.facing, heading) > TURN_GO) assert.ok(g.pos.x >= steps[i].pos.x - 1e-9, `moved west mid-turn at step ${i}`)
   })
   assert.ok(steps[steps.length - 1].pos.x < steps[0].pos.x)
+})
+
+test('reversing 180 degrees indoors never stalls at 0 m/s for 0.3 s and recovers quickly', () => {
+  const bar = press(start(), 'close')
+  const north: Input = { dir: vec(0, -1), hold: false }
+  const walking = run(bar, north, 30)
+  assert.ok(Math.abs(length(walking.vel) - WALK) < 1e-6)
+  const south: Input = { dir: vec(0, 1), hold: false }
+  const steps = Array.from({ length: 24 }).reduce<readonly Game[]>((acc) => [...acc, tick(acc[acc.length - 1], south, DT)], [walking])
+  // At 0.20 s (step 6) and 0.30 s (step 9), velocity is already actively accelerating south, not dead-stopped at 0.
+  assert.ok(length(steps[6]!.vel) > 0.3, `speed at 0.20 s was ${length(steps[6]!.vel).toFixed(2)} m/s`)
+  assert.ok(length(steps[9]!.vel) > 0.9, `speed at 0.30 s was ${length(steps[9]!.vel).toFixed(2)} m/s`)
+  // Recovers to >= 1.35 m/s within 0.45 s (step 14), down from 0.78 s.
+  assert.ok(length(steps[14]!.vel) >= 1.35, `speed at 0.47 s was ${length(steps[14]!.vel).toFixed(2)} m/s`)
+  // Never stalls at 0 m/s for more than 1 frame (~0.033 s).
+  const zeroFrames = steps.slice(1).filter((g) => length(g.vel) < 1e-3).length
+  assert.ok(zeroFrames <= 1, `stalled at 0 m/s for ${zeroFrames} frames`)
+})
+
+test('explicit crouch controls playerMotion.sneaking, quiet-step speed, and camp gravel noise instead of hardcoding camp', () => {
+  const camp = { ...atCamp(), pos: vec(-2, -1.5) }
+  const upright = run(camp, { dir: vec(1, 0), hold: false }, 20)
+  assert.equal(playerMotion(upright).sneaking, false, 'standing in camp is no longer hardcoded to sneaking')
+  assert.equal(clipFor(playerMotion(upright)), 'walk')
+
+  const crouched = run(camp, { dir: vec(1, 0), hold: false, crouch: true }, 25)
+  assert.equal(playerMotion(crouched).sneaking, true, 'explicit crouch enables sneaking')
+  assert.equal(clipFor(playerMotion(crouched)), 'sneak')
+  assert.ok(Math.abs(length(crouched.vel) - WALK * CROUCH_PACE) < 0.05, `crouch speed ${length(crouched.vel).toFixed(2)}`)
+
+  // Standing in an indoor room can also crouch explicitly (e.g., Eielson stealth).
+  const bar = press(start(), 'close')
+  const barCrouch = run(bar, { dir: vec(0, -1), hold: false, crouch: true }, 25)
+  assert.equal(playerMotion(barCrouch).sneaking, true)
+  assert.equal(clipFor(playerMotion(barCrouch)), 'sneak')
+
+  // Crouching on gravel close to Curly does not alert him; upright walking does at close range.
+  const nearCurly = { ...atCamp(), pos: vec(-4.8, 5.4) }
+  assert.equal(surfaceAt(nearCurly.pos), 'gravel')
+  const quietStep = run(nearCurly, { dir: vec(0, -1), hold: false, crouch: true }, 15)
+  assert.equal(quietStep.watch?.alarm, undefined, 'crouching on gravel near Curly is silent')
 })
 
 const goldenRoutes: readonly { ending: string; path: string }[] = JSON.parse(readFileSync(new URL('../../text-game/routes/golden.json', import.meta.url), 'utf8'))

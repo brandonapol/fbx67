@@ -4,9 +4,9 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, place, sendMission } from '../../text-game/src/story.ts'
 import { startFrom } from './start.ts'
 import type { Game } from './prologue.ts'
-import { JOG, WALK, focus, inWorld, interact, press, tick } from './prologue.ts'
+import { JOG, WALK, focus, footY, inWorld, interact, press, tick } from './prologue.ts'
 import { present, spaces, standAt } from './levels.ts'
-import { depthAt } from './highwater.ts'
+import { WATER_Y, depthAt } from './highwater.ts'
 import { FROM_TENT, KNEE, SLOWEST, WAIST, wadePace } from './trail.ts'
 import { LINE_SPAWN, LINE_Z, SERGEANT_AT, STOPS, onStreet } from './searchEli.ts'
 import type { Walked } from './trailDrive.ts'
@@ -61,18 +61,23 @@ const paceOn = (g: Game, z: number, run = false): number => {
   return distance(going.pos, go(going, 30).pos)
 }
 
-test('in the flooded town Wade wades at the pace of the water where he stands', () => {
+test('in the flooded town Wade wades at the pace of the water where he stands and cannot jog above the knee', () => {
   const g = opening()
   const third = paceOn(g, 120)
   const second = paceOn(g, 58)
   assert.ok(depthAt(120) < KNEE && depthAt(58) > KNEE)
   assert.ok(Math.abs(third - WALK) < 0.05, `shin-deep past Third he walks (${third.toFixed(2)} m/s)`)
   assert.ok(Math.abs(second - WALK * wadePace(depthAt(58))) < 0.05, `thigh-deep on Second he is slower (${second.toFixed(2)} m/s)`)
-  // Running, he covers more ground in the second, into deeper water: his pace stays between the depths he starts and
-  // ends in.
-  const running = paceOn(g, 62, true)
-  assert.ok(running <= JOG * wadePace(depthAt(62)) && running >= JOG * wadePace(depthAt(56)), `and running does not beat the water (${running.toFixed(2)} m/s)`)
+  // Above the knee (0.5 m), deep water suppresses jogging so Shift never beats the floodwater.
+  const deepRun = paceOn(g, 62, true)
+  assert.ok(deepRun <= WALK * wadePace(depthAt(62)) + 0.05 && deepRun >= WALK * wadePace(depthAt(56)) - 0.05, `deep water suppresses jog (${deepRun.toFixed(2)} m/s)`)
+  // Below the knee (shin-deep past Third), jogging still works.
+  const shallowRun = paceOn(g, 120, true)
+  assert.ok(Math.abs(shallowRun - JOG) < 0.1, `shin-deep past Third he can still jog (${shallowRun.toFixed(2)} m/s)`)
   assert.equal(standAt(spaces.line, vec(2.5, 58)), 0)
+  // Visual wading depth: footY sinks in deep water so WATER_Y sits at true depth, and stays 0 in shin-deep water.
+  assert.equal(footY({ ...g, pos: vec(2.5, 120) }), 0)
+  assert.ok(Math.abs(footY({ ...g, pos: vec(2.5, 56) }) - -(depthAt(56) - WATER_Y)) < 1e-6)
 })
 
 // Plays the search from the line as a player would: hear the woman out, then wade to each stop the story opens,

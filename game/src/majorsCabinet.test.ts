@@ -4,7 +4,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, mission, sendMission } from '../../text-game/src/story.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, label, press, shows, still, tick } from './prologue.ts'
+import { available, focus, interact, label, playerMotion, press, shows, still, tick } from './prologue.ts'
 import { route } from './router.ts'
 import { startFrom } from './start.ts'
 import { ACT2_PATH } from '../smoke/act2Plan.ts'
@@ -204,6 +204,16 @@ test('the screwdriver is loud: pried with the airman in earshot, Wade is heard',
   assert.ok(!spotted(look, vec(186, -76.6), false), 'the cabinet is out of his light')
   assert.ok(!spotted(5, vec(186, -76.6), true), 'out of earshot at the far end')
   assert.equal(available({ ...hall, cabinet: { ...hall.cabinet!, prying: true } }).some((i) => i.id === PRY_SPOT.id), true)
+})
+
+test('crouching in Eielson majorsCabinet sets playerMotion.sneaking and tightens the airman\'s sight range', () => {
+  const crouched = tick(hall, { dir: vec(0, -1), hold: false, crouch: true }, DT)
+  assert.equal(playerMotion(crouched).sneaking, true)
+  const look = Array.from({ length: 2000 }, (_, i) => (i / 2000) * ROUNDS_TIME).find((c) => distance(poseAt(c).at, LOOK_IN) < 1e-6)!
+  // At 10.5 m from LOOK_IN (182, -59), upright is inside AIRMAN.range (12 m) while crouched is outside 12 * 0.75 (9 m).
+  const farSpot = vec(182, -69.5)
+  assert.equal(sees(look + LOOK_TIME / 2, farSpot, false), true)
+  assert.equal(sees(look + LOOK_TIME / 2, farSpot, true), false)
 })
 
 // #196: refusing, Lucy goes herself. The story's own scene plays as staged, and her heat rises through the story.
