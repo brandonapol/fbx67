@@ -139,8 +139,8 @@ you changed text. Leave the sweep and the long verify to CI unless you are repro
   implements a ticket MUST carry `Closes #N` in its body, one line per ticket, including each sub-issue it finishes,
   so merging closes the ticket. `Part of #N` is only for a PR that finishes part of a ticket, and it says what
   remains. Never leave a finished ticket to be closed by hand, and never list `Closes` for work not done.
-- **Stacks.** Work with separable layers (a rule change then the code, a core change then the scene that uses it)
-  ships as a stack of PRs, bottom first, each saying `Stacked on #M`.
+- **Merge into `main` as you go.** Target `main` directly and merge each green PR rather than stacking PRs on
+  unmerged branches.
 
 ## Working an epic
 
