@@ -216,7 +216,7 @@ const met = (s: State): boolean => s.scene === MET_SCENE
 
 export const LUCY = 'lucy'
 
-const figures: readonly Figure[] = [{ id: LUCY, at: LUCY_AT.at, facing: LUCY_AT.facing, coat: '#6a3b33', skin: '#a8754f', hair: '#16130f', height: 1.62, when: met }]
+const figures: readonly Figure[] = [{ id: LUCY, at: LUCY_AT.at, facing: LUCY_AT.facing, cast: 'lucy', height: 1.62, when: met }]
 
 export const cushman: Space = {
   id: 'cushman',
