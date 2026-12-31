@@ -1,7 +1,8 @@
 import * as pc from 'playcanvas'
 import type { State } from '../../text-game/src/types.ts'
 import type { Lighting } from './lighting.ts'
-import { CENTER, SIZE, heightAt } from './skiing.ts'
+import type { Ski, Terrain } from './skiing.ts'
+import { CENTER, GET_UP, SIZE, WOBBLE, heightAt } from './skiing.ts'
 import { SKYLINE_RINGS, ringAppearance, ringMeshData, skylineStyle, skylineTransform } from './skyline.ts'
 import type { SpotterMaterialId } from './spotterPlane.ts'
 import { SPOTTER_MATERIALS, SPOTTER_PARTS, spotterPose, spotterVisible } from './spotterPlane.ts'
@@ -11,6 +12,8 @@ import { vec } from './world.ts'
 // snow, shaded by its own normals; the distant ridge shell (skyline.ts, docs/art/README.md "Beyond the play area") on
 // the background layer; and the high-wing bush spotter plane circling Lucy's stamped X when nightSignal === 'stampX'
 // (spotterPlane.ts). render.ts calls buildSlope, buildSkyline, and buildSpotterPlane when the space is the search.
+// Also builds Wade's 1960s wooden cross-country skis and bamboo poles, and computes their pose for glide, kick,
+// wobble, climb, and fall recovery (#542).
 
 export type SkylineView = Readonly<{
   entity: pc.Entity
@@ -176,4 +179,182 @@ export const buildSpotterPlane = (parent: pc.Entity): SpotterPlaneView => {
   }
 
   return { root: plane, sync, dispose }
+}
+
+// --- Skis, bamboo poles, and pose feedback ---------------------------------------------------------------------------
+
+export type SkiPose = Readonly<{
+  visible: boolean
+  bodyPitch: number
+  bodyRoll: number
+  bodyDrop: number
+  leftSkiZ: number
+  rightSkiZ: number
+  skiV: number
+  leftPolePitch: number
+  rightPolePitch: number
+}>
+
+const hiddenPose: SkiPose = {
+  visible: false,
+  bodyPitch: 0,
+  bodyRoll: 0,
+  bodyDrop: 0,
+  leftSkiZ: 0,
+  rightSkiZ: 0,
+  skiV: 0,
+  leftPolePitch: -18,
+  rightPolePitch: -18,
+}
+
+const KICK_STRIDE = 0.35
+
+export const skiPose = (ski: Ski | undefined, terrain: Terrain, t: number, reduced = false): SkiPose => {
+  if (!ski) return hiddenPose
+  if (ski.down > 0) {
+    // Eases smoothly back upright during the final 0.35 s of GET_UP.
+    const rise = Math.min(1, ski.down / Math.min(0.35, GET_UP))
+    return {
+      visible: true,
+      bodyPitch: 70 * rise,
+      bodyRoll: 18 * rise,
+      bodyDrop: -0.18 * rise,
+      leftSkiZ: -0.08 * rise,
+      rightSkiZ: 0.1 * rise,
+      skiV: 12 * rise,
+      leftPolePitch: -42 * rise,
+      rightPolePitch: -10 * rise,
+    }
+  }
+  if (ski.wobble > 0) {
+    const k = Math.min(1, ski.wobble / WOBBLE)
+    const sway = reduced ? 8 * k : Math.sin(t * 16) * 14 * k
+    return {
+      visible: true,
+      bodyPitch: 6,
+      bodyRoll: sway,
+      bodyDrop: 0,
+      leftSkiZ: reduced ? -0.05 * k : Math.sin(t * 14) * 0.08 * k,
+      rightSkiZ: reduced ? 0.05 * k : -Math.sin(t * 14) * 0.08 * k,
+      skiV: 8 * k,
+      leftPolePitch: -26 + (reduced ? 0 : Math.sin(t * 16) * 14 * k),
+      rightPolePitch: -26 - (reduced ? 0 : Math.sin(t * 16) * 14 * k),
+    }
+  }
+  if (terrain === 'down') {
+    return {
+      visible: true,
+      bodyPitch: 14,
+      bodyRoll: 0,
+      bodyDrop: 0,
+      leftSkiZ: 0,
+      rightSkiZ: 0,
+      skiV: 0,
+      leftPolePitch: -34,
+      rightPolePitch: -34,
+    }
+  }
+  if (terrain === 'up') {
+    const step = !reduced && ski.speed > 0.15 ? Math.sin(t * 5.5) : 0
+    return {
+      visible: true,
+      bodyPitch: 10,
+      bodyRoll: 0,
+      bodyDrop: 0,
+      leftSkiZ: step * 0.1,
+      rightSkiZ: -step * 0.1,
+      skiV: 14,
+      leftPolePitch: -14 + step * 18,
+      rightPolePitch: -14 - step * 18,
+    }
+  }
+  // Flats: kick-glide stride on a fresh push, settling into a clean glide posture.
+  const kick = !reduced && ski.since < KICK_STRIDE ? Math.sin((1 - ski.since / KICK_STRIDE) * Math.PI) : 0
+  const side = Math.floor(t * 1.4) % 2 === 0 ? 1 : -1
+  const shuffle = !reduced && ski.speed > 0.15 && kick === 0 ? Math.sin(t * 5) * 0.05 : 0
+  return {
+    visible: true,
+    bodyPitch: 8 + kick * 5,
+    bodyRoll: 0,
+    bodyDrop: 0,
+    leftSkiZ: kick * 0.16 * side + shuffle,
+    rightSkiZ: -kick * 0.16 * side - shuffle,
+    skiV: 0,
+    leftPolePitch: -18 + kick * 24 * -side - shuffle * 180,
+    rightPolePitch: -18 + kick * 24 * side + shuffle * 180,
+  }
+}
+
+export type DrawPrimitive = (
+  parent: pc.Entity,
+  type: 'box' | 'cylinder' | 'cone' | 'sphere' | 'capsule',
+  hex: string,
+  pos: readonly [number, number, number],
+  size: readonly [number, number, number],
+) => pc.Entity
+
+export type SkisView = Readonly<{
+  root: pc.Entity
+  sync: (pose: SkiPose) => void
+}>
+
+// 1960s wooden cross-country skis (ash/hickory, pine-tar base, leather toe binding) and bamboo poles with round baskets.
+const ASH = '#8a6642'
+const PINE_TAR = '#3d2b1c'
+const LEATHER = '#3a2a1e'
+const BAMBOO = '#b59a6a'
+const BASKET = '#4a3728'
+
+export const attachSkis = (parent: pc.Entity, draw: DrawPrimitive): SkisView => {
+  const root = new pc.Entity('skis')
+  root.enabled = false
+  parent.addChild(root)
+
+  const makeSki = (name: string, x: number): pc.Entity => {
+    const ski = new pc.Entity(name)
+    ski.setLocalPosition(x, 0, 0)
+    // Main wooden plank + dark pine-tar running base.
+    draw(ski, 'box', ASH, [0, 0.02, 0.08], [0.075, 0.018, 1.84])
+    draw(ski, 'box', PINE_TAR, [0, 0.008, 0.08], [0.074, 0.008, 1.82])
+    // Upturned wooden tip.
+    const tip = draw(ski, 'box', ASH, [0, 0.068, 1.07], [0.07, 0.014, 0.24])
+    tip.setLocalEulerAngles(-24, 0, 0)
+    // Simple 1960s leather toe-strap binding.
+    draw(ski, 'box', LEATHER, [0, 0.042, 0.02], [0.082, 0.028, 0.14])
+    root.addChild(ski)
+    return ski
+  }
+
+  const makePole = (name: string, x: number): pc.Entity => {
+    const pole = new pc.Entity(name)
+    // Pivot at Wade's mittened hand height.
+    pole.setLocalPosition(x, 1.06, 0.12)
+    // Bamboo shaft extending downward from grip.
+    draw(pole, 'cylinder', BAMBOO, [0, -0.58, 0], [0.018, 1.32, 0.018])
+    // Leather grip & wrist loop at top.
+    draw(pole, 'cylinder', LEATHER, [0, 0.02, 0], [0.028, 0.13, 0.028])
+    // Classic 1960s round bamboo/leather snow basket near the tip.
+    draw(pole, 'cylinder', BASKET, [0, -1.12, 0], [0.11, 0.015, 0.11])
+    root.addChild(pole)
+    return pole
+  }
+
+  const leftSki = makeSki('leftSki', -0.13)
+  const rightSki = makeSki('rightSki', 0.13)
+  const leftPole = makePole('leftPole', -0.36)
+  const rightPole = makePole('rightPole', 0.36)
+
+  return {
+    root,
+    sync: (p) => {
+      root.enabled = p.visible
+      if (!p.visible) return
+      leftSki.setLocalPosition(-0.13, 0, p.leftSkiZ)
+      rightSki.setLocalPosition(0.13, 0, p.rightSkiZ)
+      leftSki.setLocalEulerAngles(0, -p.skiV, 0)
+      rightSki.setLocalEulerAngles(0, p.skiV, 0)
+      leftPole.setLocalEulerAngles(p.leftPolePitch, 0, -6)
+      rightPole.setLocalEulerAngles(p.rightPolePitch, 0, 6)
+    },
+  }
 }

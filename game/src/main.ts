@@ -51,6 +51,7 @@ import {
 } from './input.ts'
 import { mountPrefs, mountSettings } from './settings.ts'
 import { mountStealth } from './stealthView.ts'
+import { barCueOf, mountRhythm, strumming } from './rhythmView.ts'
 import { coldOf, mountCold, overlayOf, shiverAt } from './coldView.ts'
 import type { Access } from './survivalPlay.ts'
 import type { HelpHint, Log, Objective, Prefs, Screen } from './frontEnd.ts'
@@ -221,6 +222,7 @@ const applyPrefs = (): void => {
   view.reduced(reduced(live.prefs, reducedMotion.matches))
 }
 const syncStealth = mountStealth()
+const syncRhythm = mountRhythm()
 const syncCold = mountCold()
 const access = (): Access => ({ reduced: reduced(live.prefs, reducedMotion.matches), contrast: live.prefs.contrast })
 applyPrefs()
@@ -471,16 +473,19 @@ const renderSubtitle = (g: Game): void => {
   placeSubtitle(at)
 }
 
-const renderHud = (g: Game): void => {
+const strumPrompt = { id: 'strum' } as const
+
+const renderHud = (g: Game, reducedMotionOn = false): void => {
   const target: Interactable | undefined = barOffer(here()) ?? focus(g)
   const passer = target ? undefined : asker(here())
-  const f: Pick<Interactable, 'id' | 'hold'> | undefined = target ?? (passer ? { id: passer.id } : warmingHands(g) ? hands : reading(g) ? letter : lighting(g) ? smoke : undefined)
+  const strum = !target && !passer && strumming(g)
+  const f: Pick<Interactable, 'id' | 'hold'> | undefined = target ?? (passer ? { id: passer.id } : strum ? strumPrompt : warmingHands(g) ? hands : reading(g) ? letter : lighting(g) ? smoke : undefined)
   promptEl.hidden = !f
   placeEl.textContent = spaces[g.space].name
   if (f) {
     const hold = f.hold !== undefined
     const key = glyph(live.device, live.controls)
-    const text = target ? label(g, target) : passer ? ASK_PROMPT : f.id === WARM_HANDS ? WARM_PROMPT : f.id === READ_LETTER ? `Read ${LETTER_TITLE}, mitts off` : 'Light a cigarette'
+    const text = target ? label(g, target) : passer ? ASK_PROMPT : f.id === 'strum' ? 'Strum' : f.id === WARM_HANDS ? WARM_PROMPT : f.id === READ_LETTER ? `Read ${LETTER_TITLE}, mitts off` : 'Light a cigarette'
     const said = hold ? `${live.prefs.tapHold ? 'Tap' : 'Hold'}: ${text}` : text
     const id = `${f.id}|${key}|${said}`
     if (live.promptKey !== id) {
@@ -490,12 +495,17 @@ const renderHud = (g: Game): void => {
       if (l) l.textContent = said
       promptEl.dataset.id = f.id
     }
+    const cue = strum ? barCueOf(g, reducedMotionOn) : undefined
+    promptEl.dataset.beat = cue?.inWindow ? 'on' : ''
+    promptEl.dataset.reduced = String(reducedMotionOn)
     const fill = promptEl.querySelector<SVGCircleElement>('.fill')
     const k = g.holding && g.holding.id === f.id ? g.holding.progress / g.holding.time : 0
     fill?.setAttribute('stroke-dashoffset', String(RING * (1 - Math.min(1, k))))
     const over = target ?? passer
     const y = over ? promptHeight(g, over, passer ? townsfolk(g) : undefined) : undefined
     placePrompt(over && y !== undefined ? view.screenAt(over.x, y, over.z) : undefined)
+  } else {
+    promptEl.dataset.beat = ''
   }
   renderSubtitle(g)
   renderPanel(g)
@@ -889,13 +899,14 @@ view.app.on('update', (dtRaw: number) => {
   const crouchDrop = g.crouching ? 0.35 : 0
   const next = follow(live.rig, spaces[g.space], g.pos, g.facing, g.panel ? { yaw: 0, pitch: 0 } : frame.look, dt, sway, playerBody(g).eye - crouchDrop + footY(g), heldBehind(g), cameraOptions(g))
   live.rig = next.rig
-  view.sync(g, dt, next.pose, cold)
+  view.sync(g, dt, next.pose, cold, calm.reduced)
   audio.sync(g, dt)
   // The guitar in the hotel bar covers the room's voices by how well it is played (mixer.ts, coverGain); in
   // the Silver Pan the room hushes for it (barTalk.ts).
   audio.setCover(Math.max(cover(g.bar), barCover(g)))
-  renderHud(g)
+  renderHud(g, calm.reduced)
   syncStealth(g)
+  syncRhythm(g, calm.reduced)
   syncCold(overlayOf(g, calm))
   syncSigns(g, view.screenAt)
   const seen = seenAt(live.log.seen, g)
