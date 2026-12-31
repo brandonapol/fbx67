@@ -181,6 +181,9 @@ resized to WebP (`quality 86`) in `game/public/textures/`. Zero real brands, log
 | `game/public/textures/land-office-survey-photo.webp` | 1024×1024 | Land office framed aerial photo | Vintage monochrome/sepia aerial survey photo of braided river bend & frontier town grid in walnut frame (zero text or seals). |
 | `game/public/textures/plank-siding-albedo.webp` | 1024×1024 | False-front / cabin plank siding | Seamless horizontal weathered spruce clapboard planks with muted peeling paint and subtle water streaking (<50% saturation). |
 | `game/public/textures/flood-concrete-albedo.webp` | 1024×1024 | Flooded sidewalk / foundation concrete | Seamless poured concrete with muted olive-brown glacial silt staining, hairline cracks, and painterly breakup (<45% saturation). |
+| `game/public/textures/log-cabin-timber-albedo.webp` | 1024×1024 | Curly's hunting cabin log walls | Seamless weathered Interior Alaska spruce log wall with muted chinking and painterly grain breakup (14.4% mean HSV saturation, WebP q88). |
+| `game/public/textures/corrugated-hangar-metal-albedo.webp` | 1024×1024 | Curly's hangar / Eielson siding | Seamless weathered galvanized corrugated steel panels with subtle oxidation and painterly breakup (5.1% mean HSV saturation, WebP q88). |
+| `game/public/textures/courthouse-granite-albedo.webp` | 1024×1024 | Act 4 Fairbanks courthouse masonry | Seamless 1967 civic granite masonry blocks with subtle mortar weathering and painterly breakup (13.3% mean HSV saturation, WebP q88). |
 
 ## Sound
 
