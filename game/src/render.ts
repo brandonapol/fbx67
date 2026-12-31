@@ -2,7 +2,7 @@ import * as pc from 'playcanvas'
 import { weather } from '../../text-game/src/story.ts'
 import type { Clock } from '../../text-game/src/types.ts'
 import type { Figure, Prop, Space } from './levels.ts'
-import { centerOf, present, propsIn, spaces, standAt } from './levels.ts'
+import { centerOf, present, propsIn, seatAt, spaces, standAt } from './levels.ts'
 import { stageOf } from './freezeup.ts'
 import type { Pose } from './camera.ts'
 import { FOV, NEAR } from './camera.ts'
@@ -15,6 +15,11 @@ import { clipFor, playbackRate } from './cast.ts'
 import { armsOf } from './oneHandPose.ts'
 import type { ArmsView } from './slingRig.ts'
 import { createArms } from './slingRig.ts'
+import type { CarryView } from './carryRig.ts'
+import { createCarry } from './carryRig.ts'
+import { holdsLedger } from './landoffice.ts'
+import type { Stance } from './periodFigure.ts'
+import { STANDING, figureEntity, figureMaterial, partsOf } from './periodFigure.ts'
 import { dusk, grades, lighting, skyColor, sunDirection, timeAt, timeOf } from './lighting.ts'
 import type { Game } from './prologue.ts'
 import { footY, hiding, inWorld, playerBody, playerClip, shows } from './prologue.ts'
@@ -145,7 +150,7 @@ const floating = (root: pc.Entity, d: Debris): pc.Entity => {
   return e
 }
 
-const addProp = (
+export const addProp = (
   root: pc.Entity,
   p: Prop,
   bindMesh?: (holder: pc.Entity, mesh: NonNullable<Prop['mesh']>) => void,
@@ -163,13 +168,15 @@ const addProp = (
     return holder
   }
   const y = (p.y ?? 0) + p.h / 2
-  const e = primitive(root, p.shape ?? 'box', p.color, [p.box.x, y, p.box.z], [p.box.w, p.h, p.box.d], {
+  const pitch = p.pitch ?? 0
+  const e = primitive(root, p.shape ?? 'box', p.color, [p.box.x, y, p.box.z], [p.box.w, p.h, p.box.d / Math.cos(pitch)], {
     glow: p.glow,
     shadows: !p.glow && !p.flat,
     roughness: p.roughness ?? p.rough,
     metalness: p.metalness,
     rot: p.rot,
   })
+  if (pitch) e.setLocalEulerAngles((-pitch * 180) / Math.PI, 0, 0)
   if (p.texture && bindTexture && e.render?.material instanceof pc.StandardMaterial) bindTexture(e.render.material, p.texture, p.tile)
   if (p.light) {
     const l = new pc.Entity('practical')
@@ -277,21 +284,30 @@ export const attachGuitar = (parent: pc.Entity, draw: DrawPrimitive): GuitarView
   }
 }
 
-export const addFigure = (root: pc.Entity, space: Space, f: Figure, cast: Cast): pc.Entity => {
+// Where a seated figure sits: on the seat under them; else on a stool indoors, and on the ground out of doors.
+const sittingAt = (space: Space, at: Figure['at']): Stance => {
+  const seat = seatAt(space, at)
+  return seat !== undefined ? { sit: true, seat } : space.interior ? { sit: true, seat: 0.45, stool: true } : { sit: true, seat: 0 }
+}
+
+// A seated figure has a standing one with it, for when the fight gets them up.
+const settle = (e: pc.Entity, seated: boolean): void => {
+  const [sit, stand] = ['sit', 'stand'].map((n) => e.findByName(n) as pc.Entity | null)
+  if (!sit || !stand) return
+  sit.enabled = seated
+  stand.enabled = !seated
+}
+
+export const addFigure = (root: pc.Entity, space: Space, f: Figure, cast: Cast, device: pc.GraphicsDevice): pc.Entity => {
   const e =
     f.cast !== undefined
       ? cast.spawn(f.cast)
       : (() => {
           const g = new pc.Entity(f.id)
-          const body = f.height * 0.62
-          primitive(g, 'capsule', f.coat, [0, body / 2 + 0.05, 0], [0.5, body / 2, 0.4])
-          primitive(g, 'sphere', f.skin, [0, body + 0.2, 0], [0.32, 0.36, 0.32])
-          if (f.hood) {
-            primitive(g, 'sphere', f.coat, [0, body + 0.24, -0.04], [0.46, 0.5, 0.46])
-            primitive(g, 'box', '#14140f', [0, body + 0.2, 0.18], [0.24, 0.26, 0.08])
-          } else {
-            primitive(g, 'sphere', f.hair, [0, body + 0.32, -0.04], [0.34, 0.2, 0.34])
-          }
+          const m = figureMaterial()
+          const stances = f.activity === 'sit' || f.activity === 'sitDrink' ? { sit: sittingAt(space, f.at), stand: STANDING } : { stand: STANDING }
+          Object.entries(stances).forEach(([name, stance]) => g.addChild(figureEntity(device, name, partsOf(f.id, f, stance), m)))
+          settle(g, 'sit' in stances)
           return g
         })()
   e.setLocalPosition(f.at.x, figureY(space, f), f.at.z)
@@ -894,9 +910,10 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   // Wade's one-handed arms, held over his clips every drawn frame: the clips move on under the pause menu, where sync
   // does not run (slingRig.ts). Also his hotel-bar acoustic guitar and Act 3 cross-country skis (#542).
   // In the barfight both his hands are his own, and so are Curly's (fightBodies.ts).
-  const wade: { arms?: ArmsView; guitar?: GuitarView; skis?: SkisView; fight?: FightArms } = {}
+  const wade: { arms?: ArmsView; carry?: CarryView; guitar?: GuitarView; skis?: SkisView; fight?: FightArms } = {}
   app.on('update', () => {
     wade.arms?.hold()
+    wade.carry?.hold()
     state.built?.fight?.hold()
   })
   const playerFor = (who: CastId | undefined): pc.Entity | undefined => {
@@ -909,6 +926,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const e = cast.spawn(who)
     app.root.addChild(e)
     if (who === 'wade') {
+      // The carry first: it reads the rig at rest and leaves it so.
+      wade.carry = createCarry(e, primitive)
       wade.fight = createFightArms(e)
       wade.arms = createArms(app, e, primitive)
       wade.guitar = attachGuitar(e, primitive)
@@ -977,12 +996,12 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       return e && p.while ? [[e, p.while] as const] : []
     })
     const ceilings = ceilingsFor(space.id).map((c) => [addCeiling(app, root, c), c] as const)
-    const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, space, f, cast)] as const))
+    const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, space, f, cast, app.graphicsDevice)] as const))
     const labMen = new Map(
-      space.id === 'eielson' ? [...walkers.map((w) => w.id), 'duty'].map((id) => [id, addFigure(root, space, { id: `lab-${id}`, at: { x: 0, z: 0 }, facing: 0, coat: UNIFORM[id], skin: '#c99b7a', hair: '#3a2c22', height: 1.78 }, cast)] as const) : [],
+      space.id === 'eielson' ? [...walkers.map((w) => w.id), 'duty'].map((id) => [id, addFigure(root, space, { id: `lab-${id}`, at: { x: 0, z: 0 }, facing: 0, coat: UNIFORM[id], skin: '#c99b7a', hair: '#3a2c22', height: 1.78 }, cast, app.graphicsDevice)] as const) : [],
     )
     // The land office's custodian in his work coat, his flashlight in front of him (recordsSearch.ts).
-    const custodian = space.id === 'records' ? addFigure(root, space, { id: 'custodian', at: { x: 0, z: 0 }, facing: 0, coat: '#4a4a3c', skin: '#c99b7a', hair: '#8a8880', height: 1.74 }, cast) : undefined
+    const custodian = space.id === 'records' ? addFigure(root, space, { id: 'custodian', at: { x: 0, z: 0 }, facing: 0, coat: '#4a4a3c', skin: '#c99b7a', hair: '#8a8880', height: 1.74 }, cast, app.graphicsDevice) : undefined
     if (custodian) primitive(custodian, 'cylinder', '#fff0c0', [0.2, 1.0, 0.35], [0.1, 0.04, 0.1], { glow: true, shadows: false })
     const camp = space.id === 'camp' ? buildCamp(app, root, base) : space.id === 'owensCamp' ? buildCamp(app, root, base, CAMP_WINTER) : undefined
     const spotter = space.id === 'search' ? buildSpotterPlane(root) : undefined
@@ -1126,6 +1145,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const pClip = playerClip(g, state.reduced)
     if (player) cast.play(player, pClip.clip, pClip.rate)
     wade.arms?.set(armsOf(g), dt)
+    wade.carry?.set(holdsLedger(g))
     wade.guitar?.sync(guitarPose(g.space === 'hotelBar' ? g.bar : undefined, reduced))
     const skis = skiPose(g.space === 'search' ? g.ski : undefined, g.space === 'search' && g.ski ? terrainOf(gradeAt(g.pos, g.facing)) : 'flat', g.t, reduced)
     wade.skis?.sync(skis)
@@ -1141,6 +1161,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       if (g.brawl && f.id === OFFICER) e.enabled = fx !== undefined
       if (fx) {
         stand(e, fx.at, standAt(space, fx.at), fx.facing, g.brawl && tellFor(g.brawl, f.id, reduced))
+        settle(e, fx.seated)
         const c = clipFor({ speed: fx.speed, sneaking: false, activity: fx.seated ? 'sit' : 'stand', talking: false })
         if (f.cast !== undefined) cast.play(e, c, playbackRate(c, fx.speed))
         return
@@ -1164,7 +1185,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     })
     // The town's people, in the bar and on the street (crowdView.ts): the same the schedule places for talk and asking
     // the way (townsfolk.ts).
-    state.crowd = crowdFor(state.crowd, b.root, g, primitive)
+    state.crowd = crowdFor(state.crowd, b.root, g, primitive, app.graphicsDevice)
     // The schedule is the story clock's: a probe shot at another hour shows the space without this hour's people.
     state.crowd.root.enabled = !state.held?.clock
     syncCrowd(state.crowd, g, dt)

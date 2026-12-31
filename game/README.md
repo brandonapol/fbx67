@@ -140,6 +140,8 @@ src/survival.ts   Act 3's survival rules (light from the clock, warmth steps, fi
 src/oneHand.ts    what one hand rules out per engine interaction (climb, stick shift, rifle); pure
 src/oneHandPose.ts Wade's one-handed animations: the slung right arm, the left hand at a door or a cigarette, and when; pure
 src/slingRig.ts   puts those poses on Wade's bones over any clip, and hangs the cloth sling and the cigarette on them
+src/carryRig.ts   the wet ledger in Wade's hands at the land office, his arms held up under it over any clip
+src/periodFigure.ts  everyone with no cast model: low-poly 1967 figures as data, merged to one vertex-colored mesh
 src/prologue.ts   the mission layer: game state, interact, press, tick; pure
 src/lighting.ts   sun, sky, fog and grade per space, season and moral-weather band; pure
 src/render.ts     PlayCanvas: draws the game state, owns nothing
