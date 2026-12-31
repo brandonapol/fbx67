@@ -15,6 +15,7 @@ import { BOARD_AT, SKIFF } from './skiff.ts'
 import { office } from './landoffice.ts'
 import { line } from './searchEli.ts'
 import { roomThings } from './room.ts'
+import { JUKEBOX_SPOT } from './jukebox.ts'
 import { eielson } from './eielson.ts'
 import { kitchen } from './kitchen.ts'
 import { hotelBar } from './hotelBar.ts'
@@ -157,6 +158,7 @@ export const bar: Space = {
     { id: 'curly', x: 3.9, z: 0.9, r: 1.7, prompt: 'Talk to Curly' },
     { id: 'hank', x: -1.5, z: -2.6, r: 1.5, note: 'round', hold: ROUND_TIME },
     { id: 'door', x: 0, z: 4.4, r: 1.0, note: 'goodnight' },
+    JUKEBOX_SPOT,
   ],
 }
 

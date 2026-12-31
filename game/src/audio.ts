@@ -9,7 +9,7 @@ import type { Game } from './prologue.ts'
 import { curlyNow, playerBody } from './prologue.ts'
 import { season } from '../../text-game/src/story.ts'
 import type { Event } from './soundscape.ts'
-import { arrivals, cues, ducked, holds, soundscapes, sourceAt, tiered, walked } from './soundscape.ts'
+import { arrivals, cueOf, cues, ducked, holds, soundscapes, sourceAt, tiered, walked } from './soundscape.ts'
 import type { Quality } from './audioTier.ts'
 import { AUDIO_TIERS, DEFAULT_QUALITY, rebuilds } from './audioTier.ts'
 import type { Buffers, Rand, Voice } from './synth.ts'
@@ -285,8 +285,9 @@ export const createAudio = (store: Storage | undefined): Audio => {
     const s = was && !rebuilds(was, g.space, live.quality) ? was : enter(gr, g.space, live.quality, g.pos)
     live.scene = s
     const half = spaces[g.space].size.w / 2
+    const cue = cueOf(g)
     s.placed.forEach((p) => {
-      p.voice.tick?.(now)
+      p.voice.tick?.(now, cue)
       if (p.panner && p.at && p.alongX) place(p.panner, sourceAt(p.at, true, g.pos, half))
     })
     events(gr, s, g)

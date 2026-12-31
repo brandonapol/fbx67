@@ -86,6 +86,7 @@ procedural layers and spots on top), as spectrograms:
 | Glasses clinking, fallback          | The Silver Pan          | Procedural: decaying sine partials                         | Original, repo |
 | Stove roar and crackle              | The Silver Pan          | Procedural: brown noise and noise clicks                   | Original, repo |
 | Jukebox placeholder tune            | The Silver Pan          | Procedural: original I-vi-IV-V in even time                | Original, repo |
+| Jukebox records (five, by style)    | The Silver Pan          | Procedural: original changes, own tempo and wave           | Original, repo |
 | Room tone                           | Owen's room             | Procedural: low-passed brown noise                         | Original, repo |
 | Distant street and passing cars     | Owen's room             | Procedural: filtered pink noise sweeps                     | Original, repo |
 | Reel-to-reel hiss and motor         | Owen's room             | Procedural: noise, mains hum, sawtooth motor               | Original, repo |

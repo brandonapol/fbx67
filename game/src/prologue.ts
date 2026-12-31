@@ -28,6 +28,8 @@ import { searchSpot } from './searchEli.ts'
 import { entryFrom, walksUp } from './trail.ts'
 import { paceThrough, wash } from './hazards.ts'
 import { isRoomThing, roomThingsOpen, useRoom } from './room.ts'
+import type { Playing } from './jukebox.ts'
+import { JUKEBOX_SPOT, jukeboxPanel, pickSong } from './jukebox.ts'
 import { SLEEP_TIME } from './boardingHouseSleep.ts'
 import { POST_BOX, canMail, dockNote, morning } from './floatDock.ts'
 import { FLIGHT_TIME, OWEN_SEAT, flying, legAt, seatAt, skipSpot } from './flight.ts'
@@ -126,6 +128,8 @@ export type Game = Readonly<{
   cabinet?: Cabinet
   // The hotel bar's set, from Wade coming in with his guitar to the last song (hotelBar.ts).
   bar?: Bar
+  // The record Owen put on the Silver Pan's jukebox (jukebox.ts); before he picks one, the house tune plays.
+  record?: Playing
   // Seconds into Barnette's roadside stop on the highway, or the quiet drive there (roadsideStop.ts); held at its end.
   stop?: number
   // Wade on skis on the search, from setting off on the route he picked to the top of the slope above the wreck
@@ -203,6 +207,7 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
   lab: undefined,
   cabinet: undefined,
   bar: undefined,
+  record: undefined,
   stop: undefined,
   ski: undefined,
   crash: undefined,
@@ -711,6 +716,7 @@ export const interact = (g: Game): Game => {
   if (g.space === 'bar') {
     if (id === 'wade') return { ...g, panel: g.story.scene === 'p_bar' ? storyPanel(g.story, ['texas', 'munitions'], [close('Not yet.')]) : storyPanel(g.story, [], [close('Back to the table.')]) }
     if (id === 'curly') return { ...g, panel: storyPanel(g.story, [], [close('Back to the table.')]) }
+    if (id === JUKEBOX_SPOT.id) return { ...g, vel: zero, panel: jukeboxPanel }
     if (id === 'door' && target.note) return arrive(sendNote(g, target.note))
   }
   if (g.space === 'boarding') {
@@ -794,6 +800,8 @@ export const press = (g: Game, button: string): Game => {
   if (button === 'retry') return g.lab ? retryLab(g, g.lab) : g.cabinet ? retryCabinet(g, g.cabinet) : g.bar ? retryBar(g, g.bar) : enter(g, g.space)
   if (button.startsWith('dial:') && g.cabinet) return dialed(g, g.cabinet, button)
   if (button === 'restart') return start()
+  const picked = pickSong(g, button)
+  if (picked) return picked
   if (button === 'continue') return arrive(g)
   const opened = openedOf(button)
   if (opened && g.space === 'pan' && starts(g.story)) return mirror({ ...g, panel: undefined }, begin(opened, roomOf(spaces.pan.props, spaces.pan.figures)))

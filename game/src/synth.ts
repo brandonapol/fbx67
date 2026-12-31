@@ -1,7 +1,9 @@
 import type { Surface } from './footsteps.ts'
 import { glideAt, snowAt } from './footsteps.ts'
 import type { Tread } from './cast.ts'
-import type { Color, Layer, Noise, Recording, Spot } from './soundscape.ts'
+import type { Color, Cue, Layer, Noise, Recording, Spot } from './soundscape.ts'
+import type { Style } from './jukebox.ts'
+import { BEAT } from './hotelBar.ts'
 import type { Clip, Slice } from './recordings.ts'
 import { loopEnd } from './recordings.ts'
 import type { AudioKnobs } from './audioTier.ts'
@@ -56,7 +58,9 @@ export const midiHz = (m: number): number => 440 * 2 ** ((m - 69) / 12)
 
 export const TEMPO = 104
 
-export const TUNE: readonly Readonly<{ root: number; chord: readonly number[] }>[] = [
+export type Tune = readonly Readonly<{ root: number; chord: readonly number[] }>[]
+
+export const TUNE: Tune = [
   { root: 43, chord: [67, 71, 74] },
   { root: 40, chord: [67, 71, 76] },
   { root: 36, chord: [64, 67, 72] },
@@ -65,13 +69,54 @@ export const TUNE: readonly Readonly<{ root: number; chord: readonly number[] }>
 
 export type Beat = Readonly<{ bass: number; chord?: readonly number[] }>
 
-export const beatAt = (i: number): Beat => {
-  const bar = TUNE[Math.floor(i / 4) % TUNE.length]
+export const beatAt = (i: number, tune: Tune = TUNE): Beat => {
+  const bar = tune[Math.floor(i / 4) % tune.length]
   const offbeat = i % 2 === 1
   return { bass: bar.root + (i % 4 === 2 ? 7 : 0), chord: offbeat ? bar.chord : undefined }
 }
 
-export const STRUM_TEMPO = 84
+// A record as the jukebox plays it: its changes, tempo, the chords' wave and how much of the beat they ring for.
+export type Side = Readonly<{ tempo: number; tune: Tune; wave: OscillatorType; ring: number }>
+
+// What is on before anyone picks.
+export const HOUSE: Side = { tempo: TEMPO, tune: TUNE, wave: 'square', ring: 0.45 }
+
+// The records (jukebox.ts), by style. Original changes, like the house tune.
+export const SIDES: Readonly<Record<Style, Side>> = {
+  fiddle: {
+    tempo: 132,
+    wave: 'sawtooth',
+    ring: 0.35,
+    tune: [{ root: 38, chord: [74, 78, 81] }, { root: 38, chord: [74, 78, 81] }, { root: 43, chord: [74, 79, 83] }, { root: 45, chord: [73, 76, 81] }],
+  },
+  steel: {
+    tempo: 80,
+    wave: 'sine',
+    ring: 1.3,
+    tune: [{ root: 43, chord: [67, 71, 74] }, { root: 36, chord: [67, 72, 76] }, { root: 43, chord: [67, 71, 74] }, { root: 38, chord: [66, 69, 74] }],
+  },
+  polka: {
+    tempo: 120,
+    wave: 'square',
+    ring: 0.2,
+    tune: [{ root: 36, chord: [64, 67, 72] }, { root: 36, chord: [64, 67, 72] }, { root: 43, chord: [65, 67, 71] }, { root: 43, chord: [65, 67, 71] }],
+  },
+  ballad: {
+    tempo: 62,
+    wave: 'triangle',
+    ring: 1.1,
+    tune: [{ root: 45, chord: [60, 64, 69] }, { root: 41, chord: [60, 65, 69] }, { root: 36, chord: [60, 64, 67] }, { root: 43, chord: [59, 62, 67] }],
+  },
+  rockabilly: {
+    tempo: 168,
+    wave: 'sawtooth',
+    ring: 0.25,
+    tune: [{ root: 40, chord: [64, 68, 71] }, { root: 40, chord: [64, 68, 71] }, { root: 45, chord: [64, 69, 73] }, { root: 47, chord: [63, 66, 71] }],
+  },
+}
+
+// The gap while the arm swings over to the picked record.
+export const NEEDLE_DROP = 0.6
 
 export const CHANGES: readonly Readonly<{ root: number; fifth: number; chord: readonly number[] }>[] = [
   { root: 40, fifth: 47, chord: [52, 56, 59, 64] },
@@ -101,7 +146,7 @@ export const makeBuffers = (ctx: BaseAudioContext): Buffers => {
   return { white: make('white', 1), pink: make('pink', 2), brown: make('brown', 3) }
 }
 
-export type Voice = Readonly<{ out: AudioNode; stop: (at: number) => void; tick?: (now: number) => void }>
+export type Voice = Readonly<{ out: AudioNode; stop: (at: number) => void; tick?: (now: number, cue: Cue) => void }>
 
 const QUIET = 0.0001
 
@@ -234,15 +279,21 @@ const jukeboxVoice = (ctx: BaseAudioContext, l: Extract<Layer, { kind: 'jukebox'
   const cabinet = filter(ctx, 'lowpass', 3000, 0.9)
   const g = gainNode(ctx, l.gain)
   cabinet.connect(g)
-  const beat = 60 / TEMPO
-  const s = { i: 0, next: ctx.currentTime + 0.1, stopped: false }
-  const tick = (now: number): void => {
+  const s: { i: number; next: number; stopped: boolean; record?: Style } = { i: 0, next: ctx.currentTime + 0.1, stopped: false }
+  const tick = (now: number, { record }: Cue): void => {
     if (s.stopped) return
+    if (record !== s.record) {
+      s.record = record
+      s.i = 0
+      s.next = now + NEEDLE_DROP
+    }
+    const { tempo, tune, wave, ring } = record ? SIDES[record] : HOUSE
+    const beat = 60 / tempo
     if (s.next < now) s.next = now + 0.05
     while (s.next < now + 0.25) {
-      const b = beatAt(s.i)
+      const b = beatAt(s.i, tune)
       tone(ctx, cabinet, 'triangle', midiHz(b.bass), s.next, 0.3, 0.01, beat * 0.8)
-      b.chord?.forEach((m) => tone(ctx, cabinet, 'square', midiHz(m), s.next, 0.3, 0.01, beat * 0.45))
+      b.chord?.forEach((m) => tone(ctx, cabinet, wave, midiHz(m), s.next, 0.3, 0.01, beat * ring))
       s.i += 1
       s.next += beat
     }
@@ -305,23 +356,26 @@ const humVoice = (ctx: BaseAudioContext, l: Extract<Layer, { kind: 'hum' }>): Vo
 
 const STRING_GAP = 0.014
 
+// Wade's guitar keeps the hotel bar's beat (hotelBar.ts): every pluck is placed by the song's own clock, so what the
+// player hears is what they strum to, and it is silent while the game has no song on.
 const guitarVoice = (ctx: BaseAudioContext, l: Extract<Layer, { kind: 'guitar' }>, rand: Rand): Voice => {
   const body = filter(ctx, 'lowpass', 2400, 0.8)
   const g = gainNode(ctx, l.gain)
   body.connect(g)
-  const beat = 60 / STRUM_TEMPO
-  const s = { i: 0, next: ctx.currentTime + 0.1, stopped: false }
+  const s = { i: 0, t: 0, stopped: false }
   const pluck = (m: number, at: number, peak: number, ring: number): number =>
     Math.max(tone(ctx, body, 'sawtooth', midiHz(m), at, peak, 0.003, ring), tone(ctx, body, 'triangle', midiHz(m) * 2, at, peak * 0.3, 0.002, ring * 0.4))
-  const tick = (now: number): void => {
-    if (s.stopped) return
-    if (s.next < now) s.next = now + 0.05
-    while (s.next < now + 0.25) {
+  const tick = (now: number, { song }: Cue): void => {
+    if (s.stopped || song === undefined) return
+    // An earlier time than the last is a new song; after a silence the beats that went by are skipped.
+    s.i = Math.max(song < s.t ? 0 : s.i, Math.ceil(song / BEAT))
+    s.t = song
+    while (s.i * BEAT < song + 0.25) {
+      const at = now + s.i * BEAT - song
       const p = strumAt(s.i)
-      if (p.bass) pluck(p.bass, s.next, 0.16, beat * 1.6)
-      p.strum?.forEach((m, k) => pluck(m, s.next + k * STRING_GAP + between(rand, 0, 0.004), 0.07, beat * 0.9))
+      if (p.bass) pluck(p.bass, at, 0.16, BEAT * 1.6)
+      p.strum?.forEach((m, k) => pluck(m, at + k * STRING_GAP + between(rand, 0, 0.004), 0.07, BEAT * 0.9))
       s.i += 1
-      s.next += beat
     }
   }
   return { out: g, tick, stop: () => (s.stopped = true) }
@@ -377,8 +431,8 @@ const recordingVoice = (ctx: BaseAudioContext, buffers: Buffers, l: Recording, r
     g.connect(out)
     s.fallback = { voices, g }
   }
-  const tick = (now: number): void => {
-    s.fallback?.voices.forEach((v) => v.tick?.(now))
+  const tick = (now: number, cue: Cue): void => {
+    s.fallback?.voices.forEach((v) => v.tick?.(now, cue))
     const buffer = s.src || s.stopped ? undefined : recorded(l.clip)
     if (!buffer || !s.fallback) return
     play(buffer, XFADE)

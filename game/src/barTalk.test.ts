@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { prologueThreads, prologueTown } from '../../text-game/src/ambient/prologueTown.ts'
 import { prologueThings } from '../../text-game/src/ambient/prologueThings.ts'
 import type { Pan } from './barTalk.ts'
-import { DANCE, HAND, HUSH, cardPlayers, guitar, hand, overheard, pan, pickSong, reaction, roomLevel, sitAndOrder, songs, watchCards } from './barTalk.ts'
+import { HAND, HUSH, cardPlayers, guitar, hand, overheard, pan, roomLevel, sitAndOrder, watchCards } from './barTalk.ts'
 import { queue, visit } from './talk.ts'
 import { interact, press, start } from './prologue.ts'
 import { talk, walk } from './drive.ts'
@@ -29,23 +29,6 @@ test('sitting at the bar puts Owen on the stool and Hank says his piece, with no
   assert.deepEqual(sat.visit.game.story, atBar.visit.game.story)
   assert.deepEqual(sat.visit.game.path, [])
   assert.equal(sitAndOrder(atBar), atBar, 'from the door, nothing')
-})
-
-test('the jukebox plays the picked record; the room groans at the polka and dances to the rest', () => {
-  const at = to(atBar, [[4.6, -2.2], [4.6, -1.4]])
-  assert.ok(songs.length >= 4 && songs.length <= 6)
-  const steel = pickSong(at, 'B7')
-  assert.equal(steel.song, 'B7')
-  assert.match(texts(steel).at(-1)!, /B7/, "the story's own line for B7")
-  assert.equal(reaction(steel), 'dance')
-  const polka = pickSong(steel, 'C3')
-  assert.match(texts(polka).at(-1)!, /polka/)
-  assert.equal(reaction(polka), 'groan')
-  const fiddle = pickSong(at, 'A1')
-  assert.match(texts(fiddle).at(-1)!, /A1/, "the story's own line for A1")
-  assert.equal(reaction(later(fiddle, DANCE + 1)), undefined, 'the dancing stops')
-  assert.equal(pickSong(atBar, 'B7'), atBar, 'out of reach, nothing')
-  assert.deepEqual(polka.visit.game.story, atBar.visit.game.story)
 })
 
 test('the card hands play out on their own clock, the same every time', () => {
@@ -120,17 +103,4 @@ test('new lines in play: a card-game line over the cards, and a record aside for
   }
   const guitarBarks = ['hank', 'airmanJukebox', 'pilotGray'].filter((id) => prologueTown.find((a) => a.id === id)!.lines.bark!.some((b) => b.id.startsWith('guitar') || b.id === 'quiet'))
   assert.equal(guitarBarks.length, 3, 'the room reacts to the guitar')
-})
-
-test('every jukebox record in the story has a game-side song that plays its aside', () => {
-  const juke = prologueThings.find((a) => a.id === 'jukebox')!
-  // The records are the jukebox's use asides; the coin return is the machine failing, not a record.
-  const records = juke.lines.use!.filter((b) => b.id !== 'coinReturn')
-  assert.ok(records.length >= 5)
-  for (const record of records) {
-    const song = songs.find((s) => s.bit === record.id)
-    assert.ok(song, `record ${record.id} has no song in barTalk.ts`)
-    const at = to(atBar, [[4.6, -2.2], [4.6, -1.4]])
-    assert.equal(texts(pickSong(at, song.key)).at(-1), record.lines.at(-1)!.text, `${song.key} plays the story's aside`)
-  }
 })

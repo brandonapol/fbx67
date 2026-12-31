@@ -6,6 +6,8 @@ import {
   BOOTS,
   CALLS,
   CHANGES,
+  NEEDLE_DROP,
+  SIDES,
   TUNE,
   beatAt,
   between,
@@ -23,6 +25,8 @@ import {
 import type { Recorded } from './synth.ts'
 import { fakeContext } from './fake-audio.ts'
 import { vec } from './world.ts'
+import type { Style } from './jukebox.ts'
+import { BEAT, LEAD } from './hotelBar.ts'
 
 const near = (got: number, want: number, what: string) => assert.ok(Math.abs(got - want) < 1e-9, `${what}: ${got} vs ${want}`)
 
@@ -136,24 +140,55 @@ test('stopping a looped layer schedules a stop on every source at the time given
 
 test('the jukebox schedules notes ahead on tick, and nothing once stopped', () => {
   const j = build({ kind: 'jukebox', bus: 'music', gain: 1, at: vec(0, 0) })
-  j.voice.tick?.(1)
+  j.voice.tick?.(1, {})
   const first = j.times.nodes
   assert.ok(first > 2, 'notes scheduled')
-  j.voice.tick?.(1)
+  j.voice.tick?.(1, {})
   assert.equal(j.times.nodes, first, 'the same window is not scheduled twice')
   j.voice.stop(2)
-  j.voice.tick?.(5)
+  j.voice.tick?.(5, {})
   assert.equal(j.times.nodes, first, 'silent after stop')
 })
 
 test('the guitar strums on tick and stops when told', () => {
   const g = build({ kind: 'guitar', bus: 'music', gain: 1 })
-  g.voice.tick?.(1)
+  g.voice.tick?.(1, {})
+  assert.equal(g.times.nodes, 2, 'no song, no guitar')
+  g.voice.tick?.(1, { song: 0 })
   const first = g.times.nodes
   assert.ok(first > 2)
-  g.voice.stop(2)
-  g.voice.tick?.(10)
-  assert.equal(g.times.nodes, first)
+  g.voice.tick?.(1.1, { song: 0.1 })
+  assert.equal(g.times.nodes, first, 'the same beat is not plucked twice')
+  g.voice.tick?.(5, { song: 0 })
+  assert.ok(g.times.nodes > first, 'the next song starts from its top')
+  const second = g.times.nodes
+  g.voice.stop(6)
+  g.voice.tick?.(10, { song: 5 * BEAT })
+  assert.equal(g.times.nodes, second)
+})
+
+test('the guitar plucks on the beat the player strums to, wherever in the song a frame falls', () => {
+  // The frame's audio time and song time, and the beat of the song just ahead of it.
+  ;[[1, 0, 0], [3.3, LEAD - 0.1, 2], [20, LEAD + 4 * BEAT - 0.2, 6]].forEach(([now, song, k]) => {
+    const g = build({ kind: 'guitar', bus: 'music', gain: 1 })
+    // The first pair recorded is the first pluck's frequency and its time.
+    const before = g.times.t.length
+    g.voice.tick?.(now, { song })
+    near(g.times.t[before + 1]!, now + k * BEAT - song, `beat ${k}`)
+  })
+})
+
+test('a picked record changes what the jukebox plays: the needle drops, then its own tempo', () => {
+  const after = (record?: Style): readonly number[] => {
+    const j = build({ kind: 'jukebox', bus: 'music', gain: 1, at: vec(0, 0) })
+    j.voice.tick?.(1, {})
+    const before = j.times.t.length
+    Array.from({ length: 60 }, (_, i) => 1.1 + i * 0.1).forEach((now) => j.voice.tick?.(now, { record }))
+    return j.times.t.slice(before)
+  }
+  const styles = Object.keys(SIDES) as Style[]
+  styles.forEach((s) => near(after(s)[1]!, 1.1 + NEEDLE_DROP, s))
+  assert.equal(new Set([undefined, ...styles].map((s) => after(s).join())).size, styles.length + 1, 'no two records sound the same')
 })
 
 test('footsteps: one gain plus two bursts on hard ground, seven grains on gravel', () => {
@@ -219,17 +254,17 @@ test('a recorded bed plays its fallback until the file decodes, then crossfades 
   const recorded: Recorded = (c) => (c === 'creek' ? loaded.b : undefined)
   const voice = layerVoice(ctx, buffers, creek, mulberry(1), recorded)
   assert.equal(sources.length, 1, 'only the fallback noise is playing')
-  voice.tick?.(2)
+  voice.tick?.(2, {})
   assert.equal(sources.length, 1, 'nothing changes before the file arrives')
   loaded.b = fakeBuffer(40)
-  voice.tick?.(3)
+  voice.tick?.(3, {})
   assert.equal(sources.length, 2, 'the recording starts')
   const rec = sources[1].node
   assert.equal(rec.buffer, loaded.b)
   assert.equal(rec.loop, true)
   assert.equal(rec.loopEnd, 33, 'loops over the cut length, not the padded decode')
   assert.equal(sources[0].stops, 1, 'the fallback is stopped at the end of the crossfade')
-  voice.tick?.(4)
+  voice.tick?.(4, {})
   assert.equal(sources.length, 2, 'the recording starts once')
   voice.stop(10)
   assert.deepEqual(sources.map((s) => s.stops), [1, 1], 'each source stopped exactly once')
@@ -247,7 +282,7 @@ test('a recorded bed already decoded starts at once at full gain and builds no f
 test('a recorded bed that never loads keeps playing its fallback and stops it once', () => {
   const { ctx, sources } = counted()
   const voice = layerVoice(ctx, makeBuffers(ctx), creek, mulberry(1))
-  Array.from({ length: 5 }, (_, i) => voice.tick?.(i + 2))
+  Array.from({ length: 5 }, (_, i) => voice.tick?.(i + 2, {}))
   assert.equal(sources.length, 1)
   voice.stop(9)
   assert.equal(sources[0].stops, 1)

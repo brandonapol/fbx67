@@ -11,6 +11,7 @@ import type { SpaceId } from './levels.ts'
 import { REEL_AT } from './levels.ts'
 import { spaces } from './levels.ts'
 import { poses } from './ambient.ts'
+import { JUKEBOX_SPOT } from './jukebox.ts'
 import type { Interactable } from './world.ts'
 import { distance, pick } from './world.ts'
 
@@ -52,7 +53,7 @@ const everyone: readonly Ambient[] = [...prologueTown, ...prologueThings]
 
 // Where each usable thing stands, per space, in that space's meters (levels.ts).
 export const thingSpots: Readonly<Record<string, Readonly<{ space: SpaceId; x: number; z: number }>>> = {
-  jukebox: { space: 'bar', x: 5.5, z: -0.5 },
+  jukebox: { space: 'bar', x: JUKEBOX_SPOT.x, z: JUKEBOX_SPOT.z },
   chair: { space: 'bar', x: 1.7, z: 0.9 },
   reelToReel: { space: 'room', x: REEL_AT.x, z: REEL_AT.z },
 }
@@ -63,7 +64,7 @@ export const targets = (v: Visit): readonly Target[] => {
   const { game: g } = v
   const here = present(g.story, everyone)
   const byId = new Map(here.map((a) => [a.id, a]))
-  const staged = spaces[g.space].spots.flatMap((s) => (byId.has(s.id) ? [{ id: s.id, ambient: byId.get(s.id)!, x: s.x, z: s.z, r: s.r }] : []))
+  const staged = spaces[g.space].spots.flatMap((s) => (byId.get(s.id)?.kind === 'person' ? [{ id: s.id, ambient: byId.get(s.id)!, x: s.x, z: s.z, r: s.r }] : []))
   const placed = poses(g.story, v.seed, g.t)
     .filter((p) => p.space === g.space && byId.has(p.who))
     .map((p) => ({ id: p.who, ambient: byId.get(p.who)!, x: p.at.x, z: p.at.z, r: REACH }))

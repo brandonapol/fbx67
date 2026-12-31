@@ -44,9 +44,9 @@ const holding: Input = { dir: vec(0, 0), hold: true }
 
 test('the door only opens after a conversation, and Hank only sells the round before one', () => {
   const g = press(start(), 'close')
-  assert.deepEqual(available(g).map((i) => i.id).sort(), ['curly', 'hank', 'wade'])
+  assert.deepEqual(available(g).map((i) => i.id).sort(), ['curly', 'hank', 'jukebox', 'wade'])
   const after = talk(start(), 'texas')
-  assert.deepEqual(available(after).map((i) => i.id).sort(), ['curly', 'door', 'wade'])
+  assert.deepEqual(available(after).map((i) => i.id).sort(), ['curly', 'door', 'jukebox', 'wade'])
 })
 
 test('the letter is read in the room, the walk to the dock follows, and no hiding note is sent before the camp', () => {

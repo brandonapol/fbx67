@@ -4,19 +4,19 @@ import { say, within } from '../../text-game/src/ambient/select.ts'
 import { prologueThreads, prologueTown } from '../../text-game/src/ambient/prologueTown.ts'
 import { prologueThings } from '../../text-game/src/ambient/prologueThings.ts'
 import type { Visit } from './talk.ts'
-import { perform, queue, readTime, thingSpots } from './talk.ts'
+import { perform, queue, readTime } from './talk.ts'
 import { poses } from './ambient.ts'
 import type { Vec } from './world.ts'
 import { distance } from './world.ts'
 import { BOOTH, CARD_TABLE, ORDER_STOOL, POOL_TABLE, doingAt } from './silverPan.ts'
 
 // Things to do in the Silver Pan (issue #46), on top of the small interactions in talk.ts: sit at the bar and order,
-// pick a song on the jukebox, watch the card game, overhear a table, and Wade's guitar after the talk. Every line is
+// watch the card game, overhear a table, and Wade's guitar after the talk; the jukebox is jukebox.ts's. Every line is
 // the story layer's (text-game/src/ambient/); none of these changes the story's State. Buying the round is talk.ts's
 // Buy on Hank, and saying goodnight is the door in prologue.ts, which walks out onto Second Avenue.
 
-// The bar's own state beside the Visit: whether Owen is on a stool, and the record playing since when (visit clock).
-export type Pan = Readonly<{ visit: Visit; seated?: true; song?: SongKey; songFrom?: number }>
+// The bar's own state beside the Visit: whether Owen is on a stool.
+export type Pan = Readonly<{ visit: Visit; seated?: true }>
 
 export const pan = (visit: Visit): Pan => ({ visit })
 
@@ -39,48 +39,6 @@ export const sitAndOrder = (p: Pan): Pan => {
 }
 
 export const standUp = (p: Pan): Pan => ({ ...p, seated: undefined })
-
-// The jukebox: five records, picked by their button. Each says the story's aside for it (the steel guitar on
-// B7, the polka, the fiddle, the ballad, the rockabilly). The music the audio layer plays is the style.
-export type SongKey = 'A1' | 'B7' | 'C3' | 'D5' | 'E2'
-
-export type Song = Readonly<{ key: SongKey; style: 'fiddle' | 'steel' | 'polka' | 'ballad' | 'rockabilly'; bit?: string }>
-
-export const songs: readonly Song[] = [
-  { key: 'A1', style: 'fiddle', bit: 'fiddle' },
-  { key: 'B7', style: 'steel', bit: 'dime' },
-  { key: 'C3', style: 'polka', bit: 'polka' },
-  { key: 'D5', style: 'ballad', bit: 'ballad' },
-  { key: 'E2', style: 'rockabilly', bit: 'rockabilly' },
-]
-
-const JUKE_REACH = 1.6
-
-export const atJukebox = (p: Pan): boolean => {
-  const g = p.visit.game
-  const j = thingSpots.jukebox
-  return !g.panel && g.space === j.space && distance(g.pos, { x: j.x, z: j.z }) <= JUKE_REACH && within(g.story)(person('jukebox').at[0])
-}
-
-export const pickSong = (p: Pan, key: SongKey): Pan => {
-  const song = songs.find((s) => s.key === key)
-  if (!song || !atJukebox(p)) return p
-  const v = p.visit
-  const juke = person('jukebox')
-  const bit = song.bit ? juke.lines.use?.find((b) => b.id === song.bit) : undefined
-  const talk = bit ? queue(v.talk, juke, bit.lines, v.clock) : v.talk
-  return { ...p, visit: { ...v, talk }, song: key, songFrom: v.clock }
-}
-
-// How the room takes the record: the airman at the jukebox groans at the polka and dances to anything else, for the
-// first DANCE seconds of it.
-export const DANCE = 12
-
-export const reaction = (p: Pan): 'groan' | 'dance' | undefined => {
-  const song = songs.find((s) => s.key === p.song)
-  if (!song || p.songFrom === undefined || p.visit.clock - p.songFrom > DANCE) return undefined
-  return song.style === 'polka' ? 'groan' : 'dance'
-}
 
 // The card game: the hands play out on a clock of their own, whether anyone watches or not.
 export const HAND = 36

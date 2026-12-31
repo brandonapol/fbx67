@@ -46,6 +46,7 @@ import { route, spaceFor } from './router.ts'
 import { solids, spaces } from './levels.ts'
 import { TABLE_SPOT } from './kitchen.ts'
 import { SET, engineSenders, walk as ratchetWalk } from './notesRatchet.ts'
+import { cueOf } from './soundscape.ts'
 import { act as barAct, barNext, playBar } from './hotelBarBot.ts'
 
 // The hotel bar's run (hotelBar.ts), played as pure logic: the stools, the rhythm, what comes through from the booth,
@@ -286,6 +287,27 @@ test('mid-song nothing reaches the story: strums and songs send no note until th
   assert.equal(g.bar?.songs, SONGS - 1)
   assert.deepEqual(g.story, inBar.story)
   assert.deepEqual(g.path, inBar.path)
+})
+
+test('the guitar is cued by the song: from the lead-in, on while he keeps time, silent between songs and stopped dead', () => {
+  assert.equal(cueOf(inBar).song, undefined, 'at the door he is not playing')
+  let g = barAct(inBar, barNext(inBar, 'boothStool'))
+  g = barAct(g, barNext(g, 'boothStool'))
+  assert.equal(cueOf(g).song, 0, 'he sits and starts')
+  while (g.bar?.song) {
+    const next = barNext(g, 'boothStool')
+    g = barAct(g, next)
+    if (next.kind === 'interact') assert.equal(cueOf(g).song, g.bar?.song?.t, 'each strum keeps it going')
+  }
+  assert.equal(g.bar?.songs, 1)
+  assert.equal(cueOf(g).song, undefined, 'between songs')
+  let dead = interact(g)
+  while (dead.bar!.song!.t <= LEAD + GDT) dead = tick(dead, still, GDT)
+  assert.equal(cueOf(dead).song, undefined, 'he never came in')
+  while (!dead.panel) {
+    dead = tick(dead, still, GDT)
+    assert.equal(cueOf(dead).song, undefined, 'and is stared at in silence')
+  }
 })
 
 test('stared at by the booth: busted, and the retry is the start of that song, with the story untouched', () => {
