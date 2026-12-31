@@ -2,7 +2,7 @@ import * as pc from 'playcanvas'
 import { weather } from '../../text-game/src/story.ts'
 import type { Clock } from '../../text-game/src/types.ts'
 import type { Figure, Prop, Space } from './levels.ts'
-import { centerOf, present, propsIn, spaces } from './levels.ts'
+import { centerOf, present, propsIn, spaces, standAt } from './levels.ts'
 import { stageOf } from './freezeup.ts'
 import type { Pose } from './camera.ts'
 import { FOV, NEAR } from './camera.ts'
@@ -121,25 +121,26 @@ const addProp = (root: pc.Entity, p: Prop): pc.Entity | undefined => {
 // The lab's people in Air Force blue, the duty sergeant's darker under his parka.
 const UNIFORM: Readonly<Record<string, string>> = { clerk: '#4a5a78', airman: '#56688a', sergeant: '#2f3a4e', duty: '#56688a' }
 
-const addFigure = (root: pc.Entity, f: Figure, cast: Cast): pc.Entity => {
-  if (f.cast !== undefined) {
-    const c = cast.spawn(f.cast)
-    c.setLocalPosition(f.at.x, 0, f.at.z)
-    c.setLocalEulerAngles(0, (f.facing * 180) / Math.PI, 0)
-    root.addChild(c)
-    return c
-  }
-  const e = new pc.Entity(f.id)
-  const body = f.height * 0.62
-  primitive(e, 'capsule', f.coat, [0, body / 2 + 0.05, 0], [0.5, body / 2, 0.4])
-  primitive(e, 'sphere', f.skin, [0, body + 0.2, 0], [0.32, 0.36, 0.32])
-  if (f.hood) {
-    primitive(e, 'sphere', f.coat, [0, body + 0.24, -0.04], [0.46, 0.5, 0.46])
-    primitive(e, 'box', '#14140f', [0, body + 0.2, 0.18], [0.24, 0.26, 0.08])
-  } else {
-    primitive(e, 'sphere', f.hair, [0, body + 0.32, -0.04], [0.34, 0.2, 0.34])
-  }
-  e.setLocalPosition(f.at.x, 0, f.at.z)
+export const figureY = (space: Space, f: Pick<Figure, 'at'>): number => standAt(space, f.at)
+
+export const addFigure = (root: pc.Entity, space: Space, f: Figure, cast: Cast): pc.Entity => {
+  const e =
+    f.cast !== undefined
+      ? cast.spawn(f.cast)
+      : (() => {
+          const g = new pc.Entity(f.id)
+          const body = f.height * 0.62
+          primitive(g, 'capsule', f.coat, [0, body / 2 + 0.05, 0], [0.5, body / 2, 0.4])
+          primitive(g, 'sphere', f.skin, [0, body + 0.2, 0], [0.32, 0.36, 0.32])
+          if (f.hood) {
+            primitive(g, 'sphere', f.coat, [0, body + 0.24, -0.04], [0.46, 0.5, 0.46])
+            primitive(g, 'box', '#14140f', [0, body + 0.2, 0.18], [0.24, 0.26, 0.08])
+          } else {
+            primitive(g, 'sphere', f.hair, [0, body + 0.32, -0.04], [0.34, 0.2, 0.34])
+          }
+          return g
+        })()
+  e.setLocalPosition(f.at.x, figureY(space, f), f.at.z)
   e.setLocalEulerAngles(0, (f.facing * 180) / Math.PI, 0)
   root.addChild(e)
   return e
@@ -398,9 +399,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       const e = addProp(root, p)
       return e && p.while ? [[e, p.while] as const] : []
     })
-    const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, f, cast)] as const))
+    const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, space, f, cast)] as const))
     const labMen = new Map(
-      space.id === 'eielson' ? [...walkers.map((w) => w.id), 'duty'].map((id) => [id, addFigure(root, { id: `lab-${id}`, at: { x: 0, z: 0 }, facing: 0, coat: UNIFORM[id], skin: '#c99b7a', hair: '#3a2c22', height: 1.78 }, cast)] as const) : [],
+      space.id === 'eielson' ? [...walkers.map((w) => w.id), 'duty'].map((id) => [id, addFigure(root, space, { id: `lab-${id}`, at: { x: 0, z: 0 }, facing: 0, coat: UNIFORM[id], skin: '#c99b7a', hair: '#3a2c22', height: 1.78 }, cast)] as const) : [],
     )
     const camp = space.id === 'camp' ? buildCamp(app, root, base) : space.id === 'owensCamp' ? buildCamp(app, root, base, CAMP_WINTER) : undefined
     const boat = space.id === 'flood' || space.id === 'cabin' ? new pc.Entity('boat') : undefined
@@ -506,7 +507,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       const fx = g.brawl && placed(g.brawl, f.id)
       if (g.brawl && f.id === OFFICER) e.enabled = fx !== undefined
       if (fx) {
-        e.setLocalPosition(fx.at.x, 0, fx.at.z)
+        e.setLocalPosition(fx.at.x, standAt(space, fx.at), fx.at.z)
         e.setLocalEulerAngles(fx.down ? -80 : 0, (fx.facing * 180) / Math.PI, 0)
         const c = clipFor({ speed: fx.speed, sneaking: false, activity: fx.seated ? 'sit' : 'stand', talking: false })
         if (f.cast !== undefined) cast.play(e, c, playbackRate(c, fx.speed))
@@ -544,7 +545,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       const r = b.roadside
       const at = g.stop ?? 0
       const put = (e: pc.Entity, p: { at: { x: number; z: number }; heading: number }) => {
-        e.setLocalPosition(p.at.x, 0, p.at.z)
+        e.setLocalPosition(p.at.x, standAt(space, p.at), p.at.z)
         e.setLocalEulerAngles(0, (p.heading * 180) / Math.PI, 0)
       }
       put(r.truck, truckAt(g.story, at))
@@ -582,7 +583,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       const curly = b.figures.get('curly')
       const f = spaces[g.space].figures.find((x) => x.id === 'curly')
       if (curly && f && !drawn) {
-        curly.setLocalPosition(f.at.x, 0, f.at.z)
+        curly.setLocalPosition(f.at.x, figureY(space, f), f.at.z)
         curly.setLocalEulerAngles(0, (f.facing * 180) / Math.PI, 0)
       }
     }
@@ -604,7 +605,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
       const f = lab.find((x) => x.id === id)
       e.enabled = f !== undefined
       if (!f) return
-      e.setLocalPosition(f.pose.at.x, 0.3, f.pose.at.z)
+      e.setLocalPosition(f.pose.at.x, standAt(space, f.pose.at), f.pose.at.z)
       e.setLocalEulerAngles(0, (f.pose.facing * 180) / Math.PI, 0)
     })
     b.toggles.forEach(([e, w]) => {

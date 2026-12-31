@@ -3,7 +3,7 @@ import type { Notice } from './crowd.ts'
 import { lookOf } from './ambient.ts'
 import { crowdIn, due, nodPitch, react, stareTime, staringAt, tierAt } from './crowd.ts'
 import type { Game } from './prologue.ts'
-import { spaces } from './levels.ts'
+import { spaces, standAt } from './levels.ts'
 import type { Vec } from './world.ts'
 import { add, distance, scale, sub, vec } from './world.ts'
 
@@ -110,7 +110,9 @@ export const syncCrowd = (c: CrowdView, g: Game, dt: number): void => {
     m.notice = r.notice
     m.aside = first ? r.aside : add(m.aside, scale(sub(r.aside, m.aside), k))
     m.yaw = first ? r.yaw : turn(m.yaw, r.yaw, k)
-    m.e.setLocalPosition(p.at.x + m.aside.x, 0, p.at.z + m.aside.z)
+    const x = p.at.x + m.aside.x
+    const z = p.at.z + m.aside.z
+    m.e.setLocalPosition(x, standAt(spaces[g.space], vec(x, z)), z)
     m.e.setLocalEulerAngles(0, (m.yaw * 180) / Math.PI, 0)
     m.head.setLocalEulerAngles((nodPitch(g.t - m.nodAt) * 180) / Math.PI, ((r.head + r.yaw - m.yaw) * 180) / Math.PI, 0)
   })
