@@ -3,7 +3,7 @@ import type { Vec } from './world.ts'
 
 // Beyond the play area (docs/art/README.md): the skyline and terrain shell around an outdoor space, out to about
 // 5 km, rendered in a background pass before the world. Pure geometry and lighting rules; skiView.ts and render.ts
-// draw it.
+// draw it. Also computes the translucent atmospheric halo around streetlights / sodium lamps when `l.lamp.halo` is set.
 
 // Background-pass clipping distances from docs/art/README.md ("Two passes").
 export const SKYLINE_NEAR = 50
@@ -159,3 +159,86 @@ export const skylineTransform = (
   pos: [camPos[0] * (1 - scale), camPos[1] * (1 - scale), camPos[2] * (1 - scale)],
   scale,
 })
+
+// Horizon ridge cards for non-search outdoor spaces (~3.2 km out, drawn on their own background camera pass).
+export const HORIZON_RADIUS = 3200
+
+export type SkylineMode = 'baked' | 'tinted' | 'hidden'
+
+// Summer and clean (alpenglow) keep baked aerial-perspective haze with useFog = false; strained (blueHour) tints
+// toward the band's fog color; danger (sodium) hides the skyline because fog ends the world at one block.
+export const skylineMode = (l: Lighting): SkylineMode => {
+  if (l.grade === 'sodium') return 'hidden'
+  if (l.grade === 'blueHour') return 'tinted'
+  return 'baked'
+}
+
+const parseHex = (hex: string): readonly [number, number, number] => {
+  const n = parseInt(hex.slice(1), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+const toHex = (r: number, g: number, b: number): string =>
+  '#' + [r, g, b].map((c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0')).join('')
+
+const mixHex = (a: string, b: string, t: number): string => {
+  const [ar, ag, ab] = parseHex(a)
+  const [br, bg, bb] = parseHex(b)
+  return toHex(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t)
+}
+
+// Base ridge color before aerial perspective: dark Interior spruce hills in summer/fall, snow-dusted slate in winter.
+export const skylineColor = (l: Lighting): string => {
+  const base = l.snowLoad ? '#5b6678' : '#3d4a44'
+  const mode = skylineMode(l)
+  if (mode === 'tinted') return mixHex(base, l.fog, 0.72)
+  return mixHex(base, l.sky.horizon, 0.48)
+}
+
+export type RidgeCard = Readonly<{
+  x: number
+  y: number
+  z: number
+  w: number
+  h: number
+  yawDeg: number
+}>
+
+// Deterministic low-poly horizon ridge cards ringing the Fairbanks basin (~3.2 km out, rolling 70-210 m high hills
+// reminiscent of Birch Hill and Ester Dome). No randomness, so every build and smoke capture is identical.
+export const horizonRidgeCards = (segments = 24, radius = HORIZON_RADIUS): readonly RidgeCard[] => {
+  const arc = (2 * Math.PI * radius) / segments
+  return Array.from({ length: segments }, (_, i) => {
+    const theta = (i / segments) * Math.PI * 2
+    // Rolling multi-harmonic silhouette: higher to the north/northwest (Birch Hill / Ester Dome), lower toward the flats.
+    const h = 130 + 52 * Math.cos(theta - 0.5) + 28 * Math.sin(theta * 3 + 0.4) + 16 * Math.cos(theta * 5 - 1.1)
+    const x = Math.sin(theta) * radius
+    const z = -Math.cos(theta) * radius
+    return {
+      x,
+      y: h / 2 - 20,
+      z,
+      w: arc * 1.18,
+      h,
+      yawDeg: (-theta * 180) / Math.PI,
+    }
+  })
+}
+
+export type HaloSpec = Readonly<{
+  at: readonly [number, number, number]
+  diameter: number
+  color: string
+  opacity: number
+}>
+
+// Atmospheric halo around the active practical lamp (e.g. 4 m sodium halo in -40°F ice fog, docs/art/README.md).
+export const haloSpec = (l: Lighting): HaloSpec | undefined => {
+  if (!l.lamp?.halo || l.lamp.halo <= 0) return undefined
+  return {
+    at: l.lamp.at,
+    diameter: l.lamp.halo,
+    color: l.lamp.color,
+    opacity: l.grade === 'sodium' ? 0.28 : 0.18,
+  }
+}

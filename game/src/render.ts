@@ -41,6 +41,7 @@ import type { CrowdView } from './crowdView.ts'
 import { crowdFor, syncCrowd } from './crowdView.ts'
 import { figuresOf, walkers } from './photoLab.ts'
 import { poseAt as dutyPose } from './majorsCabinet.ts'
+import { SKYLINE_FAR, SKYLINE_NEAR, haloSpec, horizonRidgeCards, skylineColor, skylineMode } from './skyline.ts'
 
 const FAR_CLIP = 200
 
@@ -403,6 +404,48 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   const breath = buildBreath(app)
 
   pc.basisInitialize(basisConfig(base))
+
+  // Translucent atmospheric halo around the active practical lamp (4 m sodium halo in -40°F ice fog, #471).
+  const haloMat = material('#ff9a3c', { opacity: 0.28, unlit: true })
+  haloMat.blendType = pc.BLEND_ADDITIVE
+  haloMat.update()
+  const lampHalo = new pc.Entity('lampHalo')
+  lampHalo.addComponent('render', { type: 'sphere', castShadows: false, receiveShadows: false })
+  if (lampHalo.render) lampHalo.render.material = haloMat
+  lampHalo.enabled = false
+  app.root.addChild(lampHalo)
+
+  // Two-pass distant skyline & terrain shell beyond the play area (docs/art/README.md, #471): drawn on its own layer
+  // by a child camera with near=50 m and far=6000 m so 3+ km ridges never z-fight against the world camera's 0.05 m near plane.
+  const distantSkylineLayer = new pc.Layer({ name: 'DistantSkyline' })
+  const skyboxIdx = app.scene.layers.getOpaqueIndex(app.scene.layers.getLayerById(pc.LAYERID_SKYBOX)!)
+  app.scene.layers.insert(distantSkylineLayer, Math.max(0, skyboxIdx + 1))
+  const skyCamera = new pc.Entity('skyCamera')
+  skyCamera.addComponent('camera', {
+    fov: FOV,
+    nearClip: SKYLINE_NEAR,
+    farClip: SKYLINE_FAR,
+    priority: -1,
+    clearColorBuffer: false,
+    clearDepthBuffer: true,
+    layers: [distantSkylineLayer.id],
+  })
+  camera.addChild(skyCamera)
+
+  const skylineMat = material('#3d4a44', { unlit: true })
+  skylineMat.useFog = false
+  skylineMat.update()
+  const skylineRoot = new pc.Entity('skyline')
+  horizonRidgeCards().forEach((c, i) => {
+    const card = new pc.Entity(`ridge-${i}`)
+    card.addComponent('render', { type: 'box', castShadows: false, receiveShadows: false, layers: [distantSkylineLayer.id] })
+    if (card.render) card.render.material = skylineMat
+    card.setLocalPosition(c.x, c.y, c.z)
+    card.setLocalEulerAngles(0, c.yawDeg, 0)
+    card.setLocalScale(c.w, c.h, 80)
+    skylineRoot.addChild(card)
+  })
+  app.root.addChild(skylineRoot)
   const cast = await loadCast(app, base)
   // Cache loaded procedural / CC0 prop .glb containers so each kit piece downloads once per session.
   const propAssets = new Map<string, Promise<pc.Asset>>()
@@ -474,6 +517,26 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     applyLighting(app, sun, lamp, frame, l, !space.interior)
     if (camera.camera) camera.camera.farClip = farClipFor(l)
     state.built?.skyline?.setLighting(l)
+    const showSkyline = !space.interior && space.id !== 'search' && skylineMode(l) !== 'hidden'
+    skylineRoot.enabled = showSkyline
+    skyCamera.enabled = showSkyline
+    if (showSkyline) {
+      const c = color(skylineColor(l))
+      skylineMat.diffuse = c
+      skylineMat.emissive = c
+      skylineMat.update()
+    }
+    const halo = haloSpec(l)
+    lampHalo.enabled = halo !== undefined
+    if (halo) {
+      lampHalo.setLocalPosition(halo.at[0], halo.at[1], halo.at[2])
+      lampHalo.setLocalScale(halo.diameter, halo.diameter, halo.diameter)
+      const c = color(halo.color)
+      haloMat.diffuse = c
+      haloMat.emissive = c
+      haloMat.opacity = halo.opacity
+      haloMat.update()
+    }
   }
 
   const build = (g: Game, t: Time): Built => {

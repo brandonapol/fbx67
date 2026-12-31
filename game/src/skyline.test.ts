@@ -3,14 +3,19 @@ import assert from 'node:assert/strict'
 import { lighting } from './lighting.ts'
 import { CENTER, SIZE } from './skiing.ts'
 import {
+  HORIZON_RADIUS,
   SKYLINE_FAR,
   SKYLINE_NEAR,
   SKYLINE_RADIUS,
   SKYLINE_RINGS,
   SKYLINE_SCALE,
+  haloSpec,
+  horizonRidgeCards,
   ridgeHeight,
   ringAppearance,
   ringMeshData,
+  skylineColor,
+  skylineMode,
   skylineStyle,
   skylineTransform,
 } from './skyline.ts'
@@ -86,4 +91,44 @@ test('skylineTransform preserves exact screen-space direction and fits the 5 km 
   for (let i = 0; i < 3; i++) assert.ok(Math.abs(next[i]! - orig[i]! * SKYLINE_SCALE) < 1e-9)
   const dist = Math.hypot(next[0], next[1], next[2])
   assert.ok(dist < MIN_FAR_CLIP, `scaled outer skyline (${dist.toFixed(1)} m) fits inside farClip (${MIN_FAR_CLIP} m)`)
+})
+
+test('skylineMode follows docs/art/README.md beyond-the-play-area rules', () => {
+  assert.equal(skylineMode(lighting('downtown', 'summer', 'clear')), 'baked')
+  assert.equal(skylineMode(lighting('downtown', 'winter', 'clear')), 'baked')
+  assert.equal(skylineMode(lighting('downtown', 'winter', 'dusk')), 'tinted')
+  assert.equal(skylineMode(lighting('downtown', 'winter', 'night')), 'hidden')
+  assert.equal(skylineMode(lighting('downtown', 'flood', 'night')), 'hidden')
+})
+
+test('skylineColor shifts toward fog in blueHour and stays valid hex across bands', () => {
+  const summer = skylineColor(lighting('downtown', 'summer', 'clear'))
+  const dusk = skylineColor(lighting('downtown', 'winter', 'dusk'))
+  assert.match(summer, /^#[0-9a-f]{6}$/)
+  assert.match(dusk, /^#[0-9a-f]{6}$/)
+  assert.notEqual(summer, dusk)
+})
+
+test('horizonRidgeCards is deterministic, rings the horizon at HORIZON_RADIUS, and fits the background camera clip range', () => {
+  const a = horizonRidgeCards()
+  const b = horizonRidgeCards()
+  assert.deepEqual(a, b)
+  assert.equal(a.length, 24)
+  assert.ok(HORIZON_RADIUS > SKYLINE_NEAR && HORIZON_RADIUS < SKYLINE_FAR)
+  a.forEach((c) => {
+    const r = Math.hypot(c.x, c.z)
+    assert.ok(Math.abs(r - HORIZON_RADIUS) < 1e-6)
+    assert.ok(c.h > 30 && c.h < 300)
+  })
+})
+
+test('haloSpec returns a 4 m halo on winter danger street lamps and undefined when no halo is set', () => {
+  const clear = lighting('downtown', 'summer', 'clear')
+  assert.equal(haloSpec(clear), undefined)
+
+  const streetNight = lighting('street', 'winter', 'night')
+  const halo = haloSpec(streetNight)
+  assert.ok(halo !== undefined, 'expected a lamp halo on winter night street')
+  assert.equal(halo.diameter, 4)
+  assert.ok(halo.opacity > 0 && halo.opacity < 0.5)
 })
