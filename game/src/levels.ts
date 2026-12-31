@@ -19,14 +19,14 @@ import { JUKEBOX_SPOT } from './jukebox.ts'
 import { eielson } from './eielson.ts'
 import { kitchen } from './kitchen.ts'
 import { hotelBar } from './hotelBar.ts'
-import { hangar, steak, strip } from './bushStrip.ts'
+import { hangar, steak as steakSpace, strip } from './bushStrip.ts'
 import { cafe } from './dottiesCafe.ts'
 import { highway } from './roadsideStop.ts'
 import { street } from './officerStop.ts'
 import { cabin } from './cabinRide.ts'
 import { dockFigures, dockProps, postBoxSpot } from './floatDock.ts'
 import { camp } from './camp.ts'
-import { COUNTER, dressing } from './silverPan.ts'
+import { interior as silverPanInterior } from './silverPan.ts'
 import { FACING_HANK, HANK_SPOT, WADE_STOOL, figures as panFigures } from './barfight.ts'
 import { searchSpace } from './skiing.ts'
 import { wreckSpace } from './engineOut.ts'
@@ -151,13 +151,8 @@ export const bar: Space = {
   spawn: vec(0, 3.0),
   props: [
     ...walls(12, 10, '#7a5a3f'),
-    { box: COUNTER, h: 1.1, color: '#3e2618', solid: true, occludes: true },
-    { box: { x: -1.5, z: -4.6, w: 8, d: 0.4 }, h: 2.2, color: '#4a2f1e', solid: true },
-    { box: { x: -3, z: -4.55, w: 1.4, d: 0.3 }, h: 0.35, y: 1.6, color: '#c7a24a', glow: true },
-    { box: { x: 0.5, z: -4.55, w: 1.4, d: 0.3 }, h: 0.35, y: 1.6, color: '#8fb7a0', glow: true },
-    { box: { x: 5.85, z: -0.5, w: 0.1, d: 2.6 }, h: 1.6, y: 0.9, color: '#ffc27a', glow: true },
+    ...silverPanInterior,
     { box: { x: 2.8, z: 1.2, w: 1.6, d: 1.6 }, h: 0.8, color: '#6e4a30', solid: true, shape: 'cylinder' },
-    { box: { x: -4.2, z: 1.8, w: 1.3, d: 1.3 }, h: 0.8, color: '#6e4a30', solid: true, shape: 'cylinder' },
     { box: { x: 3.6, z: 2.3, w: 1.0, d: 0.35 }, h: 0.3, color: '#2b1d14' },
     { box: { x: 4.05, z: 0.85, w: 0.42, d: 0.42 }, h: 0.46, color: '#4a3020' },
     { box: { x: 2.55, z: 2.45, w: 0.42, d: 0.42 }, h: 0.46, color: '#4a3020' },
@@ -188,7 +183,6 @@ export const pan: Space = {
   ground: '#4a3a28',
   spawn: WADE_STOOL,
   spawnFacing: FACING_HANK,
-  props: [...bar.props, ...dressing],
   figures: panFigures,
   spots: [HANK_SPOT],
 }
@@ -386,6 +380,9 @@ export const downtown: Space = {
   figures: dockFigures,
   spots: [...doorSpots, postBoxSpot],
 }
+
+// The Silver Pan in Act 2 (bushStrip.ts): Curly's booth and roll on top of the shared Silver Pan interior.
+export const steak: Space = { ...steakSpace, props: [...steakSpace.props, ...silverPanInterior] }
 
 // The backdrop for a scene that has no space yet, outside any act: its menu plays as a panel here, with no player in
 // the world, until a scene's place has a space.

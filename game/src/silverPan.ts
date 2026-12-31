@@ -153,6 +153,17 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
 
 export const dressing: readonly Prop[] = Object.values(pieces).flat()
 
+// The shared Silver Pan interior — counter, back bar with its lights, card table, and dressing — used by Prologue
+// `bar`, Act 1 `pan`, and Act 2 `steak` so every visit stands in the same room.
+export const interior: readonly Prop[] = [
+  { box: COUNTER, h: 1.1, color: '#3e2618', solid: true, occludes: true },
+  { box: { x: -1.5, z: -4.6, w: 8, d: 0.4 }, h: 2.2, color: '#4a2f1e', solid: true },
+  { box: { x: -3, z: -4.55, w: 1.4, d: 0.3 }, h: 0.35, y: 1.6, color: '#c7a24a', glow: true },
+  { box: { x: 0.5, z: -4.55, w: 1.4, d: 0.3 }, h: 0.35, y: 1.6, color: '#8fb7a0', glow: true },
+  { box: { x: CARD_TABLE.x, z: CARD_TABLE.z, w: 1.3, d: 1.3 }, h: 0.8, color: '#6e4a30', solid: true, shape: 'cylinder' },
+  ...dressing,
+]
+
 // What each patron is doing, by their slot, for the poses and the tests: the slots are ambient.ts's.
 export type Doing = 'tending' | 'cards' | 'pool' | 'jukebox' | 'booth' | 'asleep' | 'drinking'
 
