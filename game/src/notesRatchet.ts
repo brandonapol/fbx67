@@ -25,6 +25,8 @@ import { seats } from './hotelBar.ts'
 import { playBar } from './hotelBarBot.ts'
 import { ORDERS, SIGNALS, MISSION as LONG_NIGHT } from './survivalPlay.ts'
 import { nightOut } from './nightBot.ts'
+import { MISSION as RASH_MISSION, PLANS as RASH_PLANS } from './rashPlans.ts'
+import { rashOut } from './rashBot.ts'
 import { ROUTE_NOTES } from './skiing.ts'
 import { skiOut } from './skiBot.ts'
 import { digOut } from './digBot.ts'
@@ -235,13 +237,25 @@ const digSenders = (stop: Stop, g: Game): readonly Sender[] => {
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: DIG }))
 }
 
+// The rash plans (burn and gunpoint) are played through their one-handed lead-ins until Lucy intercepts
+// (rashPlans.ts): from a3_rash, each plan's steady player (rashBot.ts) plays it out to a3_confession_*.
+export const RASH = 'rash'
+const rashed = new WeakMap<Stop, readonly State[]>()
+const rashSenders = (stop: Stop): readonly Sender[] => {
+  if (mission(stop.state)?.id !== RASH_MISSION) return []
+  const g = resume(stop.state, [0])
+  const landed = rashed.get(stop) ?? RASH_PLANS.map((p) => rashOut(press(g, `note:${p}`)).story)
+  rashed.set(stop, landed)
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: RASH }))
+}
+
 export const sendersAt = (stop: Stop, without: (space: SpaceId, spot: string) => boolean = () => false): readonly Sender[] => {
   const r = route(stop.state, 'story')
   if (openLetter(stop.state)) {
     const g = resume(stop.state, [0])
     return without(g.space, LETTER) ? [] : letterSenders(stop, g)
   }
-  if (r.to !== 'space') return without('story', NIGHT) ? [] : nightSenders(stop)
+  if (r.to !== 'space') return [...(without('story', NIGHT) ? [] : nightSenders(stop)), ...(without('story', RASH) ? [] : rashSenders(stop))]
   const g = resume(stop.state, [0])
   // The space Wade is in, which is not always the one the story routes to: the photo lab is asked in Lucy's kitchen.
   const space = g.space
