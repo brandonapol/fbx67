@@ -178,11 +178,7 @@
 }
 
 #objective {
-  position: fixed;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(520px, calc(100% - 300px));
+  max-width: 100%;
   padding: 6px 14px;
   background: rgba(244, 234, 214, 0.92);
   border: 1px solid var(--paper-edge);
@@ -208,7 +204,7 @@
 }
 
 /* Off the game, the HUD steps aside; the settings panel sits above the menus that open it. */
-body:not([data-screen='play']) :is(#prompt, #help, #place, #objective, #stick, #pause-open, #panel) {
+body:not([data-screen='play']) :is(#prompt, #help, #place, #hud-top, #objective, #stealth, #stealth-line, #stick, #pause-open, #panel) {
   display: none;
 }
 
@@ -226,13 +222,6 @@ body[data-text='large'] :is(#panel-text p, #objective, #journal ul, #pause .goal
 
 body[data-text='large'] #panel-buttons button {
   font-size: 19px;
-}
-
-@media (max-width: 600px) {
-  #objective {
-    top: 56px;
-    max-width: calc(100% - 32px);
-  }
 }
 
 /* The pocket map: a folded street map, full page like the journal. */
@@ -297,7 +286,7 @@ body[data-text='large'] #panel-buttons button {
 #map .street-name {
   fill: #6e624c;
   font-variant: small-caps;
-  font-size: 5.5px;
+  font-size: 4px;
   text-anchor: middle;
   dominant-baseline: middle;
   letter-spacing: 0.05em;
@@ -327,12 +316,18 @@ body[data-text='large'] #panel-buttons button {
 
 #map .spot-name {
   fill: var(--ink);
-  font-size: 5.5px;
+  font-size: 4.4px;
   paint-order: stroke;
   stroke: #ece0c6;
   stroke-width: 1.4px;
   text-anchor: middle;
   dominant-baseline: middle;
+}
+
+#map .spot-leader {
+  stroke: var(--ink);
+  stroke-width: 0.45;
+  stroke-opacity: 0.55;
 }
 
 #map .you {

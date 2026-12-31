@@ -96,6 +96,7 @@ import { ASK_PROMPT, TOWN_SEED, ask, asker, townsfolk } from './townsfolk.ts'
 import type { Interactable, Vec } from './world.ts'
 import { distance, length, sub, vec } from './world.ts'
 import { fightHelp, intent as fightIntent } from './fightControls.ts'
+import { PROMPT_BOTTOM_CLEAR, promptHeight, promptScreenPos } from './promptLayout.ts'
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id)
@@ -384,16 +385,17 @@ const promptMarkup = (key: string | undefined, hold: boolean): string =>
   `</span><span class="label"></span>`
 
 const placePrompt = (at: Readonly<{ x: number; y: number }> | undefined): void => {
-  const w = promptEl.offsetWidth
-  const h = promptEl.offsetHeight
   const helpShown = helpVisible(live.help, live.now, live.prefs.help)
   const helpHeight = helpEl.offsetHeight
-  const x = at ? Math.max(16 + w / 2, Math.min(window.innerWidth - 16 - w / 2, at.x)) : window.innerWidth / 2
-  const y = at
-    ? Math.max(16 + h, Math.min(window.innerHeight - Math.max(16, promptClearance(helpShown, helpHeight)), at.y))
-    : window.innerHeight - fallbackPromptBottom(helpShown, helpHeight)
-  promptEl.style.left = `${x}px`
-  promptEl.style.top = `${y}px`
+  const pos = promptScreenPos(
+    at,
+    { w: promptEl.offsetWidth, h: promptEl.offsetHeight },
+    { w: window.innerWidth, h: window.innerHeight },
+    Math.max(PROMPT_BOTTOM_CLEAR, promptClearance(helpShown, helpHeight)),
+    Math.max(PROMPT_BOTTOM_CLEAR, fallbackPromptBottom(helpShown, helpHeight)),
+  )
+  promptEl.style.left = `${pos.x}px`
+  promptEl.style.top = `${pos.y}px`
 }
 
 // With nothing in front of him, Wade can hold interact to light a cigarette: the prompt sits low and centered.
@@ -478,7 +480,8 @@ const renderHud = (g: Game): void => {
     const k = g.holding && g.holding.id === f.id ? g.holding.progress / g.holding.time : 0
     fill?.setAttribute('stroke-dashoffset', String(RING * (1 - Math.min(1, k))))
     const over = target ?? passer
-    placePrompt(over ? view.screenAt(over.x, 1.9, over.z) : undefined)
+    const y = over ? promptHeight(g, over, passer ? townsfolk(g) : undefined) : undefined
+    placePrompt(over && y !== undefined ? view.screenAt(over.x, y, over.z) : undefined)
   }
   renderSubtitle(g)
   renderPanel(g)

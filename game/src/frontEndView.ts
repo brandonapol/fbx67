@@ -80,9 +80,15 @@ export const mountFrontEnd = (on: (a: FrontEndAction) => void, parent: HTMLEleme
 
   const objective = el('div', { id: 'objective', hidden: true })
   objective.setAttribute('aria-live', 'polite')
+  const hudTop = parent.querySelector<HTMLElement>('#hud-top') ?? (() => {
+    const stack = el('div', { id: 'hud-top' })
+    parent.append(stack)
+    return stack
+  })()
+  hudTop.prepend(objective)
   const menuButton = el('button', { id: 'pause-open', type: 'button', textContent: 'Menu' })
   menuButton.addEventListener('click', () => on('pause'))
-  parent.append(objective, menuButton, title, pause, journal, map, loading)
+  parent.append(menuButton, title, pause, journal, map, loading)
 
   const screens: Readonly<Record<string, HTMLElement>> = { title, pause, journal, map }
   const shown = { screen: '' as string, objective: '' as string | undefined }
