@@ -280,8 +280,8 @@ const jukeboxVoice = (ctx: BaseAudioContext, l: Extract<Layer, { kind: 'jukebox'
   const g = gainNode(ctx, l.gain)
   cabinet.connect(g)
   const s: { i: number; next: number; stopped: boolean; record?: Style } = { i: 0, next: ctx.currentTime + 0.1, stopped: false }
-  const tick = (now: number, { record }: Cue): void => {
-    if (s.stopped) return
+  const tick = (now: number, { record, jukeboxOff }: Cue): void => {
+    if (s.stopped || jukeboxOff) return
     if (record !== s.record) {
       s.record = record
       s.i = 0

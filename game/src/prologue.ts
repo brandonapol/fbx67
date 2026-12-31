@@ -30,6 +30,7 @@ import { paceThrough, wash } from './hazards.ts'
 import { isRoomThing, roomThingsOpen, useRoom } from './room.ts'
 import type { Playing } from './jukebox.ts'
 import { JUKEBOX_SPOT, jukeboxPanel, pickSong } from './jukebox.ts'
+import { ORDER_STOOL } from './silverPan.ts'
 import { SLEEP_TIME } from './boardingHouseSleep.ts'
 import { POST_BOX, canMail, dockNote, morning } from './floatDock.ts'
 import { FLIGHT_TIME, OWEN_SEAT, flying, legAt, seatAt, skipSpot } from './flight.ts'
@@ -830,7 +831,8 @@ export const press = (g: Game, button: string): Game => {
     // In the photo lab the way in and the drawers' method are the run's to play out; the notes go as it goes.
     const lab = g.space === 'eielson' ? pickLab(g.story, g.lab, button.slice(5), g.pos, g.facing) : undefined
     if (lab) return { ...g, panel: undefined, lab }
-    const next = sendNote(g, button.slice(5))
+    // The talk at the Silver Pan runs the record out, so the room is quiet for Wade's guitar (barTalk.ts).
+    const next = sendNote(g.space === 'bar' ? { ...g, record: undefined } : g, button.slice(5))
     // Picking a way at the search's prompt puts Wade on skis on that route where the team split (skiing.ts).
     const way = g.space === 'search' ? routeOfNote(button.slice(5)) : undefined
     if (way) return skiOff(next, way)
@@ -1024,7 +1026,10 @@ export const playerBody = (g: Game): Body => bodyFor(g.story, g.space === 'flood
 export const inWorld = (g: Game): boolean =>
   riding(g.ride) ? !ended(g) : spaces[g.space].act === menu(g.story).act || (spaces[g.space].scenes?.includes(g.story.scene) ?? false)
 
-const sitting = (g: Game): boolean => riding(g.ride) || flying(g.flight) || gliding(g.crash) || g.space === 'highway' || (g.space === 'pan' && (!g.brawl || wade(g.brawl).stance === 'seated')) || (g.space === 'hotelBar' && g.bar?.song !== undefined)
+// On the stool at the Silver Pan's counter, where ordering puts Owen (barTalk.ts), until he walks off it.
+export const onStool = (g: Game): boolean => g.space === 'bar' && g.pos.x === ORDER_STOOL.x && g.pos.z === ORDER_STOOL.z
+
+const sitting = (g: Game): boolean => onStool(g) || riding(g.ride) || flying(g.flight) || gliding(g.crash) || g.space === 'highway' || (g.space === 'pan' && (!g.brawl || wade(g.brawl).stance === 'seated')) || (g.space === 'hotelBar' && g.bar?.song !== undefined)
 
 // At the survey camp Owen sneaks while moving in cover, closing in on a hide spot, or while Curly is glancing, looking
 // or alarmed; on open gravel with Curly's back turned, or once the notes are hidden, he walks normally.

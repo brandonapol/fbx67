@@ -28,6 +28,9 @@ export const JUKEBOX_SPOT: Interactable = { id: 'jukebox', x: 5.5, z: -0.5, r: 1
 
 const jukebox = prologueThings.find((a) => a.id === 'jukebox')!
 
+// The airman who stands at it, by his id in the prologue's town.
+export const DANCER = 'airmanJukebox'
+
 const TITLE = 'The jukebox'
 
 const back = { id: 'close', label: 'Step back.' }
@@ -48,6 +51,10 @@ export const pickSong = (g: Game, button: string): Game | undefined => {
   return { ...g, record: { key: song.key, from: g.t }, panel: { kind: 'talk', title: TITLE, text: lines.map((l) => l.text).join(' '), buttons: [back] } }
 }
 
+// He steps back from the record he just put on: the moment its panel closes and the room can answer him.
+export const steppedBack = (prev: Game, next: Game): boolean =>
+  prev.panel?.title === TITLE && prev.panel !== jukeboxPanel && !next.panel && next.record !== undefined
+
 export const styleOn = (g: Game): Style | undefined => songs.find((s) => s.key === g.record?.key)?.style
 
 // How the room takes the record: the airman at the jukebox groans at the polka and dances to anything else, for the
@@ -58,4 +65,20 @@ export const reaction = (g: Game): 'groan' | 'dance' | undefined => {
   const style = styleOn(g)
   if (!style || !g.record || g.t - g.record.from > DANCE) return undefined
   return style === 'polka' ? 'groan' : 'dance'
+}
+
+// The body the reaction gives him, added to his pose in the crowd (crowdView.ts): up on his feet and swaying to the
+// record, or his head thrown back at the polka and brought down again.
+export type Sway = Readonly<{ lift: number; yaw: number; head: number }>
+
+const STILL: Sway = { lift: 0, yaw: 0, head: 0 }
+const BEAT = 0.5
+const GROAN = 2
+
+export const swayOf = (g: Game, who: string): Sway => {
+  const r = who === DANCER ? reaction(g) : undefined
+  if (!r || !g.record) return STILL
+  const t = g.t - g.record.from
+  if (r === 'groan') return t < GROAN ? { ...STILL, head: -0.5 * Math.sin((Math.PI * t) / GROAN) } : STILL
+  return { lift: 0.06 * Math.abs(Math.sin((Math.PI * t) / BEAT)), yaw: 0.4 * Math.sin((Math.PI * t) / (2 * BEAT)), head: 0 }
 }

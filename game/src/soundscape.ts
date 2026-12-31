@@ -5,10 +5,11 @@ import type { SpaceId } from './levels.ts'
 import { REEL_AT, TYPEWRITER_AT } from './levels.ts'
 import { beatOf, clockOf, cueBetween } from './curly.ts'
 import { DRUM } from './camp.ts'
-import { JUKEBOX } from './silverPan.ts'
+import { GUITAR, JUKEBOX } from './silverPan.ts'
 import type { Game } from './prologue.ts'
 import type { Style } from './jukebox.ts'
 import { styleOn } from './jukebox.ts'
+import { wadePlays } from './barTalk.ts'
 import { strumming } from './hotelBar.ts'
 import type { Vec } from './world.ts'
 import { vec } from './world.ts'
@@ -48,7 +49,7 @@ export type Layer =
   | Readonly<{ kind: 'reel'; bus: Bus; gain: number; at: Vec }>
   | Readonly<{ kind: 'idle'; bus: Bus; gain: number; at: Vec; rpm: number }>
   | Readonly<{ kind: 'hum'; bus: Bus; gain: number; at?: Vec; buzz: number }>
-  | Readonly<{ kind: 'guitar'; bus: Bus; gain: number }>
+  | Readonly<{ kind: 'guitar'; bus: Bus; gain: number; at?: Vec }>
   | Readonly<{ kind: 'outboard'; bus: Bus; gain: number; at: Vec; rpm: number }>
   | Recording
 
@@ -114,6 +115,7 @@ export const FLOOD_GAIN = 1.89
 // The Silver Pan's sources sit on the props in silverPan.ts: the jukebox on the east wall, the oil stove in the
 // southwest corner, the moose rack over the door.
 export const JUKEBOX_AT = JUKEBOX
+export const WADE_AT = GUITAR
 export const STOVE_AT = vec(-5.2, 4.1)
 export { REEL_AT }
 export const RADIO_AT = vec(-7.4, 3.4)
@@ -137,6 +139,7 @@ const bar: Soundscape = {
     { kind: 'noise', bus: 'ambience', color: 'brown', filter: 'lowpass', freq: 160, gain: 0.25 },
     { kind: 'noise', bus: 'ambience', color: 'brown', filter: 'lowpass', freq: 90, gain: 0.2, at: STOVE_AT, wobble: { rate: 0.3, depth: 0.2, on: 'gain' } },
     { kind: 'jukebox', bus: 'music', gain: 1.2, at: JUKEBOX_AT },
+    { kind: 'guitar', bus: 'music', gain: 0.9, at: WADE_AT },
   ],
   events: [
     { spot: 'clink', bus: 'ambience', every: [0.8, 3.5], at: vec(-1.5, -3.6), spread: 3 },
@@ -542,10 +545,12 @@ export const cues = (prev: Game | undefined, next: Game): readonly Spot[] => [
 ]
 
 // What the game has the music layers play this frame: the style of the record on the jukebox, if one was picked, and
-// how far into his song Wade is, in seconds, while he is playing.
-export type Cue = Readonly<{ record?: Style; song?: number }>
+// how far into his song Wade is, in seconds, while he is playing. In the Silver Pan he plays for as long as the jukebox
+// lets him (barTalk.ts), and the jukebox is off meanwhile.
+export type Cue = Readonly<{ record?: Style; song?: number; jukeboxOff?: true }>
 
-export const cueOf = (g: Game): Cue => ({ record: styleOn(g), song: strumming(g.bar) })
+export const cueOf = (g: Game): Cue =>
+  wadePlays(g) ? { song: g.t, jukeboxOff: true } : { record: styleOn(g), song: strumming(g.bar) }
 
 export const ducked = (g: Game): boolean => g.panel !== undefined
 

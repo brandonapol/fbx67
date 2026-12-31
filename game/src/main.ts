@@ -85,6 +85,7 @@ import { pocketMap, seenAt } from './frontEndMap.ts'
 import { mountSigns } from './streetSignsView.ts'
 import type { Talk, Visit } from './talk.ts'
 import { showing } from './talk.ts'
+import { airmanHears, barCover, barOffer, eavesdrop, speakerAt } from './barTalk.ts'
 import { ASK_PROMPT, TOWN_SEED, ask, asker, townsfolk } from './townsfolk.ts'
 import type { Interactable, Vec } from './world.ts'
 import { distance, length, sub, vec } from './world.ts'
@@ -258,6 +259,13 @@ const here = (): Visit => ({ game: live.g, talk: live.talk, clock: live.now, see
 // the way.
 const interactNow = (): void => {
   const v = here()
+  const bar = barOffer(v)
+  if (bar) {
+    const next = bar.act(v)
+    live.talk = next.talk
+    act(() => next.game)
+    return
+  }
   if (asker(v)) {
     live.talk = ask(v).talk
     return
@@ -269,6 +277,7 @@ const interactNow = (): void => {
 // Every change to the game goes through here or the tick, so the barfight's checkpoint follows it.
 const moved = (g: Game): void => {
   live.shove = checkpoint(live.shove, live.g, g)
+  live.talk = airmanHears(live.g, { ...here(), game: g }).talk
   live.g = g
 }
 
@@ -379,6 +388,13 @@ const warmingHands = (g: Game): boolean => canWarmHands(g) || g.holding?.id === 
 
 const hands = { id: WARM_HANDS, hold: 1 } as const
 
+// Over the speaker, and whole on screen when they are at its edge.
+const placeSubtitle = (at: Readonly<{ x: number; y: number }>): void => {
+  const w = subtitleEl.offsetWidth / 2
+  subtitleEl.style.left = `${Math.max(16 + w, Math.min(window.innerWidth - 16 - w, at.x))}px`
+  subtitleEl.style.top = `${Math.max(16 + subtitleEl.offsetHeight, at.y)}px`
+}
+
 // The line a townsperson is saying now, over their head; nothing once they are done or out of the space.
 // In the hotel bar, what has come through from the booth so far, over the booth (hotelBar.ts).
 const renderOverheard = (g: Game): boolean => {
@@ -392,16 +408,19 @@ const renderOverheard = (g: Game): boolean => {
     subtitleEl.textContent = text
   }
   subtitleEl.hidden = false
-  subtitleEl.style.left = `${Math.max(16, Math.min(window.innerWidth - 16, at.x))}px`
-  subtitleEl.style.top = `${Math.max(16, at.y)}px`
+  placeSubtitle(at)
   return true
 }
 
 const renderSubtitle = (g: Game): void => {
   if (renderOverheard(g)) return
-  const line = showing(live.talk, live.now).at(-1)
-  const who = line && townsfolk(g).find((f) => f.id === line.who)
-  const at = who && view.screenAt(who.at.x, 2.3, who.at.z)
+  // In the bar a table's own talk shows when nobody is talking to Owen, fainter the farther off he is (barTalk.ts).
+  const v = here()
+  const faint = eavesdrop(v)
+  const line = showing(live.talk, live.now).at(-1) ?? faint
+  const who = line && (speakerAt(v, line.who) ?? townsfolk(g).find((f) => f.id === line.who)?.at)
+  const at = who && view.screenAt(who.x, 2.3, who.z)
+  subtitleEl.style.opacity = faint ? String(faint.alpha) : ''
   subtitleEl.hidden = !line || !at
   if (!line || !at) return
   const text = `${line.name}: ${line.text}`
@@ -410,12 +429,11 @@ const renderSubtitle = (g: Game): void => {
     subtitleEl.dataset.who = line.who
     subtitleEl.textContent = text
   }
-  subtitleEl.style.left = `${Math.max(16, Math.min(window.innerWidth - 16, at.x))}px`
-  subtitleEl.style.top = `${Math.max(16, at.y)}px`
+  placeSubtitle(at)
 }
 
 const renderHud = (g: Game): void => {
-  const target = focus(g)
+  const target: Interactable | undefined = barOffer(here()) ?? focus(g)
   const passer = target ? undefined : asker(here())
   const f: Pick<Interactable, 'id' | 'hold'> | undefined = target ?? (passer ? { id: passer.id } : warmingHands(g) ? hands : reading(g) ? letter : lighting(g) ? smoke : undefined)
   promptEl.hidden = !f
@@ -811,8 +829,9 @@ view.app.on('update', (dtRaw: number) => {
   live.rig = next.rig
   view.sync(g, dt, next.pose, cold)
   audio.sync(g, dt)
-  // The guitar in the hotel bar covers the room's voices by how well it is played (mixer.ts, coverGain).
-  audio.setCover(cover(g.bar))
+  // The guitar in the hotel bar covers the room's voices by how well it is played (mixer.ts, coverGain); in
+  // the Silver Pan the room hushes for it (barTalk.ts).
+  audio.setCover(Math.max(cover(g.bar), barCover(g)))
   renderHud(g)
   syncStealth(g)
   syncCold(overlayOf(g, calm))
