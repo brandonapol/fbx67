@@ -26,7 +26,8 @@ const D = 11
 const DOOR = 1.2
 const DOOR_X = -5.5
 
-export const SPAWN = vec(DOOR_X, D / 2 - 0.9)
+// Far enough in from the south door that the camera's arm stands in the room.
+export const SPAWN = vec(DOOR_X, D / 2 - 2.2)
 // Facing north, into the room.
 export const SPAWN_FACING = Math.PI
 
@@ -217,6 +218,7 @@ export const hall: Space = {
   size: { w: W, d: D },
   ground: '#5e4c38',
   spawn: SPAWN,
+  spawnFacing: SPAWN_FACING,
   props: [
     wall(0, -D / 2, W, 0.3, plaster),
     wall((-W / 2 + DOOR_X - DOOR / 2) / 2, D / 2, DOOR_X - DOOR / 2 + W / 2, 0.3, plaster),
