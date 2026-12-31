@@ -1,12 +1,16 @@
 import * as pc from 'playcanvas'
+import type { State } from '../../text-game/src/types.ts'
 import type { Lighting } from './lighting.ts'
 import { CENTER, SIZE, heightAt } from './skiing.ts'
 import { SKYLINE_RINGS, ringAppearance, ringMeshData, skylineStyle, skylineTransform } from './skyline.ts'
+import type { SpotterMaterialId } from './spotterPlane.ts'
+import { SPOTTER_MATERIALS, SPOTTER_PARTS, spotterPose, spotterVisible } from './spotterPlane.ts'
 import { vec } from './world.ts'
 
-// The search's slope and skyline drawn rough: the ground of skiing.ts (heightAt) as one grid mesh of snow, shaded by
-// its own normals, and the distant ridge shell (skyline.ts, docs/art/README.md "Beyond the play area") on the
-// background layer. render.ts calls buildSlope and buildSkyline when the space is the search.
+// The search's slope, skyline, and spotter plane drawn rough: the ground of skiing.ts (heightAt) as one grid mesh of
+// snow, shaded by its own normals; the distant ridge shell (skyline.ts, docs/art/README.md "Beyond the play area") on
+// the background layer; and the high-wing bush spotter plane circling Lucy's stamped X when nightSignal === 'stampX'
+// (spotterPlane.ts). render.ts calls buildSlope, buildSkyline, and buildSpotterPlane when the space is the search.
 
 export type SkylineView = Readonly<{
   entity: pc.Entity
@@ -75,6 +79,11 @@ export const STEP = 2
 
 const SNOW: readonly [number, number, number] = [0.86, 0.89, 0.93]
 
+const hexColor = (hex: string): pc.Color => {
+  const n = parseInt(hex.slice(1), 16)
+  return new pc.Color(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255)
+}
+
 export const buildSlope = (app: pc.Application, root: pc.Entity): pc.Entity => {
   const nx = Math.ceil(SIZE.w / STEP) + 1
   const nz = Math.ceil(SIZE.d / STEP) + 1
@@ -110,4 +119,61 @@ export const buildSlope = (app: pc.Application, root: pc.Entity): pc.Entity => {
   e.addComponent('render', { meshInstances: [new pc.MeshInstance(mesh, material)], castShadows: false, receiveShadows: true })
   root.addChild(e)
   return e
+}
+
+export type SpotterPlaneView = Readonly<{
+  root: pc.Entity
+  sync: (story: State, t: number, reducedMotion: boolean) => void
+  dispose: () => void
+}>
+
+export const buildSpotterPlane = (parent: pc.Entity): SpotterPlaneView => {
+  const plane = new pc.Entity('spotterPlane')
+  const materials = new Map<SpotterMaterialId, pc.StandardMaterial>()
+
+  ;(Object.keys(SPOTTER_MATERIALS) as SpotterMaterialId[]).forEach((id) => {
+    const spec = SPOTTER_MATERIALS[id]
+    const m = new pc.StandardMaterial()
+    m.diffuse = hexColor(spec.hex)
+    m.gloss = 1 - spec.roughness
+    m.metalness = spec.metalness
+    m.useMetalness = true
+    if (spec.opacity !== undefined) {
+      m.opacity = spec.opacity
+      m.blendType = pc.BLEND_NORMAL
+      m.depthWrite = false
+    }
+    m.update()
+    materials.set(id, m)
+  })
+
+  SPOTTER_PARTS.forEach((part) => {
+    const e = new pc.Entity(part.id)
+    e.addComponent('render', { type: part.shape, castShadows: false, receiveShadows: false })
+    if (e.render) e.render.material = materials.get(part.material)!
+    e.setLocalPosition(part.pos[0], part.pos[1], part.pos[2])
+    e.setLocalScale(part.size[0], part.size[1], part.size[2])
+    if (part.rot) e.setLocalEulerAngles(part.rot[0], part.rot[1], part.rot[2])
+    plane.addChild(e)
+  })
+
+  plane.enabled = false
+  parent.addChild(plane)
+
+  const sync = (story: State, t: number, reducedMotion: boolean): void => {
+    const visible = spotterVisible(story)
+    plane.enabled = visible
+    if (!visible) return
+    const p = spotterPose(t, reducedMotion)
+    plane.setLocalPosition(p.at.x, p.y, p.at.z)
+    plane.setLocalEulerAngles(0, (p.heading * 180) / Math.PI, (p.bank * 180) / Math.PI)
+  }
+
+  const dispose = (): void => {
+    plane.destroy()
+    materials.forEach((m) => m.destroy())
+    materials.clear()
+  }
+
+  return { root: plane, sync, dispose }
 }
