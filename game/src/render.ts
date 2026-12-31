@@ -25,8 +25,11 @@ import type { IceJamView } from './iceJamView.ts'
 import { buildIceJam } from './iceJamView.ts'
 import { DUSK_STEPS, SEASON as CAMP_WINTER, lightSpent } from './owensCamp.ts'
 import { EMBERS, EMBER_SIZE, GLOW_HEIGHT, GLOW_RANGE, emberAt, firelight } from './fireGlow.ts'
-import type { SkylineView, SpotterPlaneView } from './skiView.ts'
-import { buildSkyline, buildSlope, buildSpotterPlane } from './skiView.ts'
+import type { DrawPrimitive, SkisView, SkylineView, SpotterPlaneView } from './skiView.ts'
+import { attachSkis, buildSkyline, buildSlope, buildSpotterPlane, skiPose } from './skiView.ts'
+import { gradeAt, terrainOf } from './skiing.ts'
+import type { GuitarPose } from './rhythmView.ts'
+import { guitarPose, tolliverYaw } from './rhythmView.ts'
 import type { WinterOpticsView } from './winterOpticsView.ts'
 import { buildWinterOptics } from './winterOpticsView.ts'
 import { boatIn } from './cabinRide.ts'
@@ -62,7 +65,7 @@ export type View = Readonly<{
   app: pc.Application
   camera: pc.Entity
   // cold, in a survival run, is how the body shows it: the fog of the player's breath (coldView.ts).
-  sync: (g: Game, dt: number, cam: Pose, cold?: Tells) => void
+  sync: (g: Game, dt: number, cam: Pose, cold?: Tells, reduced?: boolean) => void
   pose: (shot: Shot | undefined) => void
   reset: () => void
   // Resolves once every pending on-demand cast model, async prop mesh, and prop texture bound into the current space has attached (probe.ts waits before capturing).
@@ -179,6 +182,51 @@ const addProp = (
 const UNIFORM: Readonly<Record<string, string>> = { clerk: '#4a5a78', airman: '#56688a', sergeant: '#2f3a4e', duty: '#56688a' }
 
 export const figureY = (space: Space, f: Pick<Figure, 'at'>): number => standAt(space, f.at)
+
+export type GuitarView = Readonly<{
+  root: pc.Entity
+  sync: (pose: GuitarPose) => void
+}>
+
+// 1967 acoustic guitar in Wade's hands while seated in the hotel bar (#542): muted spruce top, mahogany body/neck,
+// rosewood fretboard, zero brands.
+const SPRUCE = '#b89362'
+const MAHOGANY = '#6a3e26'
+const NECK = '#5c3722'
+const FRETBOARD = '#2e221b'
+const SOUNDHOLE = '#231a14'
+
+export const attachGuitar = (parent: pc.Entity, draw: DrawPrimitive): GuitarView => {
+  const root = new pc.Entity('guitar')
+  root.setLocalPosition(0.02, 0.92, 0.25)
+  root.setLocalEulerAngles(8, -10, 22)
+  root.enabled = false
+  parent.addChild(root)
+  // Lower and upper bouts (mahogany sides/back + muted spruce soundboard).
+  const lower = draw(root, 'cylinder', MAHOGANY, [-0.08, -0.02, 0], [0.36, 0.1, 0.36])
+  lower.setLocalEulerAngles(90, 0, 0)
+  const lowerTop = draw(root, 'cylinder', SPRUCE, [-0.08, -0.02, 0.048], [0.34, 0.012, 0.34])
+  lowerTop.setLocalEulerAngles(90, 0, 0)
+  const upper = draw(root, 'cylinder', MAHOGANY, [0.1, 0.02, 0], [0.27, 0.095, 0.27])
+  upper.setLocalEulerAngles(90, 0, 0)
+  const upperTop = draw(root, 'cylinder', SPRUCE, [0.1, 0.02, 0.046], [0.25, 0.012, 0.25])
+  upperTop.setLocalEulerAngles(90, 0, 0)
+  // Soundhole and bridge.
+  const hole = draw(root, 'cylinder', SOUNDHOLE, [0.05, 0.01, 0.055], [0.095, 0.008, 0.095])
+  hole.setLocalEulerAngles(90, 0, 0)
+  draw(root, 'box', FRETBOARD, [-0.12, -0.02, 0.056], [0.032, 0.12, 0.012])
+  // Neck, fretboard, and headstock extending toward Wade's left hand (+x).
+  draw(root, 'box', NECK, [0.42, 0.04, 0.01], [0.48, 0.048, 0.028])
+  draw(root, 'box', FRETBOARD, [0.4, 0.04, 0.028], [0.48, 0.046, 0.01])
+  draw(root, 'box', NECK, [0.7, 0.045, 0.004], [0.13, 0.072, 0.022])
+  return {
+    root,
+    sync: (p) => {
+      root.enabled = p.visible
+      if (p.visible) root.setLocalEulerAngles(8 + p.strumPitch, -10, 22)
+    },
+  }
+}
 
 export const addFigure = (root: pc.Entity, space: Space, f: Figure, cast: Cast): pc.Entity => {
   const e =
@@ -607,8 +655,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
   // One entity per cast member the player has been; only the story's pov is in the world.
   const players = new Map<CastId, pc.Entity>()
   // Wade's one-handed arms, held over his clips every drawn frame: the clips move on under the pause menu, where sync
-  // does not run (slingRig.ts).
-  const wade: { arms?: ArmsView } = {}
+  // does not run (slingRig.ts). Also his hotel-bar acoustic guitar and Act 3 cross-country skis (#542).
+  const wade: { arms?: ArmsView; guitar?: GuitarView; skis?: SkisView } = {}
   app.on('update', () => wade.arms?.hold())
   const playerFor = (who: CastId | undefined): pc.Entity | undefined => {
     players.forEach((e, id) => {
@@ -619,7 +667,11 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     if (had) return had
     const e = cast.spawn(who)
     app.root.addChild(e)
-    if (who === 'wade') wade.arms = createArms(app, e, primitive)
+    if (who === 'wade') {
+      wade.arms = createArms(app, e, primitive)
+      wade.guitar = attachGuitar(e, primitive)
+      wade.skis = attachSkis(e, primitive)
+    }
     players.set(who, e)
     return e
   }
@@ -778,7 +830,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     })
   }
 
-  const sync = (g: Game, dt: number, cam: Pose, cold?: Tells): void => {
+  const sync = (g: Game, dt: number, cam: Pose, cold?: Tells, reduced = false): void => {
     const space = spaces[g.space]
     const here = state.built?.id === g.space ? state.built : undefined
     const t = state.held?.clock ? timeAt(state.held.clock) : timeOf(space, g.story, g.path)
@@ -808,6 +860,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     const pClip = playerClip(g, state.reduced)
     if (player) cast.play(player, pClip.clip, pClip.rate)
     wade.arms?.set(armsOf(g), dt)
+    wade.guitar?.sync(guitarPose(g.space === 'hotelBar' ? g.bar : undefined, reduced))
+    const skis = skiPose(g.space === 'search' ? g.ski : undefined, g.space === 'search' && g.ski ? terrainOf(gradeAt(g.pos, g.facing)) : 'flat', g.t, reduced)
+    wade.skis?.sync(skis)
     // Curly in the left seat, or on his walkaround at the float (floatDock.ts): drawn there, with that one clip.
     const drawn = curlyAt(g)
     spaces[g.space].figures.forEach((f) => {
@@ -825,7 +880,10 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
         if (f.cast !== undefined) cast.play(e, c, playbackRate(c, fx.speed))
         return
       }
-      if (f.cast === undefined) return
+      if (f.cast === undefined) {
+        if (g.space === 'hotelBar' && f.id === 'tolliver') e.setLocalEulerAngles(0, (tolliverYaw(g.bar, g.pos) * 180) / Math.PI, 0)
+        return
+      }
       if (f.id === 'curly' && drawn) {
         const c = clipFor(drawn.motion)
         e.setLocalPosition(drawn.at.x, drawn.y, drawn.at.z)
@@ -910,8 +968,8 @@ export const createView = async (canvas: HTMLCanvasElement, base: string): Promi
     b.rainRoot.setLocalPosition(g.pos.x, 0, g.pos.z)
     if (player) {
       const where = hid?.at ?? g.pos
-      player.setLocalPosition(where.x, footY(g) + (hid?.lift ?? 0), where.z)
-      player.setLocalEulerAngles(0, ((hid?.facing ?? g.facing) * 180) / Math.PI, 0)
+      player.setLocalPosition(where.x, footY(g) + (hid?.lift ?? 0) + skis.bodyDrop, where.z)
+      player.setLocalEulerAngles(skis.bodyPitch, ((hid?.facing ?? g.facing) * 180) / Math.PI, skis.bodyRoll)
       player.enabled = inWorld(g) && g.records?.page === undefined && (!cam.close || state.held !== undefined)
     }
     b.camp?.sync(g, flying(g.flight) ? undefined : b.figures.get('curly'), cast, state.cone, state.reduced)

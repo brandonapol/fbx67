@@ -7,6 +7,7 @@ import type { Cabinet } from './majorsCabinet.ts'
 import { AIRMAN, PRY_SPOT, spotted } from './majorsCabinet.ts'
 import type { Search } from './recordsSearch.ts'
 import { WATCHERS, signsOf, spotter as recordsSpotter } from './recordsSearch.ts'
+import type { Bar } from './hotelBar.ts'
 
 // Readable stealth at the survey camp (#49): instead of a cone on the ground, a small eye at the top of the screen.
 // It is shut while Curly is at work, half open while his head turns (he is about to look), open while he looks, and
@@ -67,8 +68,22 @@ const recordsStealth = (g: Game, s: Search): Stealth => {
   }
 }
 
+// In the hotel bar the eye warns when Tolliver glances over and stares after Wade stops playing by the booth.
+const barStealth = (b: Bar): Stealth => {
+  const stare = b.caught !== undefined ? 1 : (b.song?.stare ?? 0)
+  if (stare <= 0) return { shown: false, eye: 'shut', aware: 0 }
+  return {
+    shown: true,
+    eye: b.caught !== undefined || stare >= 0.45 ? 'open' : 'turning',
+    aware: stare,
+    who: 'Tolliver',
+    line: b.caught !== undefined ? 'Tolliver is staring right at you.' : undefined,
+  }
+}
+
 export const stealthOf = (g: Game): Stealth => {
   if (g.space === 'records' && g.records && !g.panel) return recordsStealth(g, g.records)
+  if (g.space === 'hotelBar' && g.bar?.song && !g.panel) return barStealth(g.bar)
   if (g.space === 'eielson' && g.cabinet && !g.panel) return cabinetStealth(g, g.cabinet)
   if (g.space === 'eielson' && g.lab && !g.panel) return labStealth(g, g.lab)
   if (g.space !== 'camp' || g.panel || g.flight !== undefined) return { shown: false, eye: 'shut', aware: 0 }

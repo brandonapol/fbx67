@@ -54,7 +54,7 @@ import { COUNTER_SPOT, counterSpot } from './dottiesCafe.ts'
 import { OFFICER_SPOT } from './officerStop.ts'
 import { WHEEL, seatAt as wheelSeat, skipAt, stageTime, staged } from './roadsideStop.ts'
 import type { Ski } from './skiing.ts'
-import { ARRIVE_NOTE, ROUTE_NOTES, gradeAt, heightAt, routeOf, setOff, skiFrame } from './skiing.ts'
+import { ARRIVE_NOTE, ROUTE_NOTES, gradeAt, heightAt, routeOf, setOff, skiFrame, terrainOf } from './skiing.ts'
 import type { RouteId } from './skiing.ts'
 import type { Night } from './survivalPlay.ts'
 import type { Rash } from './rashPlans.ts'
@@ -1247,6 +1247,11 @@ export const onStool = (g: Game): boolean => g.space === 'bar' && g.pos.x === OR
 
 const sitting = (g: Game): boolean => onStool(g) || riding(g.ride) || flying(g.flight) || gliding(g.crash) || g.space === 'highway' || (g.space === 'pan' && (!g.brawl || wade(g.brawl).stance === 'seated')) || (g.space === 'hotelBar' && g.bar?.song !== undefined)
 
+const skiSpeed = (g: Game): number => {
+  if (!g.ski || g.ski.down > 0) return 0
+  return terrainOf(gradeAt(g.pos, g.facing)) === 'down' ? 0 : Math.min(1.2, length(g.vel) * 0.4)
+}
+
 // At the survey camp Owen sneaks while moving in cover, closing in on a hide spot, or while Curly is glancing, looking
 // or alarmed; on open gravel with Curly's back turned, or once the notes are hidden, he walks normally.
 const sneakingInCamp = (g: Game): boolean => {
@@ -1261,7 +1266,7 @@ const talkingInCamp = (g: Game): boolean =>
   g.space === 'camp' && g.panel !== undefined && g.panel.kind !== 'busted' && distance(g.pos, curlyNow(g).at) < 3.2
 
 export const playerMotion = (g: Game): Motion => ({
-  speed: length(g.vel),
+  speed: g.ski ? skiSpeed(g) : length(g.vel),
   sneaking: g.crouching === true || sneakingInCamp(g),
   activity: sitting(g) ? 'sit' : 'stand',
   talking: talkingInCamp(g),
