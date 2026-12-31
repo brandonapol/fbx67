@@ -19,7 +19,8 @@ attribution required; credited here anyway. Rebuilt by `make generate/assets` in
 
 | Id | Asset | Author | License | Source | Used by |
 | --- | --- | --- | --- | --- | --- |
-| `siding` | [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) | Dimitrios Savva | CC0-1.0 | diffuse, GL normal, ARM jpg, 1k | `storefront`, at 512 px WebP |
+| `siding` | [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) | Dimitrios Savva | CC0-1.0 | diffuse, GL normal, ARM jpg, 1k | `storefront`, `powerPole`, at 512 px WebP |
+| `brick` | [Red Brick 03](https://polyhaven.com/a/red_brick_03) | Poly Haven | CC0-1.0 | diffuse, GL normal, ARM jpg, 1k | `brickBlock`, at 512 px WebP |
 
 ## Procedural (ours)
 
@@ -28,6 +29,9 @@ Generated from parameters by committed code; no third-party content except the m
 | Id | Generator | Parameters |
 | --- | --- | --- |
 | `storefront` | `falseFrontPieces` in `game/tools/procedural.ts` | `buildings.storefront` in `environment.json` |
+| `brickBlock` | `brickBlockPieces` in `game/tools/procedural.ts` | `buildings.brickBlock` in `environment.json` |
+| `powerPole` | `powerPolePieces` in `game/tools/procedural.ts` | `buildings.powerPole` in `environment.json` |
+| `curbBay` | `curbBayPieces` in `game/tools/procedural.ts` | `buildings.curbBay` in `environment.json` |
 | Silver Pan dressing | `pieces` in `game/src/silverPan.ts` | Gray-box primitives (box, cylinder, cone) in flat colors, no textures or meshes |
 | Help tent dressing (St. Joseph's in the flood) | `pieces` and the furniture in `game/src/hospital.ts` | Gray-box primitives (box, cylinder) in flat colors, no textures or meshes |
 | Land office dressing (Act 1, after the water) | `pieces` in `game/src/landoffice.ts` | Gray-box primitives (box, cylinder) in flat colors, no textures or meshes |
