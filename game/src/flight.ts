@@ -1,6 +1,7 @@
 import type { Prop, SpaceId } from './levels.ts'
 import type { Lighting } from './lighting.ts'
 import { summerExposure } from './lighting.ts'
+import { bushFloatplane } from './heroVehicles.ts'
 import type { Interactable, Vec } from './world.ts'
 import { angleTo, vec } from './world.ts'
 
@@ -141,31 +142,7 @@ export const SKIP = 'skip'
 
 export const skipSpot = (at: Vec): Interactable => ({ id: SKIP, x: at.x, z: at.z, r: 1, prompt: 'Skip the flight' })
 
-// The plane in its own frame: a high-wing bush plane on amphibian floats, cream with a red band, a fictional tail
-// number. The fuselage is a box the camera may sit inside: its faces are drawn one-sided, so from the right seat the
+// The plane in its own frame: a high-wing 1960s bush plane on amphibian floats, cream with a weathered rust band.
+// The fuselage is a box the camera may sit inside: its faces are drawn one-sided, so from the right seat the
 // view is out through the cabin under the wing.
-const cream = '#d9d2bd'
-const band = '#9b2f22'
-const alloy = '#b9bcbc'
-const strut = '#6b6b66'
-
-export const planeHull: readonly Prop[] = [
-  // The floats, with their spreader bars, and the struts up to the fuselage.
-  ...[-1.3, 1.3].map((x): Prop => ({ box: { x, z: 0.2, w: 0.5, d: 6.4 }, h: 0.45, color: alloy })),
-  ...[1.6, -1.4].map((z): Prop => ({ box: { x: 0, z, w: 2.6, d: 0.1 }, h: 0.08, y: 0.45, color: strut })),
-  ...[-1.0, 1.0].flatMap((x) => [1.6, -0.4].map((z): Prop => ({ box: { x, z, w: 0.08, d: 0.08 }, h: 0.6, y: 0.45, color: strut }))),
-  // The fuselage, the red band down its side, the engine cowl and the propeller.
-  { box: { x: 0, z: 0.4, w: 1.2, d: 5.0 }, h: 1.3, y: CABIN_FLOOR, color: cream },
-  { box: { x: 0, z: 0.4, w: 1.24, d: 5.0 }, h: 0.16, y: CABIN_FLOOR + 0.55, color: band },
-  { box: { x: 0, z: -3.0, w: 0.7, d: 2.0 }, h: 0.8, y: CABIN_FLOOR + 0.4, color: cream },
-  { box: { x: 0, z: 3.25, w: 1.0, d: 0.7 }, h: 0.9, y: CABIN_FLOOR + 0.2, color: '#3c3c3a' },
-  { box: { x: 0, z: 3.65, w: 2.0, d: 0.05 }, h: 0.12, y: CABIN_FLOOR + 0.6, color: '#2a2a28' },
-  // The high wing over the cabin and its two lift struts down to the fuselage's belly.
-  { box: { x: 0, z: 0.9, w: 11, d: 1.6 }, h: 0.14, y: CABIN_FLOOR + 1.35, color: cream },
-  ...[-1, 1].map((side): Prop => ({ box: { x: side * 1.8, z: 0.9, w: 2.4, d: 0.08 }, h: 0.06, y: CABIN_FLOOR + 0.7, color: strut })),
-  // The tail: the stabilizer and the fin, the band on the fin, its number.
-  { box: { x: 0, z: -3.9, w: 3.4, d: 0.9 }, h: 0.08, y: CABIN_FLOOR + 0.9, color: cream },
-  { box: { x: 0, z: -3.9, w: 0.1, d: 1.1 }, h: 1.4, y: CABIN_FLOOR + 1.0, color: cream },
-  { box: { x: 0, z: -3.9, w: 0.12, d: 1.1 }, h: 0.2, y: CABIN_FLOOR + 1.9, color: band },
-  { box: { x: 0, z: -2.6, w: 1.22, d: 0.9 }, h: 0.2, y: CABIN_FLOOR + 0.95, color: '#2a2a28' },
-]
+export const planeHull: readonly Prop[] = bushFloatplane(CABIN_FLOOR)

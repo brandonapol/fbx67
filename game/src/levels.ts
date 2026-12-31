@@ -55,6 +55,11 @@ export type Prop = Readonly<{
   // Optional diffuse texture path relative to game/public/ (e.g. 'textures/silver-pan-dredge.webp'), with optional UV tiling.
   texture?: string
   tile?: readonly [number, number]
+  // Optional PBR material roughness (0..1; matte props stay >= 0.45) and metalness (0..1).
+  roughness?: number
+  metalness?: number
+  // Optional local Euler rotation in degrees [rx, ry, rz] for non-solid visual silhouette parts.
+  rot?: readonly [number, number, number]
   // Drawn only while the letter is in the typewriter, or only once it is folded and left by the door; or only once
   // Lucy has dropped Wade's cigarette in the water; or only while Owen holds the letter in the post box's slot; or
   // only while the plane at the camp is parked, not landing (flight.ts); or only once Wade is pulling everything out of
