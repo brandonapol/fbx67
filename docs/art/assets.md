@@ -101,6 +101,22 @@ floor calibrated to Rec.709 1st-percentile luma ≥ 16). Reference art only; awa
 | `docs/art/targets/help-tent.webp` | Act 1 flood, St. Joseph's help tent | `silver-pan.webp`, `wade.webp`, `joan.webp` | Wade entering canvas triage tent on left third, cots and unmarked crates, Nurse Joan Halvorsen at medicine table under 2700 K bare bulbs and cool overcast flap daylight. |
 | `docs/art/targets/barfight-silver-pan.webp` | Act 1 after the water, Silver Pan barfight | `silver-pan.webp`, `wade.webp`, `curly.webp`, `hank.webp` | Same Silver Pan interior with flood mud on the floor, overturned stools, Wade braced on left third, Curly brawling center, Hank behind the bar, overcast August window light. |
 
+## Target frames (Act 2, #133)
+
+Generated with Google Nano Banana (Gemini native image generation), seeded from our own Prologue target frames and
+character concept sheets (`docs/art/targets/`, `docs/art/concepts/`), resized to 1344×752 WebP (`quality 88`, shadow
+floor calibrated to Rec.709 1st-percentile luma ≥ 16). Reference art only; awaiting owner review in #133.
+`chiefs-meeting.webp` is also for the consultant review packet.
+
+| File | Band / Scene | References | Prompt summary |
+| --- | --- | --- | --- |
+| `docs/art/targets/october-second-ave-clean.webp` | Act 2 freeze-up, clean (alpenglow, fog 60–240 m) | `second-ave.webp`, `wade.webp` | Over-the-shoulder past Wade in fall mackinaw (no parka) and guitar case, 2nd Ave with snow on roofs/curbs, bare street, bare birches, chimney smoke, cars plugged in, low pink-peach alpenglow sun. |
+| `docs/art/targets/october-second-ave-strained.webp` | Act 2 freeze-up, strained (blue hour, fog 30–160 m) | `second-ave.webp`, `wade.webp` | Same October 2nd Ave at deep blue hour under warm streetlights and storefront glow, snow on roofs/curbs, cars on plug-in cords. |
+| `docs/art/targets/october-second-ave-danger.webp` | Act 2 freeze-up, danger (night frost haze, fog 15–100 m) | `second-ave.webp`, `wade.webp` | Same October 2nd Ave at night under sodium streetlights in frost haze, empty snow-dusted curbs, cars plugged in. |
+| `docs/art/targets/majors-office-night.webp` | Act 2 stealth, Major Dekker's office | `silver-pan.webp`, `wade.webp` | Wade crouched on left third shining a metal flashlight into an open steel filing cabinet drawer, circled wall calendar, cool night light through venetian blinds, no pilot wings. |
+| `docs/art/targets/hotel-bar-corner.webp` | Act 2 eavesdropping, hotel bar corner | `silver-pan.webp`, `wade.webp`, `tolliver.webp`, `ashby.webp` | Wade with acoustic guitar in left foreground, Tolliver and Ashby in dim leather corner booth with a fold of crisp bills, gray-haired bush pilot at far bar. |
+| `docs/art/targets/chiefs-meeting.webp` | Act 2 Tanana Chiefs meeting (consultant packet) | `silver-pan.webp`, `eli.webp`, `ashby.webp`, `wade.webp` | Timber community hall, Eli speaking at front table beside elders in everyday fall workwear, Alaska Native delegates in ordinary 1967 fall clothes, Ashby seated quietly by the right wall. |
+
 ## Sound
 
 Every sound is procedural (ours, no third-party recordings) and ships 0 bytes of audio files. The per-sound log, with

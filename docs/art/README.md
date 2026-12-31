@@ -38,6 +38,12 @@ or offset differs from the Camera rules below, the Camera rules win.
 | [`targets/flood-second-ave-danger.webp`](targets/flood-second-ave-danger.webp) | Act 1 flood, danger band: 2nd Avenue at night in heavy rain (no sun, fog 4-40 m), misty streetlight halos reflecting off rippled floodwater, stranded cars and a dark skiff silhouette. |
 | [`targets/help-tent.webp`](targets/help-tent.webp) | Act 1 flood: St. Joseph's emergency help tent on high ground, Wade entering in wet olive fatigues, folding cots and supply crates, Nurse Joan Halvorsen at the medicine table under 2700 K hanging bulbs and cool overcast flap light. |
 | [`targets/barfight-silver-pan.webp`](targets/barfight-silver-pan.webp) | Act 1 after the water: the Silver Pan mid-barfight with flood mud tracked across the floor, overturned stools, Wade braced on the left third, Curly brawling in the center, Hank behind the bar, overcast August window light. |
+| [`targets/october-second-ave-clean.webp`](targets/october-second-ave-clean.webp) | Act 2 freeze-up, clean band: 2nd Avenue in mid-October alpenglow, first snow on roofs and lots with bare street/walks, bare birches, chimney smoke, cars plugged in, Wade in fall jacket (no parka). |
+| [`targets/october-second-ave-strained.webp`](targets/october-second-ave-strained.webp) | Act 2 freeze-up, strained band: 2nd Avenue at blue hour under warm streetlights, first snow on roofs and curbs, cars plugged in, fog 30-160 m. |
+| [`targets/october-second-ave-danger.webp`](targets/october-second-ave-danger.webp) | Act 2 freeze-up, danger band: 2nd Avenue at night in October frost haze under sodium streetlights, snow on roofs and curbs, cars plugged in, fog 15-100 m. |
+| [`targets/majors-office-night.webp`](targets/majors-office-night.webp) | Act 2 stealth: Major Dekker's Eielson AFB squadron office at night by Wade's flashlight, open steel filing cabinet, circled wall calendar, cool night light through venetian blinds. |
+| [`targets/hotel-bar-corner.webp`](targets/hotel-bar-corner.webp) | Act 2 eavesdropping: Fairbanks hotel bar corner, Wade with his acoustic guitar in the foreground, Tolliver and Ashby in a dim leather booth with new bills on the table, gray-haired pilot at the far bar. |
+| [`targets/chiefs-meeting.webp`](targets/chiefs-meeting.webp) | Act 2 Tanana Chiefs meeting (for consultant review): timber community hall, Eli speaking at the front table in everyday fall workwear, Alaska Native delegates in 1967 fall clothes, Ashby seated quietly by the wall. |
 
 **Pass test.** A render passes when, at the same size as its target (or as the rule it illustrates), it holds these
 tolerances. Issue #37 can automate all of them.
@@ -53,7 +59,10 @@ tolerances. Issue #37 can automate all of them.
 Measured on the targets (1st / 50th / 99th percentile luma; mean hue): `silver-pan` 28 / 68 / 193, 27 degrees;
 `second-ave` 32 / 88 / 205, 22 degrees; `survey-camp` 33 / 78 / 196, 32 degrees; `flood-second-ave-clean` 19 / 92 / 196,
 33 degrees; `flood-second-ave-strained` 20 / 79 / 159, 19 degrees; `flood-second-ave-danger` 20 / 55 / 130, 53 degrees;
-`help-tent` 20 / 71 / 200, 36 degrees; `barfight-silver-pan` 20 / 70 / 229, 27 degrees.
+`help-tent` 20 / 71 / 200, 36 degrees; `barfight-silver-pan` 20 / 70 / 229, 27 degrees; `october-second-ave-clean` 21 /
+92 / 221, 18 degrees; `october-second-ave-strained` 19 / 79 / 167, 267 degrees; `october-second-ave-danger` 20 / 69 /
+152, 22 degrees; `majors-office-night` 21 / 61 / 172, 58 degrees; `hotel-bar-corner` 18 / 52 / 161, 27 degrees;
+`chiefs-meeting` 19 / 69 / 234, 29 degrees.
 
 The survey camp's establishing shot (the `camp` pose in `game/src/probe.ts`: over Owen's shoulder up the bar, the
 cache, the cook tent, Curly at the cans by the floatplane) is held to `survey-camp` by the smoke test: the luma
