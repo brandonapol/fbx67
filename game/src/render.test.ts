@@ -11,6 +11,7 @@ const stubCast: Cast = {
   spawn: (id) => new pc.Entity(id),
   play: () => {},
   reduceMotion: () => {},
+  ready: () => Promise.resolve(),
 }
 
 const testSpace: Space = {

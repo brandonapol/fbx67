@@ -274,11 +274,12 @@ export const installProbe = (view: View, live: Live): void => {
 
   // Puts the player at a pose in its space, live, for a space no scene routes to yet (the base blockout), so the smoke
   // test can sample it and capture its frame.
-  const visit = (at: string): Promise<void> => {
+  const visit = async (at: string): Promise<void> => {
     const pose = poses[at]
     if (!pose) throw new Error(`no pose named ${at}`)
     live.set({ ...live.get(), space: pose.space, pos: pose.pos, facing: pose.facing, view: pose.facing, panel: undefined, holding: undefined })
-    return frames(1)
+    await frames(1)
+    await view.ready()
   }
 
   // Plays the live game on for so many seconds with no input, ticked here rather than one tick a drawn frame: the long

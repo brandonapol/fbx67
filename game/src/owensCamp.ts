@@ -120,9 +120,9 @@ export const WAYS: Readonly<Record<CacheSpot, readonly Vec[]>> = {
 export const JAKE = 'jake'
 export const JAKE_SPOT: Interactable = { id: JAKE, x: JAKE_AT.x, z: JAKE_AT.z, r: 1.8, prompt: `Back to ${N.jake.split(' ')[0]}` }
 
-// Jake in the look he wears at the hangar (bushStrip.ts), in his winter parka.
+// Jake by his plane on the ice (bushStrip.ts).
 export const figures: readonly Figure[] = [
-  { id: JAKE, at: JAKE_AT, facing: -Math.PI / 2, height: JAKE_HEIGHT, coat: '#4a4238', skin: '#d8a880', hair: '#8a5a32', hood: true, activity: 'stand' },
+  { id: JAKE, cast: 'jake', at: JAKE_AT, facing: -Math.PI / 2, height: JAKE_HEIGHT, activity: 'stand' },
 ]
 
 // The space without its id, which levels.ts gives it, as it does the ski search's slope (skiing.ts).

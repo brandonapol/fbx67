@@ -203,7 +203,7 @@ export const figures: readonly Figure[] = [
     .filter((x) => x.id !== PLAYER)
     .map((x): Figure => ({ id: x.id, at: x.pos, facing: x.facing, ...looks[x.id as keyof typeof looks], ...(sitting.has(x.id) ? { activity: 'sitDrink' as const } : {}) })),
   { id: 'hank', cast: 'hank', at: HANK_AT, facing: 0, height: 1.8, activity: 'stand' },
-  { id: 'jake', at: vec(4.9, 4.35), facing: N, coat: '#5a4a32', skin: '#d8a880', hair: '#6a5a40', height: 1.8, activity: 'sitDrink' },
+  { id: 'jake', cast: 'jake', at: vec(4.9, 4.35), facing: N, height: 2.01, activity: 'sitDrink' },
   { id: OFFICER, at: DOOR, facing: N, ...OFFICER_LOOK, when: () => false },
 ]
 

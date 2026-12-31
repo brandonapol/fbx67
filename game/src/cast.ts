@@ -1,7 +1,9 @@
 import type { Pov } from '../../text-game/src/story.ts'
 import { lucy } from './lucy.ts'
 
-export const castIds = ['owen', 'curly', 'wade', 'hank'] as const
+export const coreCastIds = ['owen', 'curly', 'wade', 'hank'] as const
+
+export const castIds = [...coreCastIds, 'jake', 'officer', 'dekker'] as const
 
 export type CastId = (typeof castIds)[number]
 

@@ -173,9 +173,12 @@ export const planted = (heights: readonly number[], stance?: Stance): readonly n
 }
 
 // Both rigs must have the same joints: a joint only one has would play its rest pose, or not at all.
+// Meshy 7 rigs add terminal leaf end-effectors (*_end / *_End) that carry no animation; ignore those on the target.
+const isEndEffector = (name: string): boolean => /_end$/i.test(name)
+
 export const checkJoints = (source: Rest, target: Rest, clip: string, who: string): void => {
-  const missing = (from: Rest, to: Rest) => [...from.rotations.keys()].filter((j) => !to.rotations.has(j))
-  const [notInTarget, notInSource] = [missing(source, target), missing(target, source)]
+  const notInTarget = [...source.rotations.keys()].filter((j) => !target.rotations.has(j))
+  const notInSource = [...target.rotations.keys()].filter((j) => !source.rotations.has(j) && !isEndEffector(j))
   if (notInTarget.length + notInSource.length === 0) return
   throw new Error(`retargeting ${clip} onto ${who}: joints missing from ${who}: [${notInTarget.join(', ')}]; missing from the clip's rig: [${notInSource.join(', ')}]`)
 }

@@ -63,6 +63,16 @@ test('a joint missing from either rig fails the run, naming it', () => {
   assert.throws(() => checkJoints(rest(['Hips']), rest(['Hips', 'Spine']), 'idle', 'hank'), /Spine/)
 })
 
+test('checkJoints allows Meshy 7 terminal *_end leaf bones on the target rig', () => {
+  assert.doesNotThrow(() =>
+    checkJoints(rest(['Hips', 'Head', 'LeftHand']), rest(['Hips', 'Head', 'LeftHand', 'head_end', 'LeftHand_End']), 'idle', 'jake'),
+  )
+  assert.throws(
+    () => checkJoints(rest(['Hips', 'Head']), rest(['Hips', 'Head', 'head_end', 'Tail']), 'idle', 'jake'),
+    /Tail/,
+  )
+})
+
 test('the hips move by the ratio of the two rigs leg lengths', () => {
   assert.equal(legScale(rest(['Hips'], 1), rest(['Hips'], 1.05)), 1.05)
 })

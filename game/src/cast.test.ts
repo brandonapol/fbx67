@@ -5,8 +5,11 @@ import { INDOOR_PACE, JOG_SPEED, RUN_SPEED, WALK_SPEED, bodies, castFor, castIds
 
 const still = { speed: 0, sneaking: false, activity: 'stand', talking: false } as const
 
-test('castFor maps the core cast and nothing else', () => {
+test('castFor maps the core and Act 2-4 cast and nothing else', () => {
   assert.equal(castFor('curly'), 'curly')
+  assert.equal(castFor('jake'), 'jake')
+  assert.equal(castFor('officer'), 'officer')
+  assert.equal(castFor('dekker'), 'dekker')
   assert.equal(castFor('hooded'), undefined)
 })
 
