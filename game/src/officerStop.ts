@@ -46,9 +46,15 @@ export const LAMP_AT = vec(21.5, CURB + 0.3)
 export const LAMP_HEAD = 4.4
 
 // A 1967 Fairbanks PD city cruiser, unlettered: black body, white doors, single red roof gumball beacon, whip antenna,
-// chrome-grey bumpers, and idling exhaust smoking in the cold at the tailpipe.
+// and chrome-grey bumpers; its cold tailpipe exhaust is drawn as a rising vapor plume in render.ts (CRUISER_EXHAUST).
+export const CRUISER_EXHAUST = {
+  at: [CRUISER.x - CAR_L / 2 - 0.12, 0.28, CRUISER.z + 0.5] as const,
+  drift: [-0.85, 1.35, 0.15] as const,
+  scale: 1,
+} as const
+
 export const cruiser: readonly Prop[] = placeProps(
-  policeCruiser({ length: CAR_L, width: CAR_W, beacon: 'dome', solid: true, exhaust: true }),
+  policeCruiser({ length: CAR_L, width: CAR_W, beacon: 'dome', solid: true }),
   CRUISER,
   'east',
 )

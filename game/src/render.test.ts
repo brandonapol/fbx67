@@ -4,7 +4,19 @@ import * as pc from 'playcanvas'
 import type { Cast } from './characters.ts'
 import type { Figure, Space } from './levels.ts'
 import { spaces, standAt } from './levels.ts'
-import { addFigure, figureY } from './render.ts'
+import {
+  EXHAUST_PUFFS,
+  RAIN_STYLE,
+  addFigure,
+  createRainMaterial,
+  exhaustAt,
+  exhaustSourcesFor,
+  figureY,
+  initRainDrops,
+  stepRainDrop,
+} from './render.ts'
+import { CRUISER_EXHAUST, cruiser } from './officerStop.ts'
+import { PLANE_EXHAUST, winter as winterProps } from './owensCamp.ts'
 import { vec } from './world.ts'
 
 const stubCast: Cast = {
@@ -77,4 +89,53 @@ test('figureY returns deck top for elevated figures and 0 on flat ground', () =>
   const grayBox: Figure = { id: 'bystander', at: vec(0, 0), facing: 0, coat: '#444444', skin: '#d9a982', hair: '#3a2c22', height: 1.75 }
   assert.equal(figureY(testSpace, grayBox), 0.9)
   assert.equal(figureY(testSpace, { ...grayBox, at: vec(-10, -10) }), 0)
+})
+
+// #547: flood rain renders as slender, low-opacity, wind-angled translucent streaks and respects reduced motion.
+test('rain material is slender and translucent, and rain drops slant with wind while freezing under reduced motion', () => {
+  const mat = createRainMaterial()
+  assert.ok(mat.opacity > 0 && mat.opacity <= 0.35, `rain opacity ${mat.opacity} should be low-opacity translucent`)
+  assert.equal(mat.blendType, pc.BLEND_NORMAL)
+  assert.equal(mat.depthWrite, false)
+  assert.equal(mat.cull, pc.CULLFACE_NONE)
+  assert.ok(RAIN_STYLE.width < 0.02, `rain streak width ${RAIN_STYLE.width} should be slimmer than 0.02 m sticks`)
+  assert.ok(RAIN_STYLE.tiltDeg > 0 && Math.abs(RAIN_STYLE.windX) > 0, 'rain streaks should slant with wind')
+  mat.destroy()
+
+  const drops = initRainDrops(10)
+  assert.equal(drops.length, 10)
+  const d0 = drops[0]!
+  const moved = stepRainDrop(d0, 0.1, false)
+  assert.notEqual(moved.y, d0.y, 'rain drops fall when motion is enabled')
+  assert.notEqual(moved.x, d0.x, 'rain drops drift laterally with wind when motion is enabled')
+
+  const frozen = stepRainDrop(d0, 0.5, true)
+  assert.deepEqual(frozen, d0, 'rain drops hold steady under reduced motion')
+})
+
+// #547: static white cylinder exhaust props are removed in favor of layered rising translucent exhaust plumes.
+test('cruiser and winter plane replace static exhaust cylinders with layered rising translucent plumes honoring reduced motion', () => {
+  const staticExhaust = (props: readonly { color: string; shape?: string }[]) =>
+    props.filter((p) => p.color === '#e4e8ea' && p.shape === 'cylinder')
+  assert.equal(staticExhaust(cruiser).length, 0, 'cruiser no longer uses a static white exhaust cylinder')
+  assert.equal(staticExhaust(winterProps).length, 0, 'winter plane no longer uses a static white exhaust cylinder')
+
+  assert.deepEqual(exhaustSourcesFor('street'), [CRUISER_EXHAUST])
+  assert.deepEqual(exhaustSourcesFor('owensCamp'), [PLANE_EXHAUST])
+  assert.deepEqual(exhaustSourcesFor('bar'), [])
+
+  for (const src of [CRUISER_EXHAUST, PLANE_EXHAUST]) {
+    const t0 = exhaustAt(src, 0, false)
+    const t1 = exhaustAt(src, 0.6, false)
+    assert.equal(t0.length, EXHAUST_PUFFS)
+    assert.ok(t0.every((p) => p.alpha >= 0 && p.alpha < 0.5), 'exhaust puffs stay translucent')
+    assert.ok(t0.some((p) => p.y > src.at[1] + 0.5), 'exhaust plume rises above the tailpipe')
+    assert.notDeepEqual(t0, t1, 'exhaust puffs animate over time when motion is enabled')
+
+    const frozen0 = exhaustAt(src, 0, true)
+    const frozen1 = exhaustAt(src, 3.7, true)
+    assert.equal(frozen0.length, EXHAUST_PUFFS)
+    assert.deepEqual(frozen0, frozen1, 'exhaust puffs hold steady under reduced motion')
+    assert.ok(frozen0.every((p) => p.alpha > 0 && p.alpha < 0.4), 'reduced-motion exhaust stays visible and soft')
+  }
 })
