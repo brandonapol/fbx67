@@ -44,6 +44,11 @@ or offset differs from the Camera rules below, the Camera rules win.
 | [`targets/majors-office-night.webp`](targets/majors-office-night.webp) | Act 2 stealth: Major Dekker's Eielson AFB squadron office at night by Wade's flashlight, open steel filing cabinet, circled wall calendar, cool night light through venetian blinds. |
 | [`targets/hotel-bar-corner.webp`](targets/hotel-bar-corner.webp) | Act 2 eavesdropping: Fairbanks hotel bar corner, Wade with his acoustic guitar in the foreground, Tolliver and Ashby in a dim leather booth with new bills on the table, gray-haired pilot at the far bar. |
 | [`targets/chiefs-meeting.webp`](targets/chiefs-meeting.webp) | Act 2 Tanana Chiefs meeting (for consultant review): timber community hall, Eli speaking at the front table in everyday fall workwear, Alaska Native delegates in 1967 fall clothes, Ashby seated quietly by the wall. |
+| [`targets/winter-survey-camp.webp`](targets/winter-survey-camp.webp) | Act 3 deep winter (-38°F): Owen's survey camp ransacked and buried under snow in flat cold grey light, collapsed cook tent, pried-open cache, Lucy in winter bush gear on the left third. |
+| [`targets/crash-fire-night.webp`](targets/crash-fire-night.webp) | Act 3 survival night (-38°F): Lucy tending a spruce-bough fire beside injured Jake in the lee of their crashed red-and-white ski plane under cool subarctic polar night shadows. |
+| [`targets/ridge-smoke.webp`](targets/ridge-smoke.webp) | Act 3 search, clean alpenglow band: Wade alone on wooden skis in his N-3B parka and bunny boots on a snow ridge, spotting a thin thread of woodsmoke in the spruce valley below. |
+| [`targets/ice-fog-second-ave-danger.webp`](targets/ice-fog-second-ave-danger.webp) | Act 3 deep winter (-40°F), danger band: 2nd Avenue in dense sodium ice fog (6-70 m sightline collapse, 4 m amber lamp halos), Wade in N-3B parka and bunny boots, idling plugged-in sedan. |
+| [`targets/hospital-parking-lot.webp`](targets/hospital-parking-lot.webp) | Act 3 deep winter (-40°F), strained blue hour: St. Joseph's Hospital snow-banked parking lot with plugged-in vehicles and pole-lamp halos, Wade with his broken arm in a sling facing Eli. |
 
 **Pass test.** A render passes when, at the same size as its target (or as the rule it illustrates), it holds these
 tolerances. Issue #37 can automate all of them.
@@ -62,7 +67,9 @@ Measured on the targets (1st / 50th / 99th percentile luma; mean hue): `silver-p
 `help-tent` 20 / 71 / 200, 36 degrees; `barfight-silver-pan` 20 / 70 / 229, 27 degrees; `october-second-ave-clean` 21 /
 92 / 221, 18 degrees; `october-second-ave-strained` 19 / 79 / 167, 267 degrees; `october-second-ave-danger` 20 / 69 /
 152, 22 degrees; `majors-office-night` 21 / 61 / 172, 58 degrees; `hotel-bar-corner` 18 / 52 / 161, 27 degrees;
-`chiefs-meeting` 19 / 69 / 234, 29 degrees.
+`chiefs-meeting` 19 / 69 / 234, 29 degrees; `winter-survey-camp` 37 / 167 / 214, 212 degrees; `crash-fire-night` 21 /
+75 / 185, 226 degrees; `ridge-smoke` 39 / 145 / 210, 4 degrees; `ice-fog-second-ave-danger` 23 / 105 / 182, 24 degrees;
+`hospital-parking-lot` 30 / 119 / 205, 224 degrees.
 
 The survey camp's establishing shot (the `camp` pose in `game/src/probe.ts`: over Owen's shoulder up the bar, the
 cache, the cook tent, Curly at the cans by the floatplane) is held to `survey-camp` by the smoke test: the luma
