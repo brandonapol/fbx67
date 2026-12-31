@@ -55,14 +55,17 @@ and, where Owen hid his notes elsewhere, at the spot his letter names. The crash
 and the long night have a space, `wreck` (the hillside, `game/src/engineOut.ts`), where the run plays the crash out and
 the night as its live panel (`game/src/survivalPlay.ts`), Lucy walking between its places, and later walks Wade in to
 his fall and waits out the splint (`game/src/brokenArm.ts`); the ski search has one,
-`search` (the slope, `game/src/skiing.ts`), which the run skis by the ridge; Lucy's confession has two, `tollivers`
+`search` (the slope, `game/src/skiing.ts`), which the run skis by the ridge; the rash plans have three
+(`game/src/rashNight.ts`): `igloo` (the munitions bunker), `rashBarracks` (Wade's room and the way out to the gate) and
+`cushman` (Cushman Street and Tolliver's office), which the run plays for the safe, up to where Lucy stops Wade; Lucy's confession has two, `tollivers`
 (where each rash plan was headed) and `winterKitchen`, and walking away and turning on her one each, `barracks` and
 `post` (`game/src/confession.ts`); the rest of the act plays as panels over
-`story`, the rash plans as their mission menu. Its beats are the story's places: at the first scene at each
+`story`, the choice at the engine and the choice of a plan as their mission menus. Its beats are the story's places: at the first scene at each
 place it captures the frame of the space it plays in, in each moral-weather band, into `game/smoke/baselines/act3/`.
-It then visits each Act 3 space (`owensCamp`, `wreck`, `search`, `tollivers`, `winterKitchen`, `barracks`, `post`) from the Act 3 start, samples it and captures its frame in each band, and
+It then visits each Act 3 space (`owensCamp`, `wreck`, `search`, `igloo`, `rashBarracks`, `cushman`, `tollivers`, `winterKitchen`, `barracks`, `post`) from the Act 3 start, samples it and captures its frame in each band, and
 fails on it with no frames or no row below. The prologue run samples `search` from the `a3_ski_down` start, Wade on skis on the ridge,
-and `owensCamp` from the `a3_camp` start, Lucy stepping off Jake's plane.
+`owensCamp` from the `a3_camp` start, Lucy stepping off Jake's plane, `igloo` and `rashBarracks` from the `a3_rash_safe` and
+`a3_rash_none` starts, and `tollivers` from the `a3_confession_safe` start.
 From the same path past the fall it also captures Wade in the sling (`sling`, `sling_smoke`), standing at the wreck.
 `make generate/baselines/act3` regenerates only its baselines.
 
@@ -132,6 +135,9 @@ job summary. The smoke test reads only the two tables under this heading, and ch
 | `breakupTown` | 1,500 | 1,500,000 |                512 |
 | `hotelLunch` | 1,500 | 1,500,000 |                 512 |
 | `courthouse` | 1,500 | 1,500,000 |                 512 |
+| `igloo` |      1,500 | 1,500,000 |                 512 |
+| `rashBarracks` | 1,500 | 1,500,000 |               512 |
+| `cushman` |    1,500 | 1,500,000 |                 512 |
 | `story` |      1,500 | 1,500,000 |                 512 |
 | `panPeak` |    1,500 | 1,500,000 |                 512 |
 

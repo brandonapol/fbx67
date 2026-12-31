@@ -6,5 +6,3 @@ a2_flight:writeMama
 a2_let_go:carryHome
 a2_major:yesSir
 a2_minto:leave
-theRashPlan:safe
-theRashPlan:stayedOut

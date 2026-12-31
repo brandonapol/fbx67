@@ -28,7 +28,7 @@ import { playBar } from './hotelBarBot.ts'
 import { ORDERS, SIGNALS, MISSION as LONG_NIGHT } from './survivalPlay.ts'
 import { nightOut } from './nightBot.ts'
 import { MISSION as RASH_MISSION, PLANS as RASH_PLANS } from './rashPlans.ts'
-import { rashOut } from './rashBot.ts'
+import { playRash, rashOut } from './rashBot.ts'
 import { ROUTE_NOTES } from './skiing.ts'
 import { skiOut } from './skiBot.ts'
 import { digOut } from './digBot.ts'
@@ -291,13 +291,28 @@ const wreckSenders = (stop: Stop, g: Game): readonly Sender[] => {
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: WRECK }))
 }
 
+// The rash plans are walked, not picked (rashNight.ts): from the prompt, its scripted player (rashBot.ts) plays staying
+// out of it to the car and the safe to where Lucy stops Wade, the spot being the plan itself.
+export const PLAN = 'plan'
+const PLAYED_PLANS = ['none', 'safe'] as const
+// Nothing on a plan reads the story's state, so each is played out once, from the first stop asked, and the choices it
+// sent are taken from every other (rashNight.test.ts plays them from states that differ).
+const plansSent: { choices?: readonly (readonly number[])[] } = {}
+const planSenders = (stop: Stop): readonly Sender[] => {
+  if (mission(stop.state)?.id !== RASH_MISSION) return []
+  const g = resume(stop.state, [0])
+  const sent = (plansSent.choices ??= PLAYED_PLANS.map((n) => playRash(g, n).path.slice(g.path.length)))
+  const landed = sent.map((ns) => ns.reduce((s, n) => follow(s, choicesOf(s), n), stop.state))
+  return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: PLAN }))
+}
+
 export const sendersAt = (stop: Stop, without: (space: SpaceId, spot: string) => boolean = () => false): readonly Sender[] => {
   const r = route(stop.state, 'story')
   if (openLetter(stop.state)) {
     const g = resume(stop.state, [0])
     return without(g.space, LETTER) ? [] : letterSenders(stop, g)
   }
-  if (r.to !== 'space') return [...(without('story', NIGHT) ? [] : nightSenders(stop)), ...(without('story', RASH) ? [] : rashSenders(stop))]
+  if (r.to !== 'space') return [...(without('story', NIGHT) ? [] : nightSenders(stop)), ...(without('story', RASH) ? [] : rashSenders(stop)), ...(without('story', PLAN) ? [] : planSenders(stop))]
   const g = resume(stop.state, [0])
   // The search is played from its start; its spots send nothing on their own.
   if (g.records) return without(g.space, LOCK_SPOT.id) ? [] : recordsSenders(stop, g)

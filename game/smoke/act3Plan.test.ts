@@ -47,8 +47,9 @@ const act = (g: Game, s: Step): Game => {
     return there.panel || there.space !== g.space ? there : tick(there, { ...still, view: s.yaw }, DT)
   }
   if (s.kind === 'steer') {
-    // On skis: head for the point a moment with the push held, as the browser's walk-to does.
-    const toward = (cur: Game, n: number): Game => (n === 0 || !cur.ski ? cur : toward(tick(cur, { dir: sub(vec(s.x, s.z), cur.pos), hold: false }, DT), n - 1))
+    // On skis or on Cushman: head for the point a moment with the push held, as the browser's walk-to does.
+    const on = (cur: Game): boolean => cur.ski !== undefined || (cur.rashNight?.phase === 'walk' && !cur.panel)
+    const toward = (cur: Game, n: number): Game => (n === 0 || !on(cur) ? cur : toward(tick(cur, { dir: sub(vec(s.x, s.z), cur.pos), hold: false }, DT), n - 1))
     return toward(g, STEER_TICKS)
   }
   if ('seconds' in s) {

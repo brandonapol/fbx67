@@ -24,7 +24,7 @@ export const spots: readonly Spot[] = townChart.spots
 export const SEEN_WITHIN = 14
 
 // The sheet a walkable space is drawn on.
-export const walkedChart = (g: Game): Chart | undefined => (g.space === 'downtown' ? townChart : g.space === 'eielson' ? baseChart : undefined)
+export const walkedChart = (g: Game): Chart | undefined => (g.space === 'downtown' || g.space === 'cushman' ? townChart : g.space === 'eielson' || g.space === 'barracks' || g.space === 'rashBarracks' ? baseChart : undefined)
 
 export const seenAt = (seen: readonly string[], g: Game): readonly string[] => {
   const c = walkedChart(g)

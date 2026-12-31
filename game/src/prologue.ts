@@ -76,6 +76,8 @@ import type { Arm } from './brokenArm.ts'
 import { COME_IN, COME_IN_FACING, REACH, afterFall, armSpot, atFall, atWreck, playing, skipSpot as skipArm, stanceOf, timeOf } from './brokenArm.ts'
 
 import { lightingFor } from './lighting.ts'
+import type { Begun, Rash as RashNight } from './rashNight.ts'
+import { CAR_SPOT, DOOR_SPOT, PATROL, UP_AT, answered, did, held as rashHeld, knocked, liftKit, rashSpots, stayIn, step as rashStep, walkOut } from './rashNight.ts'
 import type { Body, ClipId, Motion } from './cast.ts'
 import { INDOOR_PACE, JOG_SPEED, WALK_SPEED, clipFor, playbackRate } from './cast.ts'
 import { bodyFor } from './pov.ts'
@@ -179,6 +181,8 @@ export type Game = Readonly<{
   // Wade's fall at the wreck, or Lucy splinting his arm, and how far into it (brokenArm.ts); held at its end while the
   // scene's menu is up.
   arm?: Arm
+  // The rash plan Wade is on, up to where Lucy stops him, or his night in the barracks up to her call (rashNight.ts).
+  rashNight?: RashNight
 }>
 
 // The fight's verbs, pressed this frame (fightControls.ts); only the barfight reads them.
@@ -259,6 +263,7 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
   folder: undefined,
   wreck: undefined,
   arm: undefined,
+  rashNight: undefined,
 })
 
 export const start = (): Game => ({
@@ -297,7 +302,7 @@ const doorOpen = (g: Game, id: string): boolean => doors.some((d) => d.id === id
 const talked = (g: Game): boolean => g.story.scene.startsWith('p_talk_')
 
 export const available = (g: Game): readonly Interactable[] =>
-  flying(g.flight) || crashing(g.crash) || g.brawl ? [] : spaces[g.space].spots.filter((i) => {
+  flying(g.flight) || crashing(g.crash) || g.brawl ? [] : g.space === 'igloo' || g.space === 'rashBarracks' || g.space === 'cushman' ? (rashHeld(g.rashNight) ? [] : rashSpots(g.rashNight)) : spaces[g.space].spots.filter((i) => {
     if (g.space === 'bar') return i.id === 'door' ? talked(g) : i.id === 'hank' ? g.story.scene === 'p_bar' : true
     if (g.space === 'camp') return i.id === 'plane' ? g.hidden !== undefined : g.hidden === undefined
     if (g.space === 'flood') return g.story.scene === 'p_end'
@@ -407,7 +412,7 @@ const arrive = (g: Game): Game => {
   // The Major's cabinet plays on the base: in the hall outside his office, or at the cabinet already open.
   const cab = cabinetArrival(g.story)
   if (cab) return { ...enter(g, 'eielson', cab.at, cab.facing), cabinet: cab.cabinet }
-  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam' || isConfessionSpace(g.space) || isAct4TownSpace(g.space) || g.space === 'hospital' || g.space === 'hospitalLot')) return arrive(enter(g, 'story'))
+  if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam' || isConfessionSpace(g.space) || isAct4TownSpace(g.space) || g.space === 'hospital' || g.space === 'hospitalLot' || g.space === 'rashBarracks' || g.space === 'cushman')) return arrive(enter(g, 'story'))
   if (r.to === 'text') return { ...g, panel: undefined, holding: undefined, handoff: true }
   const rashScene = rash.beginsAtScene(g.story)
   if (rashScene) return withRash(g.space === 'story' ? g : enter(g, 'story'), rashScene)
@@ -469,6 +474,9 @@ const arrive = (g: Game): Game => {
   // On the Richardson Highway Wade is at the wheel of the borrowed truck from the first frame: the stop, or the quiet
   // drive, plays before the scene's menu comes up (roadsideStop.ts).
   if (r.space === 'highway' && g.space !== 'highway') return atWheel(enter(g, 'highway'), 0)
+  // A rash plan starts on Wade's shift in the munitions bunker; staying out of it, on his bunk (rashNight.ts).
+  if (r.space === 'igloo') return rashTo(g, liftKit)
+  if (r.space === 'rashBarracks') return rashTo(g, stayIn)
   // Engine out: at the night's start the crash plays from the engine's first cough, and Lucy comes to in the wreck to
   // the story's order prompt (engineOut.ts).
   if (r.space === 'wreck' && g.space !== 'wreck' && night.starts(g.story)) return inCrash({ ...enter(g, 'wreck'), crash: 0 }, 0)
@@ -513,6 +521,21 @@ const arrive = (g: Game): Game => {
   const back = spaces[r.space].back
   if (back) return { ...g, panel: storyPanel(g.story, [], [close(back)]) }
   return menuPanel(g)
+}
+
+// A part of a rash plan, where it starts.
+const rashTo = (g: Game, b: Begun): Game => ({ ...enter(g, b.space, b.at, b.facing), rashNight: b.rash })
+
+// One frame of a rash plan after Wade's step (rashNight.ts): the runner's knock gets him off his bunk; Lucy stopping him
+// sends the scene's note; and the patrol car's lights on him are its line and then the retry, which the story never
+// hears of (Rule 4).
+const rashNight = (g: Game, dt: number): Game => {
+  if (!g.rashNight) return g
+  const next = rashStep(g.rashNight, g.pos, g.facing, solids(spaces[g.space], g.story, g.path), dt)
+  if (next === 'up') return { ...g, rashNight: knocked, pos: UP_AT.at, facing: UP_AT.facing, view: UP_AT.facing, vel: zero }
+  if (next === 'go') return press({ ...g, vel: zero }, 'note:go')
+  if (next === 'busted') return { ...g, vel: zero, busts: g.busts + 1, panel: { kind: 'busted', title: PATROL.who, text: `"${PATROL.line}"`, buttons: [{ id: 'retry', label: 'Try again' }] } }
+  return { ...g, rashNight: next, ...(rashHeld(next) ? { vel: zero, holding: undefined } : {}) }
 }
 
 const routeOfNote = (note: string): RouteId | undefined => (Object.keys(ROUTE_NOTES) as RouteId[]).find((r) => ROUTE_NOTES[r] === note)
@@ -648,6 +671,7 @@ const NO_SMOKE: ReadonlySet<SpaceId> = new Set(['flood', 'line', 'helpTent', 'ja
 
 export const canLight = (g: Game): boolean =>
   !g.brawl &&
+  !rashHeld(g.rashNight) &&
   !g.panel &&
   !g.holding &&
   !g.lit &&
@@ -898,13 +922,15 @@ export const shows = (g: Game, w: Mark | undefined): boolean =>
                 ? !gliding(g.crash)
                 : w === 'burning'
                   ? atWreck(g.story) || (g.night?.run.fire !== undefined && burning(g.night.run.fire))
-                  : w === 'stamped'
-                    ? g.night?.run.carried.signal === 'stampX' && g.night.run.carried.signalled
-                    : w === 'fuseLit'
-                      ? g.space === 'iceJam' && fuseLit(g.story)
-                      : w === 'racked'
-                        ? rackHangs(g.brawl)
-                        : (w === 'folded') === (g.letter === 'folded'))
+                  : w === 'charge'
+                    ? g.rashNight?.phase === 'build'
+                    : w === 'stamped'
+                      ? g.night?.run.carried.signal === 'stampX' && g.night.run.carried.signalled
+                      : w === 'fuseLit'
+                        ? g.space === 'iceJam' && fuseLit(g.story)
+                        : w === 'racked'
+                          ? rackHangs(g.brawl)
+                          : (w === 'folded') === (g.letter === 'folded'))
 
 // Lucy's menu with the folder first, so no key picks decision 5 by default.
 const confessionPanel = (story: State): Panel => {
@@ -1041,6 +1067,9 @@ export const interact = (g: Game): Game => {
     const next = sendNote(g, hallSends)
     return arrive({ ...next, pos: standFor(next.story, g.pos, hallSends), vel: zero })
   }
+  // At the barracks door the runner's knock is the scene's own text, and Wade goes out to her; the car takes its note.
+  if (g.rashNight && id === DOOR_SPOT.id) return { ...g, vel: zero, rashNight: answered(g.rashNight), panel: storyPanel(g.story, [], [close('Get your coat.')]) }
+  if (g.rashNight && id === CAR_SPOT.id) return press(g, `note:${target.note}`)
   if (g.space === 'flood' && id === 'skiff') return { ...g, panel: storyPanel(g.story, ['continue']) }
   // A stool in the hotel bar: Wade sits and the next song starts.
   if (g.space === 'hotelBar' && g.bar && isSeat(id)) {
@@ -1060,7 +1089,7 @@ export const press = (g: Game, button: string): Game => {
   const begunRash = button.startsWith('note:') ? rash.begins(g.story, button.slice(5)) : undefined
   if (begunRash) return withRash({ ...g, panel: undefined }, begunRash)
   if (button === 'close') return { ...g, panel: undefined, look: undefined }
-  if (button === 'retry') return g.lab ? retryLab(g, g.lab) : g.cabinet ? retryCabinet(g, g.cabinet) : g.records ? retrySearch(g, g.records) : g.bar ? retryBar(g, g.bar) : enter(g, g.space)
+  if (button === 'retry') return g.lab ? retryLab(g, g.lab) : g.cabinet ? retryCabinet(g, g.cabinet) : g.records ? retrySearch(g, g.records) : g.bar ? retryBar(g, g.bar) : g.rashNight ? rashTo(g, walkOut) : enter(g, g.space)
   if (button.startsWith('page:') && g.records?.page !== undefined) return withPage(g, { ...g.records, page: button === 'page:on' ? g.records.page + 1 : undefined })
   if (button.startsWith('dial:') && g.cabinet) return dialed(g, g.cabinet, button)
   if (button.startsWith('folder:') && confessing(g.story)) return leafed(g, button)
@@ -1181,6 +1210,10 @@ const finish = (g: Game, h: Holding): Game => {
   if (h.id === POST_BOX) return { ...done, mailed: true }
   if (g.space === 'owensCamp' && g.dig && h.id === WARM_HANDS) return { ...done, dig: warmed(g.dig) }
   if (g.space === 'owensCamp' && g.dig) return h.id === READ_LETTER ? { ...done, panel: owenLetterPanel(g.story) } : dugOut(done, g.dig, h.id as CacheSpot)
+  if (g.rashNight) {
+    const next = did(g.rashNight, h.id)
+    return 'space' in next ? rashTo(done, next) : { ...done, rashNight: next }
+  }
   if (h.id === DRAWERS.id && g.lab) return { ...done, lab: searched(g.lab) }
   if (g.records) return searchDone(done, g.records, h.id)
   if (g.cabinet && cabinetSpot(g.cabinet, h.id)) {
@@ -1280,11 +1313,12 @@ export const tick = (g: Game, input: Input, dt: number): Game => {
   if (g.records?.caught) return searchScolded({ ...g, t }, g.records, g.records.caught, dt)
   if (g.bar?.caught !== undefined) return barStared({ ...g, t }, g.bar, dt)
   if (g.bar?.song) return played({ ...g, t }, g.bar, dt)
+  if (rashHeld(g.rashNight)) return rashNight({ ...g, t }, dt)
   if (g.brawl) return brawling({ ...g, t }, g.brawl, input, dt)
   if (g.ski) return skied({ ...g, t }, g.ski, input, dt)
   const walked = attend(water(walk({ ...g, t }, input, dt), dt), dt)
   const after = hold({ ...walked, view: input.view ?? walked.facing }, input, dt)
-  return campCold(searchWatch(cabinetWatch(labWatch(douse(after), dt), dt), dt), dt)
+  return rashNight(campCold(searchWatch(cabinetWatch(labWatch(douse(after), dt), dt), dt), dt), dt)
 }
 
 // The player is whoever the story's pov(state) says (pov.ts).
@@ -1298,7 +1332,7 @@ export const inWorld = (g: Game): boolean =>
 // On the stool at the Silver Pan's counter, where ordering puts Owen (barTalk.ts), until he walks off it.
 export const onStool = (g: Game): boolean => g.space === 'bar' && g.pos.x === ORDER_STOOL.x && g.pos.z === ORDER_STOOL.z
 
-const sitting = (g: Game): boolean => onStool(g) || riding(g.ride) || flying(g.flight) || gliding(g.crash) || (g.arm !== undefined && stanceOf(g.arm).seated) || g.space === 'highway' || (g.space === 'pan' && (!g.brawl || wade(g.brawl).stance === 'seated')) || (g.space === 'hotelBar' && g.bar?.song !== undefined)
+const sitting = (g: Game): boolean => onStool(g) || riding(g.ride) || flying(g.flight) || gliding(g.crash) || (g.arm !== undefined && stanceOf(g.arm).seated) || g.space === 'highway' || (g.space === 'pan' && (!g.brawl || wade(g.brawl).stance === 'seated')) || (g.space === 'hotelBar' && g.bar?.song !== undefined) || g.rashNight?.phase === 'bunk'
 
 const skiSpeed = (g: Game): number => {
   if (!g.ski || g.ski.down > 0) return 0

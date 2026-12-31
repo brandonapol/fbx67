@@ -40,8 +40,9 @@ import { iceJam } from './iceJam.ts'
 import type { ConfessionSpace } from './confession.ts'
 import { confessionSpaces } from './confession.ts'
 import { breakupTown, courthouse, hotelLunch } from './act4Town.ts'
+import { cushman, igloo, rashBarracks } from './rashNight.ts'
 
-export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'records' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | ConfessionSpace | 'hospital' | 'hospitalLot' | 'breakupTown' | 'hotelLunch' | 'courthouse' | 'story'
+export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'records' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | ConfessionSpace | 'hospital' | 'hospitalLot' | 'breakupTown' | 'hotelLunch' | 'courthouse' | 'igloo' | 'rashBarracks' | 'cushman' | 'story'
 
 export type Prop = Readonly<{
   box: Box
@@ -76,7 +77,7 @@ export type Prop = Readonly<{
   // Lucy has dropped Wade's cigarette in the water; or only while Owen holds the letter in the post box's slot; or
   // only while the plane at the camp is parked, not landing (flight.ts); or only once Wade is pulling everything out of
   // the photo lab's drawers (photoLab.ts); or, at the wreck, only once the plane is down, while the night's fire burns,
-  // or once Lucy has stamped the X (engineOut.ts); or as her search of the land office has it (recordsSearch.ts).
+  // or once Lucy has stamped the X (engineOut.ts); or as her search of the land office has it (recordsSearch.ts); or only while Wade builds the charge on his bunk (rashNight.ts).
   while?: Mark
   // A floor the player stands on, at its top, while over it (the flood's porch and walkway).
   deck?: true
@@ -89,7 +90,7 @@ export type Prop = Readonly<{
 
 export type Letter = 'unfolded' | 'folded'
 
-export type Mark = Letter | 'doused' | 'posting' | 'parked' | 'mess' | 'pried' | 'roll' | 'wrecked' | 'burning' | 'stamped' | 'fuseLit' | 'racked' | RecordsMark
+export type Mark = Letter | 'doused' | 'posting' | 'parked' | 'mess' | 'pried' | 'roll' | 'wrecked' | 'burning' | 'stamped' | 'fuseLit' | 'racked' | RecordsMark | 'charge'
 
 // A figure either wears a cast model (cast.ts), which it names even when its id is one, or is a gray box in a look.
 type Wears = Readonly<{ cast: CastId; coat?: never; skin?: never; hair?: never; hood?: never }>
@@ -428,15 +429,15 @@ const owensCamp: Space = { id: 'owensCamp', ...owensCampSpace }
 // comes down onto it, and the long night plays over it.
 const wreck: Space = { id: 'wreck', ...wreckSpace }
 
-export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, records, search, wreck, owensCamp, curlysHangar, iceJam, hall, ...confessionSpaces, hospital, hospitalLot, breakupTown, hotelLunch, courthouse, story }
+export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, records, search, wreck, owensCamp, curlysHangar, iceJam, hall, ...confessionSpaces, hospital, hospitalLot, breakupTown, hotelLunch, courthouse, igloo, rashBarracks, cushman, story }
 
 // What a space shows in a season: its own props, the town's seasonal layer (freezeup.ts) on downtown and on the
 // flooded streets and the officer's stop on Second (officerStop.ts) that are built from it, the help tent's dressing
-// (hospital.ts), and in the flood the water inside the boarding house (highwater.ts). The season is the story's, never the space's (timeOf in lighting.ts). Season layers
+// (hospital.ts), Cushman in December (rashNight.ts), and in the flood the water inside the boarding house (highwater.ts). The season is the story's, never the space's (timeOf in lighting.ts). Season layers
 // add nothing solid, so collision reads s.props.
 export const propsIn = (s: Space, season: Season, clock?: Clock): readonly Prop[] => {
   if (s.id === 'helpTent') return tentProps(s.props, season, clock)
-  if (s.id === 'downtown' || s.id === 'flood' || s.id === 'line' || s.id === 'street') return [...s.props, ...townLayer(season, clock)]
+  if (s.id === 'downtown' || s.id === 'flood' || s.id === 'line' || s.id === 'street' || s.id === 'cushman') return [...s.props, ...townLayer(season, clock)]
   if (season === 'flood' && (s.id === 'room' || s.id === 'boarding')) return [...s.props, ...(indoors[s.id] ?? [])]
   return s.props
 }

@@ -46,12 +46,12 @@ const arrivals: ReadonlyMap<SpaceId, Game> = [
   from(`${starts.find((s) => s.scene === 'a2_hotel')!.path},1`),
 ].reduce((m, g) => (m.has(g.space) || rides(g) ? m : m.set(g.space, g)), new Map<SpaceId, Game>())
 
-// Aboard a boat, a truck or a falling plane the seat sets the facing; the base has an entry for each of its places
-// (photoLab.ts, majorsCabinet.ts), not one spawn; the backdrop has no player in it.
-const NOT_ON_FOOT: readonly SpaceId[] = ['cabin', 'highway', 'wreck', 'eielson', 'story']
+// Aboard a boat, a truck or a falling plane the seat sets the facing; the base and Cushman (rashNight.ts) have an entry
+// for each of their beats, not one spawn; the backdrop has no player in it.
+const NOT_ON_FOOT: readonly SpaceId[] = ['cabin', 'highway', 'wreck', 'eielson', 'cushman', 'story']
 
-// The barfight's stool is between Eli's and Curly's, so the arm is short whichever way Wade turns to Hank.
-const CLOSE: readonly SpaceId[] = ['pan']
+// The barfight's stool is between Eli's and Curly's, and Wade's bunk is against the barracks wall, so the arm is short.
+const CLOSE: readonly SpaceId[] = ['pan', 'barracks', 'rashBarracks']
 
 const FAR = 30
 const CHEST = 1.2

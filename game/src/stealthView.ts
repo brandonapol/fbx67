@@ -4,6 +4,8 @@ import { CAUGHT_LINE } from './curly.ts'
 import type { Lab } from './photoLab.ts'
 import { catcher, spotter } from './photoLab.ts'
 import type { Cabinet } from './majorsCabinet.ts'
+import type { Rash } from './rashNight.ts'
+import { PATROL, lit } from './rashNight.ts'
 import { AIRMAN, PRY_SPOT, spotted } from './majorsCabinet.ts'
 import type { Search } from './recordsSearch.ts'
 import { WATCHERS, signsOf, spotter as recordsSpotter } from './recordsSearch.ts'
@@ -81,11 +83,29 @@ const barStealth = (b: Bar): Stealth => {
   }
 }
 
+// On Cushman with the lunchbox the eye reads the patrol car behind Wade: he can't see it, so it warns early enough to
+// make a doorway.
+const HEADLIGHTS_WARN = 6
+
+const rashStealth = (g: Game, r: Rash): Stealth => {
+  const now = lit(r.t, g.pos)
+  const soon = !now && Array.from({ length: HEADLIGHTS_WARN * 2 }, (_, i) => (i + 1) / 2).some((d) => lit(r.t + d, g.pos))
+  const caught = r.caught !== undefined
+  return {
+    shown: true,
+    eye: now || caught ? 'open' : soon ? 'turning' : 'shut',
+    aware: r.aware,
+    who: now || soon || caught ? PATROL.who : 'Nobody',
+    line: caught ? `${PATROL.who}: "${PATROL.line}"` : undefined,
+  }
+}
+
 export const stealthOf = (g: Game): Stealth => {
   if (g.space === 'records' && g.records && !g.panel) return recordsStealth(g, g.records)
   if (g.space === 'hotelBar' && g.bar?.song && !g.panel) return barStealth(g.bar)
   if (g.space === 'eielson' && g.cabinet && !g.panel) return cabinetStealth(g, g.cabinet)
   if (g.space === 'eielson' && g.lab && !g.panel) return labStealth(g, g.lab)
+  if (g.rashNight?.phase === 'walk' && !g.panel) return rashStealth(g, g.rashNight)
   if (g.space !== 'camp' || g.panel || g.flight !== undefined) return { shown: false, eye: 'shut', aware: 0 }
   const w = watchOf(g)
   const p = curlyNow(g)

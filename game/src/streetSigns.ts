@@ -58,7 +58,7 @@ export const signProps = (s: Sign): readonly Prop[] => [
 export const streetSigns: readonly Prop[] = signs.flatMap(signProps)
 
 // The spaces built on downtown's streets that carry the street signs and show their blade labels.
-export const SIGN_SPACES: readonly SpaceId[] = ['downtown', 'flood', 'line', 'street']
+export const SIGN_SPACES: readonly SpaceId[] = ['downtown', 'flood', 'line', 'street', 'cushman']
 
 export const hasStreetSigns = (space: SpaceId): boolean => SIGN_SPACES.includes(space)
 

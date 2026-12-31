@@ -69,6 +69,7 @@ import type { Ceiling } from './ceilings.ts'
 import { beamBoxes, ceilingVisible, ceilingsFor, pitchedMeshData } from './ceilings.ts'
 import { WATER_TEX_SIZE, generateRippleNormalData, generateWaterRoughnessData, isFloodwaterProp, waterFlowOffset, waterSurfaceSpec, waterTileCount } from './waterSurface.ts'
 import { snowLoadFor } from './snowLoad.ts'
+import { carAt, figureAt } from './rashNight.ts'
 
 const FAR_CLIP = 200
 
@@ -676,6 +677,8 @@ type Built = Readonly<{
   boat?: pc.Entity
   // Curly's floatplane: moored at the float downtown, and on the flight north over town and down at the camp.
   plane?: pc.Entity
+  // The patrol car on Cushman on the rash plan's walk (rashNight.ts).
+  patrol?: pc.Entity
   // Barnette's roadside stop on the highway: the borrowed truck, the cruiser and its two lamps (roadsideStop.ts).
   roadside?: Readonly<{ truck: pc.Entity; cruiser: pc.Entity; red: pc.Entity; blue: pc.Entity }>
   // The long night's fire at the wreck: its light and its embers (fireGlow.ts).
@@ -744,6 +747,16 @@ const syncFire = (f: FireView, burning: boolean, t: number, calm: boolean): void
 }
 
 // The roadside stop's vehicles, each in its own frame like the boats (boat.ts), placed every frame by sync.
+// The patrol car on Cushman (rashNight.ts): the cruiser, its headlamps, and their light on the snow ahead of it.
+const buildPatrol = (root: pc.Entity): pc.Entity => {
+  const e = new pc.Entity('patrol')
+  const lamps: readonly Prop[] = [-0.65, 0.65].map((x) => ({ box: { x, z: 2.5, w: 0.3, d: 0.06 }, h: 0.2, y: 0.65, color: '#fff0c8', glow: true }))
+  const beam: Prop = { box: { x: 0, z: 8.5, w: 5, d: 11 }, h: 0.01, y: 0.07, color: '#d8c99a', glow: true, flat: true }
+  ;[...CRUISER_HULL, ...lamps, beam].forEach((p) => addProp(e, p))
+  root.addChild(e)
+  return e
+}
+
 const buildRoadside = (root: pc.Entity) => {
   const vehicle = (name: string, hull: readonly Prop[]) => {
     const e = new pc.Entity(name)
@@ -1121,6 +1134,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       planeHull.forEach((p) => addProp(plane, p))
       root.addChild(plane)
     }
+    const patrol = space.id === 'cushman' ? buildPatrol(root) : undefined
     const roadside = space.id === 'highway' ? buildRoadside(root) : undefined
     const debris = space.id === 'line' ? DEBRIS.map((d) => [floating(root, d), d] as const) : []
     const fire = space.id === 'wreck' ? buildFire(root) : undefined
@@ -1142,7 +1156,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     )
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, exhaust, boat, plane, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, labMen, custodian, breath: l.breath, smoke, fight, waterMats, textures }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, exhaust, boat, plane, patrol, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, labMen, custodian, breath: l.breath, smoke, fight, waterMats, textures }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -1263,6 +1277,13 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       // In the barfight a man stands where the fight has him (barfight.ts), carrying himself as it goes for him
       // (fightTells.ts); the officer is in the door once the law is in.
       const fx = g.brawl && placed(g.brawl, f.id)
+      // On a rash plan the runner is at the door while he has something to say, and Lucy where she stopped Wade.
+      const out = figureAt(g.rashNight, f.id, g.panel !== undefined)
+      if (out) {
+        e.enabled = true
+        e.setLocalPosition(out.at.x, standAt(space, out.at), out.at.z)
+        e.setLocalEulerAngles(0, (out.facing * 180) / Math.PI, 0)
+      }
       if (g.brawl && f.id === OFFICER) e.enabled = fx !== undefined
       if (fx) {
         stand(e, fx.at, standAt(space, fx.at), fx.facing, g.brawl && tellFor(g.brawl, f.id, reduced))
@@ -1325,6 +1346,11 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
         man.enabled = on !== undefined
         if (on) put(man, on)
       }
+    }
+    if (b.patrol) {
+      const at = g.rashNight?.phase === 'walk' ? carAt(g.rashNight.t) : undefined
+      b.patrol.enabled = at !== undefined
+      if (at) b.patrol.setLocalPosition(at.x, 0, at.z)
     }
     if (b.plane && g.space === 'wreck') {
       // The crash: the plane flies its glide into the spruce, Jake in it at the stick; once it is down the wreck's props

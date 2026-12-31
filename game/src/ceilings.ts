@@ -98,6 +98,14 @@ const silverPanCeiling: FlatCeiling = flat(12, 10, 3.0, '#523b2a', 0.85, {
   along: 'z',
 })
 
+// Walkable indoor buildings on Eielson Air Force Base (eielson.ts: WALL_H = 3, FLOOR = 0.3, bulbs at 2.9).
+const eielsonCeilings: readonly Ceiling[] = [
+  fromRect(DORM, 3.0, '#757368', 0.88, { color: '#5b5950', spacing: 10.0, width: 0.18, depth: 0.08, along: 'z' }),
+  fromRect(SQUADRON, 3.0, '#7c7a70', 0.88, { color: '#605e56', spacing: 10.0, width: 0.18, depth: 0.08, along: 'z' }),
+  fromRect(LAB, 3.0, '#6d7572', 0.88, { color: '#545c59', spacing: 10.0, width: 0.18, depth: 0.08, along: 'z' }),
+  fromRect(HANGAR, 3.0, '#5f676a', 0.82, { color: '#485054', spacing: 8.0, width: 0.22, depth: 0.08, along: 'z' }),
+]
+
 // Ceiling definitions keyed by SpaceId. Every interior: true space has an entry, plus Eielson's walkable buildings.
 export const ceilings: Readonly<Partial<Record<SpaceId, readonly Ceiling[]>>> = {
   bar: [silverPanCeiling],
@@ -231,14 +239,19 @@ export const ceilings: Readonly<Partial<Record<SpaceId, readonly Ceiling[]>>> = 
       along: 'z',
     }),
   ],
-  story: [flat(8, 8, 3.0, '#242830', 0.9)],
-  // Walkable indoor buildings on Eielson Air Force Base (eielson.ts: WALL_H = 3, FLOOR = 0.3, bulbs at 2.9).
-  eielson: [
-    fromRect(DORM, 3.0, '#757368', 0.88, { color: '#5b5950', spacing: 10.0, width: 0.18, depth: 0.08, along: 'z' }),
-    fromRect(SQUADRON, 3.0, '#7c7a70', 0.88, { color: '#605e56', spacing: 10.0, width: 0.18, depth: 0.08, along: 'z' }),
-    fromRect(LAB, 3.0, '#6d7572', 0.88, { color: '#545c59', spacing: 10.0, width: 0.18, depth: 0.08, along: 'z' }),
-    fromRect(HANGAR, 3.0, '#5f676a', 0.82, { color: '#485054', spacing: 8.0, width: 0.22, depth: 0.08, along: 'z' }),
+  igloo: [
+    flat(8, 6, 3.0, '#787770', 0.92, {
+      color: '#5e5d58',
+      spacing: 2.6,
+      width: 0.16,
+      depth: 0.1,
+      along: 'z',
+    }),
   ],
+  story: [flat(8, 8, 3.0, '#242830', 0.9)],
+  // Walkable indoor buildings on Eielson Air Force Base (shared with rashBarracks).
+  eielson: eielsonCeilings,
+  rashBarracks: eielsonCeilings,
 }
 
 export const ceilingsFor = (id: SpaceId): readonly Ceiling[] => ceilings[id] ?? []

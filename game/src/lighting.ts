@@ -10,6 +10,7 @@ import { sunAt } from './sun.ts'
 import { LAMP_AT, LAMP_HEAD } from './highwater.ts'
 import { LAMP_HEAD as LINE_HEAD, LINE_LAMP } from './searchEli.ts'
 import { LAMP_AT as OFFICE_LAMP, LAMP_HEAD as OFFICE_HEAD } from './confession.ts'
+import { LAMP_AT as CUSHMAN_LAMP, LAMP_HEAD as CUSHMAN_HEAD } from './rashNight.ts'
 import { LAMP_AT as STOP_LAMP, LAMP_HEAD as STOP_HEAD } from './officerStop.ts'
 import { ASHBY_BOOTH_AT, COURTHOUSE_LAMP, COURTHOUSE_LAMP_HEAD, HOTEL_PENDANT_Y, TOWN_LAMP, TOWN_LAMP_HEAD } from './act4Town.ts'
 import { LOT_LAMP_AT, LOT_LAMP_HEAD } from './winterHospital.ts'
@@ -177,8 +178,8 @@ const streetKey: Readonly<Record<Band, Pick<Lamp, 'color' | 'intensity'> | undef
 }
 const STREETLIGHT_RANGE = 16
 
-// The one streetlight each street space has today, at its lamp head: across Third from Owen's door, by the line, and
-// past the officer's cruiser on Second.
+// The one streetlight each street space has today, at its lamp head: across Third from Owen's door, by the line,
+// past the officer's cruiser on Second, by the alley on Cushman, and at the base's gate.
 const streetlight: Readonly<Partial<Record<SpaceId, Lamp['at']>>> = {
   flood: [LAMP_AT.x, LAMP_HEAD - 0.15, LAMP_AT.z],
   line: [LINE_LAMP.x, LINE_HEAD - 0.15, LINE_LAMP.z],
@@ -187,6 +188,9 @@ const streetlight: Readonly<Partial<Record<SpaceId, Lamp['at']>>> = {
   hospitalLot: [LOT_LAMP_AT.x - 0.4, LOT_LAMP_HEAD - 0.15, LOT_LAMP_AT.z],
   breakupTown: [TOWN_LAMP.x, TOWN_LAMP_HEAD - 0.15, TOWN_LAMP.z],
   courthouse: [COURTHOUSE_LAMP.x, COURTHOUSE_LAMP_HEAD - 0.15, COURTHOUSE_LAMP.z],
+  cushman: [CUSHMAN_LAMP.x - 0.4, CUSHMAN_HEAD - 0.15, CUSHMAN_LAMP.z],
+  // The floodlight on the gate shack's roof (eielson.ts).
+  rashBarracks: [0, 3.9, 0],
 }
 
 // The spaces played only in the middle of a December night (confession.ts): the clean band has no sun to give them, so
@@ -225,6 +229,8 @@ const indoorLamp: Readonly<Partial<Record<SpaceId, Lamp>>> = {
   hotelLunch: { color: '#ffd29a', intensity: 1.9, range: 14, at: [ASHBY_BOOTH_AT.x, HOTEL_PENDANT_Y - 0.05, ASHBY_BOOTH_AT.z] },
   // St. Joseph's ward in winter: the ceiling lamps over the beds.
   hospital: { color: '#ffe4c4', intensity: 1.9, range: 13, at: [0, 2.7, 0] },
+  // The munitions bunker: its one bulb.
+  igloo: { color: '#ffd29a', intensity: 1.6, range: 10, at: [0, 2.5, 0] },
   story: { color: '#8a93a6', intensity: 0.6, range: 10, at: [0, 3, 0] },
 }
 

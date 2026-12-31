@@ -184,8 +184,10 @@ Place ids used by the scenes that are not on the walkable map (the `Place` type 
   map, with the hospital.
 - `tolliversHouse`: outside Tolliver's house in the dark, where Wade waits with a borrowed rifle (Dec 28). The design
   does not place it; off the map.
-- `tolliversOffice`: Tolliver's office downtown, where Wade walks down Cushman with a charge in a lunchbox (Dec 28). Not
-  yet a building on the map, a gap to fill.
+- `tolliversOffice`: Tolliver's office downtown, where Wade walks down Cushman with a charge in a lunchbox (Dec 28).
+  Fictional; ours is the ground floor of the southeast corner of Cushman and the alley behind Second (x 7 to 21, z 82 to
+  96), its front door on Cushman at z 89 and its back door on the alley at x 14. It stands only in the engine's
+  `cushman` space (`game/src/rashNight.ts`).
 - `tolliversCabin`: Tolliver's hunting cabin out the road, where Wade drives with the kerosene (Dec 29). Off the map.
 - `troopersPost`: the State Troopers' office where Barnette takes down Wade's story about Lucy (Dec 29). Off the map.
 

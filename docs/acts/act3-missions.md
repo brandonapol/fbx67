@@ -11,8 +11,8 @@ is in [`text-game/src/scenes/act3.ts`](../../text-game/src/scenes/act3.ts); all 
 `theRashPlan`, are in `missions.ts`, and Act 3 plays through them as panels over `story` in its own smoke run
 (`make test/game/smoke/act3`, `game/smoke/act3.test.ts`). Lucy's dig (section 1), the long night (section 2) and
 the ski search (section 3) are played in the engine, and the crash and the night play in the `wreck` space (section 2),
-as do Wade's fall and the splint (section 4). The choice at the engine (section 4) and the rash plans (section 5) are
-still their menus.
+as do Wade's fall and the splint (section 4). Of the rash plans (section 5), the safe and staying out of it are played
+in the engine; the cabin and gunpoint, and the choice at the engine (section 4), are still their menus.
 
 **Ground rules for all five.** The ones in [`act1-missions.md`](act1-missions.md) and
 [`act2-missions.md`](act2-missions.md) hold, plus:
@@ -322,6 +322,12 @@ and 29 December. Playing Wade, one-handed. Lucy always intercepts.
   `safe`, `burn` and `gunpoint` apply that choice (`rashPlan`, +1 heat on `go`); `stayedOut` applies `none` and
   follows `letHerIn`. The menu is `theRashPlan`; every note lands on its plan's `a3_confession_*`. `rashPlan` is read
   by the middle ending's flavor (`burn`).
+- **In the engine.** The safe and staying out of it are built (`game/src/rashNight.ts`, played by the scripted
+  `rashBot.ts`). The safe runs from the munitions bunker (`igloo`) to Wade's bunk (`barracks`) to Cushman Street
+  (`cushman`), where he looks over Tolliver's office from the street before the walk; the walk is the last checkpoint.
+  Lucy stops him within 8 m of either office door, 210 seconds into the walk, or 7 m back past its start. Staying out of
+  it is his bunk, the CQ runner at his door and the walk out to the car at the gate, whose spot sends `letHerIn`.
+  `burn` and `gunpoint` still play as their menus.
 - **What shades heat or trust.** Only the plan: +1 heat for any of the three, as today. How well Wade sneaks shades
   nothing.
 - **New state.** None.
