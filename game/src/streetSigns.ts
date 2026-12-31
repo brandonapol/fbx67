@@ -1,4 +1,4 @@
-import type { Prop } from './levels.ts'
+import type { Prop, SpaceId } from './levels.ts'
 import type { Chart, Way } from './pocketMapCharts.ts'
 import { townChart } from './pocketMapCharts.ts'
 import type { Vec } from './world.ts'
@@ -56,6 +56,11 @@ export const signProps = (s: Sign): readonly Prop[] => [
 ]
 
 export const streetSigns: readonly Prop[] = signs.flatMap(signProps)
+
+// The spaces built on downtown's streets that carry the street signs and show their blade labels.
+export const SIGN_SPACES: readonly SpaceId[] = ['downtown', 'flood', 'line', 'street']
+
+export const hasStreetSigns = (space: SpaceId): boolean => SIGN_SPACES.includes(space)
 
 // How close the player must be to read a sign's blades.
 export const READ_WITHIN = 18
