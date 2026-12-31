@@ -171,10 +171,7 @@ const panProps: readonly Prop[] = [
   panWall(PAN_W / 4 + 0.4, PAN_D / 2, PAN_W / 2 - 0.8, 0.3),
   panWall(-PAN_W / 2, 0, 0.3, PAN_D),
   panWall(PAN_W / 2, 0, 0.3, PAN_D),
-  // The counter and the back bar, the stove's glow in the window.
-  { box: { x: -1.5, z: -3.4, w: 7, d: 0.8 }, h: 1.1, color: '#3e2618', solid: true, occludes: true },
-  { box: { x: -1.5, z: -4.6, w: 8, d: 0.4 }, h: 2.2, color: '#4a2f1e', solid: true },
-  { box: { x: 5.85, z: -0.5, w: 0.1, d: 2.6 }, h: 1.6, y: 0.9, color: '#ffc27a', glow: true },
+  // The shared Silver Pan interior (counter, back bar, card table, and dressing) is merged in levels.ts.
   // The booth: the table, two benches, two plates.
   { box: { x: BOOTH_AT.x, z: BOOTH_AT.z, w: 1.4, d: 0.9 }, h: 0.76, color: '#6e4a30', solid: true },
   { box: { x: BOOTH_AT.x, z: BOOTH_AT.z - 0.85, w: 1.6, d: 0.5 }, h: 0.46, color: '#4a3020', solid: true },

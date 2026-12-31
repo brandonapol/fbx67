@@ -4,16 +4,20 @@ import { existsSync } from 'node:fs'
 import type { State } from '../../text-game/src/types.ts'
 import { initialState } from '../../text-game/src/state.ts'
 import { slots } from './ambient.ts'
-import { spaces } from './levels.ts'
+import { BOOTH_AT, PAN_SPAWN } from './bushStrip.ts'
+import { walk } from './drive.ts'
+import { JUKEBOX_SPOT } from './jukebox.ts'
 import { office } from './landoffice.ts'
-import { CARD_TABLE, ORDER_STOOL, dressing, doingAt, patrons, pieces } from './silverPan.ts'
+import { solids, spaces } from './levels.ts'
+import { press, start } from './prologue.ts'
+import { CARD_TABLE, JUKEBOX, ORDER_STOOL, dressing, doingAt, patrons, pieces } from './silverPan.ts'
 import { poses } from './ambient.ts'
-import { hits, vec } from './world.ts'
+import { blocked, distance, hits, vec } from './world.ts'
 
 const at = (scene: string): State => ({ ...initialState, scene: scene as State['scene'] })
 const barNight = at('p_bar')
 const seeds = Array.from({ length: 24 }, (_, i) => i + 1)
-const solid = [...spaces.bar.props, ...dressing].filter((p) => p.solid).map((p) => p.box)
+const solid = spaces.bar.props.filter((p) => p.solid).map((p) => p.box)
 
 test('the bar is dressed with everything on the list', () => {
   const list = [
@@ -71,4 +75,47 @@ test('every textured prop in the Silver Pan and land office points to an existin
     const file = new URL(`../public/${p.texture}`, import.meta.url)
     assert.ok(existsSync(file), `missing texture ${p.texture}`)
   }
+})
+
+// Regression (#544): Prologue bar, Act 1 pan, and Act 2 steak all share the Silver Pan's dressing, with the jukebox
+// sitting cleanly against the east wall (no emissive window slab clipping behind it) and clear spawn/walk paths.
+test('bar, pan, and steak all share the Silver Pan dressing without duplicating it or clipping an east window slab', () => {
+  const jukeboxCabinet = pieces.jukebox.find((p) => p.solid)!
+  assert.ok(distance(jukeboxCabinet.box, JUKEBOX_SPOT) < 0.1, 'solid jukebox cabinet sits at JUKEBOX_SPOT')
+
+  for (const id of ['bar', 'pan', 'steak'] as const) {
+    const space = spaces[id]
+    for (const key of ['stools', 'backBar', 'mirror', 'bottles', 'goldPans', 'booth', 'poolTable', 'jukebox'] as const) {
+      for (const prop of pieces[key]) {
+        assert.equal(space.props.filter((p) => p === prop).length, 1, `${id} includes ${key} once`)
+      }
+    }
+    for (const prop of dressing) {
+      assert.ok(space.props.includes(prop), `${id} includes every Silver Pan dressing prop`)
+    }
+    const eastWindow = space.props.filter((p) => p.glow && p.box.x > 5.5 && Math.abs(p.box.z - JUKEBOX.z) < 1.5)
+    assert.deepEqual(eastWindow, [], `${id} has no glowing east window slab clipping behind the jukebox`)
+    assert.equal(blocked(space.spawn, solids(space)), false, `${id} spawn is clear of solids`)
+  }
+
+  // The card table stands under pieces.cardTable in steak too so the cards do not float.
+  assert.ok(
+    spaces.steak.props.some((p) => p.solid && p.box.x === CARD_TABLE.x && p.box.z === CARD_TABLE.z && p.h === 0.8),
+    'steak has the card table under the playing cards',
+  )
+})
+
+test('walk paths stay clear in bar (Wade/Curly, Hank, jukebox, door) and steak (Curly booth)', () => {
+  const inBar = press(start(), 'close')
+  assert.doesNotThrow(() => walk(inBar, [[1.6, 3.2]]), 'bar spawn to Wade/Curly')
+  assert.doesNotThrow(() => walk(inBar, [[-1.5, -2.2]]), 'bar spawn to Hank')
+  assert.doesNotThrow(() => walk(inBar, [[4.6, -2.2], [4.6, -1.4]]), 'bar spawn to jukebox')
+  assert.doesNotThrow(() => walk(inBar, [[0, 4.2]]), 'bar spawn to front door')
+
+  const steakSolids = solids(spaces.steak)
+  assert.equal(blocked(PAN_SPAWN, steakSolids), false, 'steak spawn clear')
+  assert.equal(blocked(vec(1.6, 0.8), steakSolids), false, 'standing spot by Curly booth clear')
+  // Curly's Act 2 booth does not collide with any solid dressing prop.
+  const dressingSolids = dressing.filter((p) => p.solid).map((p) => p.box)
+  assert.deepEqual(dressingSolids.filter((b) => hits(BOOTH_AT, b, 0.8)), [], 'Curly booth clear of dressing solids')
 })
