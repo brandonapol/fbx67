@@ -41,7 +41,7 @@ const BLOTTER = vec(-2.5, 3.0)
 
 export const HER_DESK_SPOT: Interactable = { id: 'herDesk', x: DESK.x, z: DESK.z, r: 1.5, prompt: 'Clear out your desk' }
 
-const LET_GO_SPAWN = vec(1.8, 3.5)
+const LET_GO_SPAWN = vec(1.5, 1.5)
 
 export const letGo: Space = {
   id: 'letGo',
