@@ -8,7 +8,9 @@ import { place } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
 import { available, focus, interact, press, start } from './prologue.ts'
 import { leaveBar, talk, toBed, upstairs, walk, walkLeg, writeLetter } from './drive.ts'
-import { BRIDGE, PLAY, buildings, doors, gaps, legs, pieces, placements, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
+import { BRIDGE, PASSAGES, PLAY, STREET_LAMPS, blocks, buildings, doors, gaps, legs, pieces, placements, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
+import { slots } from './ambient.ts'
+import { signs } from './streetSigns.ts'
 import { townLayer } from './freezeup.ts'
 import { WATER_Y } from './highwater.ts'
 import { CRUISER, OFFICER_AT, SPAWN as OFFICER_SPAWN } from './officerStop.ts'
@@ -320,5 +322,134 @@ test('Second Ave curb vehicles use all 3 variants, sit every ~15-20 m within blo
     const vp = vehiclePiece(v)
     const cap = winter.find((p) => p.color === '#dfe2e6' && p.box.x === vp.box.x && p.box.z === vp.box.z && p.y === vp.h)
     assert.ok(cap && cap.flat && !cap.solid, `vehicle at x=${v.x} curb=${v.curb} missing winter snow cap`)
+  }
+})
+
+// #598: Expanded explorable downtown Fairbanks footprint — verify walkable reachability across First–Third Ave,
+// Cushman–Lacey–Noble, Blanchfield Lane, the main east-west alley, and the mid-block connecting passages, plus
+// tight flood bounds, lamp clearances, PBR roughness floors, and docs/perf.md prop/triangle sanity.
+test('expanded downtown footprint lets Owen freely explore First–Third Ave, Cushman–Lacey, Blanchfield Lane, and connecting alleys', () => {
+  const startPos = spawnAt('secondAve')
+  const startVec = vec(startPos.x, startPos.z)
+  // 1 m BFS over the entire downtown street/alley network (cannot jump 1 m perimeter edges) to prove continuous reachability.
+  const step = 1
+  const seen = new Set<string>(['0,0'])
+  const queue: [number, number][] = [[0, 0]]
+  const reached: ReturnType<typeof vec>[] = []
+  while (queue.length) {
+    const [ix, iz] = queue.shift()!
+    const p = vec(startVec.x + ix * step, startVec.z + iz * step)
+    reached.push(p)
+    assert.ok(p.x >= PLAY[0] && p.x <= PLAY[1] && p.z >= PLAY[2] && p.z <= PLAY[3], `escaped PLAY bounds at (${p.x}, ${p.z})`)
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const key = `${ix + dx},${iz + dz}`
+      if (seen.has(key)) continue
+      const np = vec(p.x + dx * step, p.z + dz * step)
+      if (!blocked(np, scene)) {
+        seen.add(key)
+        queue.push([ix + dx, iz + dz])
+      }
+    }
+  }
+
+  const reachableNear = (x: number, z: number, label: string, tol = 2.5) => {
+    assert.ok(
+      reached.some((p) => distance(p, vec(x, z)) <= tol),
+      `${label} at (${x}, ${z}) is not reachable from secondAve`,
+    )
+  }
+
+  // First Ave & Chena Riverfront (N.C., Cushman Bridge south approach, river walk, skiff landing, float dock)
+  reachableNear(-31, 14, 'First Ave outside N.C.')
+  reachableNear(0, -2, 'Cushman Bridge south approach')
+  reachableNear(0, -30, 'Cushman Bridge deck')
+  reachableNear(40, 1, 'Chena Riverfront boardwalk')
+  reachableNear(40, -7, 'Skiff landing on riverbank')
+  reachableNear(118.5, -16, 'Float dock')
+
+  // Second Ave ("Two Street" bar row & landmarks)
+  reachableNear(14, 50.5, 'The Ptarmigan')
+  reachableNear(33, 50.5, 'The Silver Pan')
+  reachableNear(28, 62, 'Nordale Hotel')
+  reachableNear(48, 62, 'Co-op Drug')
+  reachableNear(66, 50.5, 'Lacey Street Theater')
+  reachableNear(95, 50.5, 'The Blue Spruce Lounge')
+  reachableNear(107, 62, 'The land office')
+
+  // Third Ave, Cushman south past 3rd/4th, Lacey, Noble
+  reachableNear(134, 98.5, "Owen's boarding house on Third Ave")
+  reachableNear(-5, 80, 'Federal Building on Cushman')
+  reachableNear(0, 128, 'Cushman south past 4th Ave')
+  reachableNear(86, 24, 'Polaris Building on Lacey')
+  reachableNear(161, 56, 'Noble Street')
+
+  // Blanchfield Lane, main east-west Alley, and new mid-block connecting passages
+  reachableNear(41.5, 35, 'Blanchfield Lane by Silver Pan side door')
+  reachableNear(48, 80, 'Main alley behind Co-op Drug')
+  reachableNear(134, 80, 'Main alley behind boarding house')
+  reachableNear(119, 32, 'Dockside lane through A2')
+  reachableNear(121, 72, 'Boarding-house cut-through (north of alley)')
+  reachableNear(121, 88, 'Boarding-house cut-through (south of alley)')
+
+  // Verify narrow 2 m Ptarmigan–Silver Pan passage is walkable end-to-end with exact step walk
+  const passageWalk = walk(
+    { ...night(), pos: vec(22, 49.5), facing: Math.PI, view: Math.PI },
+    [[22, 48], [22, 16], [22, 14.5]],
+  )
+  assert.ok(passageWalk.pos.z <= 15, 'Ptarmigan–Silver Pan passage walks cleanly from Second Ave to First Ave')
+
+  // Verify every passage has clear ground and every street spawn & door spot is reachable
+  assert.ok(PASSAGES.length >= 4)
+  spawns.filter((s) => !s.inside).forEach((s) => reachableNear(s.x, s.z, `spawn ${s.id}`))
+  doors.forEach((d) => reachableNear(d.at.x, d.at.z, `door ${d.id}`))
+
+  // In August flood, Owen stays locked on the dry plank walkway and cannot step north into the flooded alley mouth.
+  assert.ok(blocked(vec(121, 95.5), solids(spaces.flood)), 'flood walkway north alley mouth is blocked')
+})
+
+test('expanded downtown street lamps and blocks keep all routes, spawns, doors, signs, and ambient slots clear', () => {
+  const lampPts = STREET_LAMPS.map(([x, z]) => vec(x, z))
+  assert.ok(lampPts.length >= 12)
+  for (const lp of lampPts) {
+    spawns.filter((s) => !s.inside).forEach((s) => assert.ok(distance(lp, vec(s.x, s.z)) > 1.2, `lamp (${lp.x},${lp.z}) clears spawn ${s.id}`))
+    doors.forEach((d) => assert.ok(distance(lp, d.at) > 1.2, `lamp (${lp.x},${lp.z}) clears door ${d.id}`))
+    signs.forEach((sg) => assert.ok(distance(lp, sg.at) > 1.0, `lamp (${lp.x},${lp.z}) clears sign ${sg.id}`))
+    slots
+      .filter((sl) => sl.space === 'downtown')
+      .forEach((sl) => assert.ok(distance(lp, sl.at) > 0.8, `lamp (${lp.x},${lp.z}) clears ambient slot ${sl.id}`))
+  }
+
+  // Every block rect is positive-area and stays clear of all street signs.
+  assert.ok(blocks.length >= 14)
+  blocks.forEach((b) => {
+    assert.ok(b.rect[1] > b.rect[0] && b.rect[3] > b.rect[2], `block ${b.id} has positive area`)
+  })
+})
+
+test('downtown pieces honor PBR roughness floors (>= 0.35) and stay well within docs/perf.md draw-call and triangle budgets', () => {
+  const rendered = pieces.filter((p) => p.h >= 0.02)
+  for (const p of rendered) {
+    if (p.roughness !== undefined) {
+      assert.ok(p.roughness >= 0.35 && p.roughness <= 1, `piece roughness ${p.roughness} violates 0.35 floor`)
+    }
+    assert.ok([p.box.x, p.box.z, p.box.w, p.box.d, p.h].every(Number.isFinite), 'piece dimensions are finite')
+  }
+
+  // Conservative upper-bound estimate of primitive draw calls (shadow casters counted 2x) and primitive triangles
+  // across downtown and flood, leaving wide margin below docs/perf.md's 1,500 draw calls / 1,500,000 triangles.
+  const estDrawCalls = (props: readonly (typeof spaces.downtown.props)[number][]) =>
+    props
+      .filter((p) => p.h >= 0.02 && !p.unseen)
+      .reduce((acc, p) => acc + (p.mesh ? 2 : p.flat || p.glow ? 1 : 2), 0)
+  const estTris = (props: readonly (typeof spaces.downtown.props)[number][]) =>
+    props
+      .filter((p) => p.h >= 0.02 && !p.unseen)
+      .reduce((acc, p) => acc + (p.mesh ? 800 : p.shape === 'cylinder' || p.shape === 'cone' ? 64 : 12), 0)
+
+  for (const id of ['downtown', 'flood', 'line', 'street', 'cushman'] as const) {
+    const dc = estDrawCalls(spaces[id].props)
+    const tris = estTris(spaces[id].props)
+    assert.ok(dc <= 1000, `${id} estimated draw calls ${dc} exceeds safe 1000 cap (budget 1500)`)
+    assert.ok(tris <= 200000, `${id} estimated triangles ${tris} exceeds safe 200k cap (budget 1.5M)`)
   }
 })

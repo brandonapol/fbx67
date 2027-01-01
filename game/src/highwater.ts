@@ -36,11 +36,12 @@ export const FLOOD_FACING = 0.5
 
 const blocker = (r: Rect): Prop => ({ box: rect(r), h: 0.01, color: '#000000', solid: true })
 
-// The water past the walkway's south edge and its two ends.
+// The water past the walkway's south edge, its two ends, and the flooded alley mouth on its north side.
 export const banks: readonly Prop[] = [
   blocker([116, 156, WALKWAY[3] + 0.15, 100.2]),
   blocker([116, WALKWAY[0] - 0.1, 95, 100.2]),
   blocker([WALKWAY[1] + 0.1, 156, 95, 100.2]),
+  blocker([118, 124, 95, 96.05]),
 ]
 
 const decks: readonly Prop[] = [
