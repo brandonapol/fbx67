@@ -1484,7 +1484,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       // The crash: the plane flies its glide into the spruce, Jake in it at the stick; once it is down the wreck's props
       // are the plane, and Jake is pinned at the cabin door.
       const p = planeIn(g.crash ?? CRASH_TIME)
-      const air = gliding(g.crash)
+      const air = gliding(g.crash) && cutsceneFrame?.props.wrecked !== true
       b.plane.enabled = air
       b.plane.setLocalPosition(p.at.x, p.y, p.at.z)
       b.plane.setLocalEulerAngles(0, (p.heading * 180) / Math.PI, (p.roll * 180) / Math.PI)

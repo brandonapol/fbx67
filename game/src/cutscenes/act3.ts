@@ -161,7 +161,7 @@ export const a3CrashComeTo: CutsceneSpec = {
       text: 'Dark for the next eighteen hours. Fire first, or get him free first.',
     },
   ],
-  cues: [],
+  cues: [{ at: 0, kind: 'prop', id: 'wrecked', value: true }],
   handoff: {
     playerPos: COME_TO,
     playerFacing: COME_TO_FACING,
@@ -376,8 +376,8 @@ const homeWardSpec = (id: string, line1: string, line2: string): CutsceneSpec =>
   duration: 7.4,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [0.2, 1.65, 1.6], at: [ELI_WARD_AT.x, 1.5, ELI_WARD_AT.z] }, fov: 36 },
-    { at: 3.6, shot: { eye: [0.6, 1.6, 1.0], at: [ELI_WARD_AT.x, 1.52, ELI_WARD_AT.z] }, fov: 34, ease: 'smooth' },
+    { at: 0, shot: { eye: [3.4, 1.62, 0.8], at: [ELI_WARD_AT.x, 1.5, ELI_WARD_AT.z] }, fov: 36 },
+    { at: 3.6, shot: { eye: [2.9, 1.58, 0.4], at: [ELI_WARD_AT.x, 1.52, ELI_WARD_AT.z] }, fov: 34, ease: 'smooth' },
   ],
   actors: [
     { at: 0, actor: 'player', pos: WARD_STAND, facing: angleTo(WARD_STAND, ELI_WARD_AT), clip: 'idle', lookAt: 'eli' },
@@ -414,7 +414,7 @@ export const a3CurlyWarn: CutsceneSpec = {
   duration: 7.0,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [-2.2, 1.75, 2.8], at: [CABIN_CURLY_AT.x + 0.5, 1.45, CABIN_CURLY_AT.z] }, fov: 36 },
+    { at: 0, shot: { eye: [2.6, 1.78, 2.9], at: [0.3, 1.45, -1.0] }, fov: 38 },
     { at: 3.4, shot: { eye: [-2.8, 1.55, 0.8], at: [BOW_AT.x, 0.9, BOW_AT.z] }, fov: 34, ease: 'cut' },
   ],
   actors: [
@@ -450,7 +450,7 @@ export const a3CurlyConfront: CutsceneSpec = {
   duration: 6.8,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [-2.0, 1.75, 3.2], at: [CABIN_CURLY_AT.x + 0.4, 1.45, CABIN_CURLY_AT.z] }, fov: 36 },
+    { at: 0, shot: { eye: [2.6, 1.78, 2.9], at: [0.3, 1.45, -1.0] }, fov: 38 },
     { at: 3.4, shot: { eye: [-2.8, 1.55, 0.8], at: [BOW_AT.x, 0.9, BOW_AT.z] }, fov: 34, ease: 'cut' },
   ],
   actors: [
@@ -486,7 +486,7 @@ export const a3CurlyIgnore: CutsceneSpec = {
   duration: 7.2,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [-2.2, 1.8, 2.2], at: [0.2, 0.55, -2.2] }, fov: 36 },
+    { at: 0, shot: { eye: [2.6, 1.82, 2.8], at: [0.3, 0.9, -1.6] }, fov: 38 },
     { at: 3.6, shot: { eye: [-0.4, 1.72, 4.8], at: [BARNETTE_AT.x, 1.5, BARNETTE_AT.z] }, fov: 35, ease: 'cut' },
   ],
   actors: [

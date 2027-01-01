@@ -34,9 +34,9 @@ export const a1FloodPlea: CutsceneSpec = {
   duration: 9.6,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [1.8, 1.9, 68.5], at: [3.8, 1.35, 65.8] }, fov: 38 },
-    { at: 2.8, shot: { eye: [2.4, 1.65, 67.4], at: [WOMAN_AT.x, 1.45, WOMAN_AT.z] }, fov: 35, ease: 'smooth' },
-    { at: 7.4, shot: { eye: [1.8, 1.85, 68.0], at: [SERGEANT_AT.x, 1.5, SERGEANT_AT.z] }, fov: 36, ease: 'inOut' },
+    { at: 0, shot: { eye: [5.4, 1.75, 67.4], at: [3.75, 1.45, 65.95] }, fov: 36 },
+    { at: 3.6, shot: { eye: [4.9, 1.62, 67.3], at: [WOMAN_AT.x, 1.48, WOMAN_AT.z] }, fov: 34, ease: 'smooth' },
+    { at: 7.3, shot: { eye: [0.6, 1.75, 67.5], at: [SERGEANT_AT.x, 1.5, SERGEANT_AT.z] }, fov: 36, ease: 'cut' },
   ],
   actors: [
     { at: 0, actor: 'player', pos: LINE_SPAWN, facing: angleTo(LINE_SPAWN, WOMAN_AT), clip: 'idle', lookAt: 'woman' },
@@ -474,7 +474,7 @@ export const a1RulingTarp: CutsceneSpec = {
   duration: 10.6,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [1.0, 1.7, -0.4], at: [OWEN_COT_AT.x, 0.9, OWEN_COT_AT.z] }, fov: 36 },
+    { at: 0, shot: { eye: [4.6, 1.8, -0.2], at: [3.8, 1.05, -2.9] }, fov: 36 },
     { at: 3.8, shot: { eye: [0.8, 1.65, 1.6], at: [FLAP_AT.x, 1.45, FLAP_AT.z - 0.5] }, fov: 38, ease: 'cut' },
     { at: 7.4, shot: { eye: [1.4, 1.6, -0.5], at: [JOAN_AT.x, 1.48, JOAN_AT.z] }, fov: 34, ease: 'cut' },
   ],
@@ -691,8 +691,8 @@ export const a1TankBarnette: CutsceneSpec = {
   duration: 8.4,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [-3.4, 1.65, 1.6], at: [BARNETTE_AT_BARS.x, 1.5, BARNETTE_AT_BARS.z] }, fov: 36 },
-    { at: 4.0, shot: { eye: [-2.8, 1.6, 1.3], at: [BARNETTE_AT_BARS.x, 1.55, BARNETTE_AT_BARS.z] }, fov: 34, ease: 'smooth' },
+    { at: 0, shot: { eye: [-3.2, 1.68, 1.85], at: [BARNETTE_AT_BARS.x, 1.5, BARNETTE_AT_BARS.z] }, fov: 36 },
+    { at: 4.0, shot: { eye: [-2.5, 1.6, 1.55], at: [BARNETTE_AT_BARS.x, 1.55, BARNETTE_AT_BARS.z] }, fov: 34, ease: 'smooth' },
   ],
   actors: [
     { at: 0, actor: 'player', pos: CELL_STAND, facing: angleTo(CELL_STAND, BARNETTE_AT_BARS), clip: 'idle', lookAt: 'barnette' },
