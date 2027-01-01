@@ -29,6 +29,7 @@ const stubCast: Cast = {
   spawn: (id) => new pc.Entity(id),
   play: () => {},
   reduceMotion: () => {},
+  evictUnusedRigs: () => {},
   ready: () => Promise.resolve(),
   worn: (id) => id,
   dress: () => {},

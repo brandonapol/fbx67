@@ -1284,7 +1284,29 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       here.weather !== weather(g.story) ||
       here.time.season !== t.season ||
       stageOf(here.time.season, here.time.clock) !== stageOf(t.season, t.clock)
-    if (rebuild) dispose(state.built)
+    if (rebuild) {
+      dispose(state.built)
+      const keep = new Set<RigId>()
+      const incomingPlayer = playerBody(g).cast
+      const incomingPlayerRig = incomingPlayer ? cast.worn(incomingPlayer, t.season) : undefined
+      if (incomingPlayerRig) keep.add(incomingPlayerRig)
+      space.figures.forEach((f) => {
+        if (f.cast !== undefined) keep.add(cast.worn(f.cast, t.season))
+      })
+      players.forEach(({ rig, e }, id) => {
+        if (id === incomingPlayer && rig === incomingPlayerRig) return
+        e.destroy()
+        players.delete(id)
+        if (id === 'wade') {
+          wade.arms = undefined
+          wade.carry = undefined
+          wade.guitar = undefined
+          wade.skis = undefined
+          wade.fight = undefined
+        }
+      })
+      cast.evictUnusedRigs(keep)
+    }
     // The light snaps to the story's clock at each scene, and to the flight's gold over town; the space stays as it is.
     const gold = litGold(g.flight)
     // Between scenes the dig's light goes a step at a time; back at a checkpoint it jumps, and the light snaps with it.

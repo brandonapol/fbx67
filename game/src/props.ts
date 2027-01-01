@@ -36,7 +36,7 @@ const containerOptions = {
   },
 }
 
-export const loadContainer = (app: pc.Application, url: string): Promise<pc.Asset> =>
+export const loadContainer = (app: pc.AppBase, url: string): Promise<pc.Asset> =>
   new Promise((resolve, reject) => {
     const asset = new pc.Asset(url, 'container', { url }, undefined, containerOptions as unknown as Record<string, unknown>)
     asset.once('load', () => resolve(asset))
