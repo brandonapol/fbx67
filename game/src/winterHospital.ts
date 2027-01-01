@@ -4,6 +4,7 @@ import { handFor } from './letters.ts'
 import type { Figure, Prop, Space } from './levels.ts'
 import type { Interactable } from './world.ts'
 import { vec } from './world.ts'
+import { pickup1967, placeVehicle, sedan1967 } from './vehicles.ts'
 
 // St. Joseph's in deep winter (#222, #223): the brick hospital ward (`hospital`, a3_home, a3_curly, a3_joan) and the
 // snow-banked parking lot at forty below (`hospitalLot`, a3_eli) with plugged-in 1950s-60s vehicles, block-heater
@@ -220,31 +221,30 @@ const CAR_L = 4.5
 const CAR_W = 1.85
 
 const vehicleProps = (v: LotVehicle): readonly Prop[] => {
-  const cabW = v.kind === 'wagon' ? 3.0 : v.kind === 'pickup' ? 1.55 : 2.3
-  const cabX = v.kind === 'pickup' ? v.x + v.noseDir * 0.45 : v.x - v.noseDir * 0.18
-  const wheelY = 0
-  const base: Prop[] = [
-    // Lower body hull, solid for collision.
-    { box: { x: v.x, z: v.z, w: CAR_L, d: CAR_W }, h: 0.88, y: 0.24, color: v.color, solid: true, occludes: true },
-    // Greenhouse cabin.
-    { box: { x: cabX, z: v.z, w: cabW, d: CAR_W - 0.2 }, h: 0.54, y: 1.12, color: v.color },
-    // Chrome/steel front and rear bumpers.
-    { box: { x: v.x + v.noseDir * (CAR_L / 2 + 0.06), z: v.z, w: 0.12, d: CAR_W - 0.1 }, h: 0.18, y: 0.34, color: '#9c9e9a' },
-    { box: { x: v.x - v.noseDir * (CAR_L / 2 + 0.06), z: v.z, w: 0.12, d: CAR_W - 0.1 }, h: 0.18, y: 0.34, color: '#9c9e9a' },
-    // Four wheels.
-    { box: { x: v.x - 1.35, z: v.z - 0.82, w: 0.62, d: 0.22 }, h: 0.56, y: wheelY, color: '#242422', shape: 'cylinder' },
-    { box: { x: v.x + 1.35, z: v.z - 0.82, w: 0.62, d: 0.22 }, h: 0.56, y: wheelY, color: '#242422', shape: 'cylinder' },
-    { box: { x: v.x - 1.35, z: v.z + 0.82, w: 0.62, d: 0.22 }, h: 0.56, y: wheelY, color: '#242422', shape: 'cylinder' },
-    { box: { x: v.x + 1.35, z: v.z + 0.82, w: 0.62, d: 0.22 }, h: 0.56, y: wheelY, color: '#242422', shape: 'cylinder' },
-    // Snow cap on the roof and hood (flat: no shadows).
-    { box: { x: cabX, z: v.z, w: cabW - 0.1, d: CAR_W - 0.3 }, h: 0.08, y: 1.66, color: snow, flat: true },
-    { box: { x: v.x + v.noseDir * 1.45, z: v.z, w: 1.3, d: CAR_W - 0.25 }, h: 0.06, y: 1.12, color: snow, flat: true },
-  ]
-  if (v.kind === 'pickup') {
-    // Snow drifted inside the open pickup bed.
-    base.push({ box: { x: v.x - v.noseDir * 1.15, z: v.z, w: 1.9, d: CAR_W - 0.3 }, h: 0.18, y: 0.96, color: snowShade, flat: true })
-  }
-  return base
+  const heading = v.noseDir === 1 ? 'east' : 'west'
+  const local =
+    v.kind === 'pickup'
+      ? pickup1967({
+          paint: v.color,
+          length: CAR_L,
+          width: CAR_W,
+          solid: true,
+          occludes: true,
+          snowCap: true,
+          load: 'snow',
+          lightsOn: Boolean(v.idling),
+        })
+      : sedan1967({
+          paint: v.color,
+          length: CAR_L,
+          width: CAR_W,
+          solid: true,
+          occludes: true,
+          snowCap: true,
+          wagon: v.kind === 'wagon',
+          lightsOn: Boolean(v.idling),
+        })
+  return placeVehicle(local, vec(v.x, v.z), heading)
 }
 
 const heaterPostProps = (v: LotVehicle): readonly Prop[] => {
@@ -260,14 +260,51 @@ const heaterPostProps = (v: LotVehicle): readonly Prop[] => {
   ]
 }
 
-// Frozen water-vapor exhaust plumes rising vertically from idling tailpipes at forty below (flat: no shadows).
+// Tailpipe + subtle translucent frozen-vapor puffs for idling vehicles at forty below; live rising plumes are also
+// animated by render.ts via HOSPITAL_LOT_EXHAUST.
+export const HOSPITAL_LOT_EXHAUST = LOT_VEHICLES.filter((v) => v.idling).map((v) => ({
+  at: [v.x - v.noseDir * (CAR_L / 2 + 0.16), 0.28, v.z + v.noseDir * 0.42] as const,
+  drift: [-v.noseDir * 0.55, 1.6, 0.08] as const,
+  scale: 0.95,
+}))
+
 const exhaustPlumeProps = (v: LotVehicle): readonly Prop[] => {
-  const tailX = v.x - v.noseDir * (CAR_L / 2 + 0.18)
+  const tailX = v.x - v.noseDir * (CAR_L / 2 + 0.1)
   const tailZ = v.z + v.noseDir * 0.42
   return [
-    { box: { x: tailX, z: tailZ, w: 0.36, d: 0.36 }, h: 0.7, y: 0.24, color: '#d4dce2', shape: 'cylinder', flat: true },
-    { box: { x: tailX - v.noseDir * 0.14, z: tailZ, w: 0.7, d: 0.7 }, h: 0.95, y: 0.94, color: '#dfe6ec', shape: 'cylinder', flat: true },
-    { box: { x: tailX - v.noseDir * 0.3, z: tailZ, w: 1.15, d: 1.15 }, h: 1.25, y: 1.89, color: '#e8eef2', shape: 'cylinder', flat: true },
+    // Clean steel exhaust tailpipe
+    {
+      box: { x: tailX, z: tailZ, w: 0.1, d: 0.1 },
+      h: 0.22,
+      y: 0.22,
+      color: '#5c6064',
+      shape: 'cylinder',
+      roughness: 0.55,
+      metalness: 0.25,
+      flat: true,
+      rot: [0, 0, 90],
+    },
+    // Subtle translucent exhaust vapor puffs (replacing opaque stacked cylinders)
+    {
+      box: { x: tailX - v.noseDir * 0.18, z: tailZ, w: 0.34, d: 0.34 },
+      h: 0.38,
+      y: 0.32,
+      color: '#dce4ea',
+      shape: 'cylinder',
+      roughness: 0.9,
+      opacity: 0.22,
+      flat: true,
+    },
+    {
+      box: { x: tailX - v.noseDir * 0.34, z: tailZ, w: 0.56, d: 0.56 },
+      h: 0.55,
+      y: 0.72,
+      color: '#e6edf2',
+      shape: 'cylinder',
+      roughness: 0.9,
+      opacity: 0.12,
+      flat: true,
+    },
   ]
 }
 

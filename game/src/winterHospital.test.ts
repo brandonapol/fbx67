@@ -263,8 +263,11 @@ test('forty-below parking lot has brick entrance, snowbanks, plugged-in 1950s-60
   // Every vehicle has a solid plug-in post and a flat cord; idling vehicles have rising non-solid flat exhaust plumes.
   assert.ok(lotPieces.blockHeaterPosts!.filter((p) => p.solid).length >= LOT_VEHICLES.length, 'a block-heater post for every parked vehicle')
   assert.ok(lotPieces.blockHeaterPosts!.filter((p) => p.flat).length >= LOT_VEHICLES.length, 'a plug-in cord for every parked vehicle')
-  assert.equal(lotPieces.exhaustPlumes!.length, idlingCount * 3, 'three rising plume tiers per idling vehicle')
+  assert.equal(lotPieces.exhaustPlumes!.length, idlingCount * 3, 'tailpipe plus two translucent vapor puffs per idling vehicle')
   assert.ok(lotPieces.exhaustPlumes!.every((p) => !p.solid && p.flat && p.shape === 'cylinder'), 'exhaust plumes are flat cylinders casting no shadows')
+  const vaporPuffs = lotPieces.exhaustPlumes!.filter((p) => p.opacity !== undefined)
+  assert.equal(vaporPuffs.length, idlingCount * 2, 'two subtle translucent vapor puffs per idling vehicle')
+  assert.ok(vaporPuffs.every((p) => (p.opacity ?? 1) < 0.35), 'exhaust vapor puffs stay subtly translucent')
   assert.ok(LOT_LAMPS.length >= 2, 'multiple pole lamps light the lot')
   assert.ok(
     spaces.hospitalLot.props.every((p) => [p.box.x, p.box.z, p.box.w, p.box.d, p.h].every((n) => Number.isFinite(n)) && p.box.w > 0 && p.box.d > 0 && p.h > 0),
