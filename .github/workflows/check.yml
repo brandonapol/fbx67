@@ -151,8 +151,7 @@ jobs:
     runs-on: ubuntu-latest
     # The smoke test walks the prologue's two legs downtown and rides the skiff under software rendering, several game
     # ticks a frame (main.ts, pace); its keyboard case fails past its own budget (KEYBOARD_BUDGET_S) inside this limit.
-    # The 30+ scene starts and rigged cast GLBs after the prologue push total runtime past 40 minutes.
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -189,6 +188,51 @@ jobs:
         with:
           name: prologue-frames-${{ github.run_number }}-${{ github.run_attempt }}
           path: game/smoke-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Scene starts across Acts 1-4 and probe-visited spaces run in parallel with Prologue smoke so both jobs finish well
+  # inside 45 minutes and failures distinguish Prologue play from scene starts (game/smoke/startsSmoke.test.ts).
+  smoke-starts:
+    name: Starts smoke
+    needs: [changes, check-game]
+    if: needs.changes.outputs.game == 'true' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: text-game/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            text-game/package-lock.json
+            game/package-lock.json
+      - name: Install
+        run: |
+          make setup/text
+          make setup/game
+      - name: Install Chromium
+        working-directory: game
+        run: npx playwright install --with-deps chromium
+      - name: Open scene starts in headless Chromium
+        env:
+          SMOKE_SHOTS: ${{ github.workspace }}/game/smoke-shots-starts
+          SMOKE_REPORT: ${{ github.workspace }}/game/smoke-report-starts
+          SMOKE_ARTIFACT: starts-frames-${{ github.run_number }}-${{ github.run_attempt }}
+        run: make test/game/smoke/starts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: starts-smoke-${{ github.run_number }}-${{ github.run_attempt }}
+          path: game/smoke-shots-starts/
+          retention-days: 14
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: starts-frames-${{ github.run_number }}-${{ github.run_attempt }}
+          path: game/smoke-report-starts/
           retention-days: 14
           if-no-files-found: ignore
 

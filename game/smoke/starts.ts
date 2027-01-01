@@ -1,4 +1,19 @@
 import type { SceneId } from '../../text-game/src/types.ts'
+import type { SpaceId } from '../src/levels.ts'
+import { spaces } from '../src/levels.ts'
+
+// Spaces budgeted by Prologue smoke (prologue.test.ts) vs Starts smoke (startsSmoke.test.ts): together they partition
+// every non-story space in levels.ts so neither job fails with "no frames recorded" for the other's spaces.
+export const prologuePlayed: readonly SpaceId[] = Object.values(spaces)
+  .filter((sp) => sp.act === 'Prologue')
+  .map((sp) => sp.id)
+
+export const startsPlayed: readonly SpaceId[] = Object.values(spaces)
+  .filter((sp) => sp.id !== 'story' && sp.act !== 'Prologue')
+  .map((sp) => sp.id)
+
+// Spaces with no ?path= start in `starts` that startsSmoke.test.ts visits directly via the probe.
+export const startsVisited: readonly SpaceId[] = ['eielson', 'hotelBar', 'cushman']
 
 // One engine start per act, and per Act 1 space past the line, from a text-build path. The smoke test opens each at /play/#path=…, records its perf
 // samples and captures frame `<scene>.png` from the probe pose named `pose`. A later act ticket adds its scene here.

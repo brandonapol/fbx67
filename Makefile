@@ -54,7 +54,7 @@ check/web: ## Typecheck web
 
 check/game: check/game/typecheck check/game/main test/game/unit build/game ## Typecheck, unit-test and build the engine build
 
-.PHONY: check/game/typecheck check/game/main test/game/unit test/game/smoke test/game/smoke/act1 test/game/smoke/act2 test/game/smoke/act3 test/game/smoke/act4
+.PHONY: check/game/typecheck check/game/main test/game/unit test/game/smoke test/game/smoke/starts test/game/smoke/act1 test/game/smoke/act2 test/game/smoke/act3 test/game/smoke/act4
 check/game/main: ## Fetch origin/main if missing (a shallow CI checkout): the notes ratchet's allowlist only shrinks against it
 	@git rev-parse -q --verify origin/main >/dev/null || git fetch -q --depth=1 origin +main:refs/remotes/origin/main
 
@@ -66,6 +66,9 @@ test/game/unit: ## Mission logic and story parity tests, and the notes ratchet (
 
 test/game/smoke: build/game ## Play the prologue in headless Chromium; compare frames, check docs/perf.md budgets
 	cd $(GAME) && npm run -s smoke
+
+test/game/smoke/starts: build/game ## Open every scene start and probe-visited space in headless Chromium; compare frames and budgets
+	cd $(GAME) && npm run -s smoke:starts
 
 test/game/smoke/act1: build/game ## Play Act 1 from its path to Act 2 in headless Chromium; compare its frames and budgets
 	cd $(GAME) && npm run -s smoke:act1
@@ -79,9 +82,12 @@ test/game/smoke/act3: build/game ## Play Act 3 from its start to Act 4 in headle
 test/game/smoke/act4: build/game ## Play Act 4 from its start to the end in headless Chromium; compare its frames
 	cd $(GAME) && npm run -s smoke:act4
 
-.PHONY: generate/baselines generate/baselines/act1 generate/baselines/act2 generate/baselines/act3 generate/baselines/act4
-generate/baselines: build/game generate/baselines/act1 generate/baselines/act2 generate/baselines/act3 generate/baselines/act4 ## Replay the smoke tests (prologue, Acts 1 to 4) and overwrite game/smoke/baselines with their frames
+.PHONY: generate/baselines generate/baselines/starts generate/baselines/act1 generate/baselines/act2 generate/baselines/act3 generate/baselines/act4
+generate/baselines: build/game generate/baselines/starts generate/baselines/act1 generate/baselines/act2 generate/baselines/act3 generate/baselines/act4 ## Replay the smoke tests (prologue, starts, Acts 1 to 4) and overwrite game/smoke/baselines with their frames
 	cd $(GAME) && SMOKE_BASELINES=update npm run -s smoke
+
+generate/baselines/starts: build/game ## Replay only the scene-start smoke test and overwrite its frames in game/smoke/baselines
+	cd $(GAME) && SMOKE_BASELINES=update npm run -s smoke:starts
 
 generate/baselines/act1: build/game ## Replay only the Act 1 smoke test and overwrite game/smoke/baselines/act1
 	cd $(GAME) && SMOKE_BASELINES=update npm run -s smoke:act1
