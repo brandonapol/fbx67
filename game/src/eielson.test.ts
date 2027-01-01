@@ -166,3 +166,10 @@ test('Eielson hangar wires corrugated-hangar-metal-albedo.webp onto hangar walls
     assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, 'respects roughness floor')
   }
 })
+
+test('Major Dekker at his desk wears the rigged dekker cast model with no gray-box look fields', () => {
+  const major = eielson.figures.find((f) => f.id === 'major')
+  assert.ok(major, 'major figure exists in eielson')
+  assert.equal(major.cast, 'dekker')
+  assert.deepEqual([major.coat, major.skin, major.hair], [undefined, undefined, undefined])
+})

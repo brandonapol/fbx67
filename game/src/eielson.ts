@@ -394,7 +394,7 @@ export const eielson: Space = {
   ground: color.ground,
   spawn: vec(barracks.x, barracks.z),
   props: pieces,
-  figures: [{ id: 'major', at: MAJOR_AT, facing: 0, coat: '#3a4a63', skin: '#dcae8c', hair: '#8e8a84', height: 1.8, activity: 'stand', when: (s) => beatSpot(s, MAJOR_SPOT.id) }],
+  figures: [{ id: 'major', cast: 'dekker', at: MAJOR_AT, facing: 0, height: 1.8, activity: 'stand', when: (s) => beatSpot(s, MAJOR_SPOT.id) }],
   spots: [LAB_SPOT, LUNCH_WAY_SPOT, LOCKUP_WAY_SPOT, DRAWERS, CROSS_CHECK_SPOT, PULL_ALL_SPOT, DESK_SPOT, DIAL_SPOT, PRY_SPOT, PAGE_SPOT, BACK_SPOT, MAJOR_SPOT],
 }
 

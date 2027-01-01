@@ -353,3 +353,24 @@ test('fuseEmber and riverDrift animate smoothly and hold steady under reduced mo
   assert.deepEqual(riverDrift(0.4, true), { u: 0, v: 0, ripple: 0 }, 'reduced motion holds breakup water still')
   assert.deepEqual(riverDrift(4.9, true), { u: 0, v: 0, ripple: 0 })
 })
+
+test('climax Eli and Major Dekker figures wear the rigged eli and dekker cast models with no gray-box look fields', () => {
+  const eliFigures = iceJam.figures.filter((f) => f.id.startsWith('eli_'))
+  const majorFigures = iceJam.figures.filter((f) => f.id.startsWith('major_'))
+  assert.deepEqual(
+    eliFigures.map((f) => f.id),
+    ['eli_boat', 'eli_jam', 'eli_aftermath'],
+  )
+  assert.deepEqual(
+    majorFigures.map((f) => f.id),
+    ['major_start', 'major_bank', 'major_seated'],
+  )
+  for (const f of eliFigures) {
+    assert.equal(f.cast, 'eli', `${f.id} wears eli cast model`)
+    assert.deepEqual([f.coat, f.skin, f.hair], [undefined, undefined, undefined], `${f.id} has no gray-box look`)
+  }
+  for (const f of majorFigures) {
+    assert.equal(f.cast, 'dekker', `${f.id} wears dekker cast model`)
+    assert.deepEqual([f.coat, f.skin, f.hair], [undefined, undefined, undefined], `${f.id} has no gray-box look`)
+  }
+})
