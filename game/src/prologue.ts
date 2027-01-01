@@ -288,7 +288,15 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
 export const beginCutscene = (g: Game, id: string, opts?: Readonly<{ t?: number; preview?: true }>): Game => {
   const spec = getCutscene(id)
   const base = g.space === spec.space ? g : enter(g, spec.space)
-  return { ...base, panel: undefined, holding: undefined, vel: zero, staged: undefined, cutscene: startCutscene(id, opts) }
+  return {
+    ...base,
+    ...(spec.id === 'a3_crash_come_to' ? { crash: undefined } : {}),
+    panel: undefined,
+    holding: undefined,
+    vel: zero,
+    staged: undefined,
+    cutscene: startCutscene(id, opts),
+  }
 }
 
 export const handoffCutscene = (g: Game): Game => {

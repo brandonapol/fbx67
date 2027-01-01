@@ -138,6 +138,18 @@ describe('Act 2 CutsceneSpecs — structural invariants', () => {
       assert.equal(endFrame.done, true)
     }
   })
+
+  test('a2_chiefs_meeting frames Eli and Lucy from the front on their own lines', () => {
+    const eliShot = evaluateCutscene(a2ChiefsMeeting, 4.5).shot
+    // Eli stands at (-0.3, -0.8) facing north (-z); camera must be north of him so we see his front.
+    assert.ok(eliShot.eye[2] < -0.8, `Shot 2 camera z=${eliShot.eye[2]} behind Eli's back`)
+    assert.ok(Math.hypot(eliShot.at[0] - -0.3, eliShot.at[2] - -0.8) < 0.5, 'Shot 2 must aim at Eli')
+
+    const lucyShot = evaluateCutscene(a2ChiefsMeeting, 8.0).shot
+    // Lucy stands at (-1.3, 4.8) facing north (-z); camera must be north of her and aimed at her, not Ashby (2.7, 3.4).
+    assert.ok(lucyShot.eye[2] < 4.8, `Shot 3 camera z=${lucyShot.eye[2]} behind Lucy`)
+    assert.ok(Math.hypot(lucyShot.at[0] - -1.3, lucyShot.at[2] - 4.8) < 0.5, 'Shot 3 must aim at Lucy, not Ashby')
+  })
 })
 
 describe('Act 2 integration — cutscenes & diegetic actions match text-game canon', () => {

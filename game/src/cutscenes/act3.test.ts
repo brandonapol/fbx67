@@ -39,10 +39,12 @@ import {
   a3WrongSpotMarker,
   a3WrongSpotStove,
 } from './act3.ts'
-import { available, interact, press, skipActiveCutscene, still, tick } from '../prologue.ts'
+import { available, beginCutscene, interact, press, shows, skipActiveCutscene, still, tick } from '../prologue.ts'
 import { startFrom } from '../start.ts'
 import { spaces } from '../levels.ts'
 import { heightAt } from '../skiing.ts'
+import { ELI_WARD_AT } from '../winterHospital.ts'
+import { OFFICER_AT as CABIN_OFFICER_AT } from '../huntingCabin.ts'
 import { ACT3_PATH } from '../../smoke/act3Plan.ts'
 import { starts } from '../../smoke/starts.ts'
 import { angleTo, vec } from '../world.ts'
@@ -158,6 +160,37 @@ describe('Act 3 CutsceneSpecs — structural invariants', () => {
       a3WalkBarracks, a3TurnPost,
     ]
     assert.equal(named.length, ACT3_CUTSCENES.length)
+  })
+
+  test('a3_crash_come_to keeps the crashed fuselage visible in both live play and preview', () => {
+    assert.equal(evaluateCutscene(a3CrashComeTo, 0).props.wrecked, true)
+    assert.equal(evaluateCutscene(a3CrashComeTo, a3CrashComeTo.duration).props.wrecked, true)
+    const glidingState = startFrom(`#path=${pathTo('a3_crash').join(',')}`, '')
+    assert.equal(typeof glidingState.crash, 'number')
+    const preview = beginCutscene(glidingState, a3CrashComeTo.id, { t: 0, preview: true })
+    assert.equal(preview.crash, undefined)
+    assert.equal(shows(preview, 'wrecked'), true)
+  })
+
+  test('a3_home_* and a3_curly_* sightlines stay clear of Wade', () => {
+    const distToSeg = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
+      const dx = bx - ax
+      const dz = bz - az
+      const u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)))
+      return Math.hypot(px - (ax + dx * u), pz - (az + dz * u))
+    }
+    const wardStand = vec(ELI_WARD_AT.x - 0.6, ELI_WARD_AT.z + 1.1)
+    for (const spec of [a3HomeLeaked, a3HomeClean]) {
+      for (let t = 0; t <= spec.duration; t += 0.5) {
+        const { eye } = evaluateCutscene(spec, t).shot
+        assert.ok(distToSeg(wardStand.x, wardStand.z, eye[0], eye[2], ELI_WARD_AT.x, ELI_WARD_AT.z) >= 0.6, `${spec.id} @ t=${t}: Wade blocks Eli`)
+      }
+    }
+    const cabinStand = vec(0.2, 1.0)
+    for (const spec of [a3CurlyWarn, a3CurlyConfront, a3CurlyIgnore]) {
+      const { eye } = evaluateCutscene(spec, 0).shot
+      assert.ok(distToSeg(cabinStand.x, cabinStand.z, eye[0], eye[2], CABIN_OFFICER_AT.x, CABIN_OFFICER_AT.z) >= 0.6, `${spec.id}: Wade blocks Officer`)
+    }
   })
 })
 

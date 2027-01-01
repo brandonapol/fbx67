@@ -11,6 +11,7 @@ import { DT, back, downstairs, hold, holdWhenSafe, leaveBar, rideOut, routes, ta
 import { spaces } from '../levels.ts'
 import { faceSeen, manAt } from '../skiff.ts'
 import { legs } from '../downtown.ts'
+import { SPRUCE_IN_CAMP, WILLOWS } from '../campGround.ts'
 
 const VALID_CLIPS = new Set<string>(clipIds)
 const CEILING_MAX = 2.7
@@ -95,6 +96,20 @@ describe('Prologue CutsceneSpecs — structural invariants', () => {
     for (let t = 0; t <= pEndPorch.duration; t += 0.25) {
       const f = evaluateCutscene(pEndPorch, t)
       assert.equal(faceSeen(f.shot.eye, man), false, `faceSeen at t=${t}: eye=${f.shot.eye.join(',')}`)
+    }
+  })
+
+  test('p_camp_arrival camera stays clear of willow thickets and camp spruce across its duration', () => {
+    for (let t = 0; t <= pCampArrival.duration; t += 0.25) {
+      const { eye } = evaluateCutscene(pCampArrival, t).shot
+      for (const w of WILLOWS) {
+        const dx = Math.max(0, Math.abs(eye[0] - w.x) - w.w / 2)
+        const dz = Math.max(0, Math.abs(eye[2] - w.z) - w.d / 2)
+        assert.ok(Math.hypot(dx, dz) >= 0.8, `p_camp_arrival @ t=${t}: eye ${eye.join(',')} too close to willow at (${w.x},${w.z})`)
+      }
+      for (const s of SPRUCE_IN_CAMP) {
+        assert.ok(Math.hypot(eye[0] - s.x, eye[2] - s.z) >= 1.2, `p_camp_arrival @ t=${t}: eye ${eye.join(',')} too close to spruce at (${s.x},${s.z})`)
+      }
     }
   })
 })

@@ -299,26 +299,29 @@ export const a2HotelPieces: CutsceneSpec = {
   },
 }
 
-// 8. The Chiefs meeting (a2_chiefs in hall): Elder from Nenana, Eli speaking, Ashby in the back row.
+// 8. The Chiefs meeting (a2_chiefs in hall): Elder from Nenana, Eli speaking, Lucy at the back wall.
 export const a2ChiefsMeeting: CutsceneSpec = {
   id: 'a2_chiefs_meeting',
   space: 'hall',
   duration: 10.8,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [-3.2, 1.95, 4.0], at: [0.4, 1.35, -3.6] }, fov: 38 },
-    { at: 3.8, shot: { eye: [-2.2, 1.62, 1.2], at: [-0.3, 1.48, -0.8] }, fov: 35, ease: 'cut' },
-    { at: 7.4, shot: { eye: [0.4, 1.65, 4.2], at: [2.7, 1.5, 3.4] }, fov: 35, ease: 'cut' },
+    { at: 0, shot: { eye: [-3.0, 1.9, 3.8], at: [0.4, 1.4, -3.6] }, fov: 38 },
+    { at: 3.8, shot: { eye: [-1.8, 1.62, -2.8], at: [-0.3, 1.48, -0.8] }, fov: 35, ease: 'cut' },
+    { at: 7.4, shot: { eye: [-1.8, 1.58, 2.5], at: [-1.3, 1.48, 4.8] }, fov: 35, ease: 'cut' },
   ],
   actors: [
     { at: 0, actor: 'player', pos: HALL_SPAWN, facing: Math.PI, clip: 'idle', lookAt: 'elder' },
     { at: 3.8, actor: 'player', pos: HALL_SPAWN, facing: Math.PI, clip: 'idle', lookAt: 'eli' },
+    { at: 7.4, actor: 'player', pos: HALL_SPAWN, facing: Math.PI, clip: 'idle', lookAt: 'lucy' },
     { at: 0, actor: 'elder', pos: vec(0.6, -3.6), facing: 0, clip: 'talk' },
     { at: 3.6, actor: 'elder', pos: vec(0.6, -3.6), facing: 0, clip: 'idle', lookAt: 'eli' },
     { at: 0, actor: 'eli', pos: vec(-0.3, -0.8), facing: Math.PI, clip: 'idle', lookAt: 'elder' },
     { at: 3.8, actor: 'eli', pos: vec(-0.3, -0.8), facing: Math.PI, clip: 'talk' },
     { at: 7.2, actor: 'eli', pos: vec(-0.3, -0.8), facing: Math.PI, clip: 'idle' },
     { at: 0, actor: 'lucy', pos: vec(-1.3, 4.8), facing: Math.PI, clip: 'idle', lookAt: 'eli' },
+    { at: 7.4, actor: 'lucy', pos: vec(-1.3, 4.8), facing: Math.PI, clip: 'talk', lookAt: 'player' },
+    { at: 10.4, actor: 'lucy', pos: vec(-1.3, 4.8), facing: Math.PI, clip: 'idle', lookAt: 'eli' },
     { at: 0, actor: 'ashby', pos: vec(2.7, 3.4), facing: -2.4, clip: 'idle', lookAt: 'player' },
   ],
   lines: [

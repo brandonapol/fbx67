@@ -23,6 +23,7 @@ import { DT, jailTalk, officeReach, wait, walk } from '../drive.ts'
 import { spaces } from '../levels.ts'
 import { FLAP_AT, JOAN_AT } from '../hospital.ts'
 import { STAND_UP_SPOT, STAY_SEATED_SPOT } from '../barfight.ts'
+import { LINE_SPAWN, SERGEANT_AT, WOMAN_AT } from '../searchEli.ts'
 import { angleTo } from '../world.ts'
 
 const VALID_CLIPS = new Set<string>(clipIds)
@@ -107,6 +108,22 @@ describe('Act 1 CutsceneSpecs — structural invariants', () => {
       const endFrame = evaluateCutscene(spec, spec.duration)
       assert.equal(endFrame.done, true)
     }
+  })
+
+  test('a1_flood_plea sightlines stay clear of Wade and hold on the woman before cutting to the sergeant', () => {
+    const distToSeg = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
+      const dx = bx - ax
+      const dz = bz - az
+      const u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)))
+      return Math.hypot(px - (ax + dx * u), pz - (az + dz * u))
+    }
+    for (let t = 0; t < 7.2; t += 0.25) {
+      const { eye, at } = evaluateCutscene(a1FloodPlea, t).shot
+      assert.ok(distToSeg(LINE_SPAWN.x, LINE_SPAWN.z, eye[0], eye[2], WOMAN_AT.x, WOMAN_AT.z) >= 0.45, `Wade blocks woman at t=${t}`)
+      assert.ok(Math.hypot(at[0] - WOMAN_AT.x, at[2] - WOMAN_AT.z) < 1.2, `camera drifted off woman/Wade at t=${t}`)
+    }
+    const sgt = evaluateCutscene(a1FloodPlea, 7.5).shot
+    assert.ok(Math.hypot(sgt.at[0] - SERGEANT_AT.x, sgt.at[2] - SERGEANT_AT.z) < 0.5, 'Shot 3 must frame the sergeant')
   })
 })
 

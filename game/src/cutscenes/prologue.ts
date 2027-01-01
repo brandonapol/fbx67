@@ -390,8 +390,8 @@ export const pCampArrival: CutsceneSpec = {
   duration: 6.9,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [-3.5, 2.2, 3.6], at: [-6.6, 1.3, 3.2] }, fov: 38 },
-    { at: 3.4, shot: { eye: [-4.5, 2.8, 0.8], at: [5.5, 1.3, -2.2] }, fov: 40, ease: 'smooth' },
+    { at: 0, shot: { eye: [-3.8, 1.9, 3.8], at: [-6.4, 1.4, 5.4] }, fov: 38 },
+    { at: 3.4, shot: { eye: [-5.2, 2.5, 1.6], at: [5.5, 1.3, -2.2] }, fov: 40, ease: 'cut' },
   ],
   actors: [
     { at: 0, actor: 'player', pos: CAMP_SPAWN, facing: CAMP_SPAWN_FACING, clip: 'idle', lookAt: 'curly' },
