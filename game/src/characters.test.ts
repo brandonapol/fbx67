@@ -4,7 +4,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import * as pc from 'playcanvas'
 import type { CastId, ClipId, RigId } from './cast.ts'
 import { castIds, clipIds, clipUrl, coreCastIds, modelUrl, rigIds, winterRigs } from './cast.ts'
-import { blendTime, crossfade } from './characters.ts'
+import type { LoadedRig } from './characters.ts'
+import { blendTime, crossfade, loadCast } from './characters.ts'
 import type { AnimLike } from './probe.ts'
 import { freezeAnims } from './probe.ts'
 
@@ -51,12 +52,14 @@ const joints = (rig: RigId): readonly string[] => {
   return (g.skins ?? []).flatMap((s) => s.joints.map((j) => g.nodes[j].name)).sort()
 }
 
+const coreJoints = (rig: RigId): readonly string[] => joints(rig).filter((j) => !/_end$/i.test(j))
+
 // So the shared clips, and anything hung on a bone (Wade's sling, #220), work the same whichever clothes are on.
-test('a winter rig has the same skeleton as its summer one, and every clip moves only bones it has', () => {
+test('a winter rig shares its summer skeleton (ignoring terminal *_end leaf bones), and every clip moves only bones it has', () => {
   ;(Object.entries(winterRigs) as [CastId, RigId][]).forEach(([who, rig]) => {
     const bones = joints(rig)
     assert.ok(bones.length > 0, rig)
-    assert.deepEqual(bones, joints(who), rig)
+    assert.deepEqual(coreJoints(rig), coreJoints(who), rig)
     clipIds.forEach((clip) => {
       const g = gltf(clipUrl('/', rig, clip))
       const moved = (g.animations ?? []).flatMap((a) => a.channels.map((c) => g.nodes[c.target.node].name))
@@ -151,4 +154,89 @@ test('reduced motion and a first clip are in their pose on the next frame', (t) 
   assert.ok(Math.abs(step(0.001) - 1) < 1e-6)
   crossfade(anim, 'walk', 'idle', 1, true)
   assert.ok(Math.abs(step(0.001)) < 1e-6)
+})
+
+test('evictUnusedRigs unloads non-active rigs, preserves kept/mounted/in-flight rigs, and reloads evicted rigs cleanly', async (t) => {
+  const canvas = { id: 'evict', width: 1, height: 1, addEventListener: () => {}, removeEventListener: () => {} } as unknown as HTMLCanvasElement
+  const app = new pc.AppBase(canvas)
+  const options = new pc.AppOptions()
+  options.graphicsDevice = new pc.NullGraphicsDevice(canvas)
+  options.componentSystems = [pc.AnimComponentSystem]
+  app.init(options)
+  t.after(() => app.destroy())
+
+  const loadCounts = new Map<RigId, number>()
+  const destroyedRigs: RigId[] = []
+  const assetsByRig = new Map<RigId, readonly pc.Asset[]>()
+  const deferred = new Map<RigId, () => void>()
+
+  const makeAsset = (name: string, rig: RigId, onDestroy?: () => void): pc.Asset => {
+    const asset = new pc.Asset(name, 'container', { url: name })
+    asset.loaded = true
+    asset.resource = {
+      instantiateRenderEntity: () => new pc.Entity(`${rig}-body`),
+      destroy: () => onDestroy?.(),
+    } as unknown as pc.ContainerResource
+    app.assets.add(asset)
+    return asset
+  }
+
+  const fakeLoader = async (_app: pc.AppBase, _base: string, rig: RigId): Promise<LoadedRig> => {
+    if (rig === 'barnette') {
+      await new Promise<void>((resolve) => {
+        deferred.set(rig, resolve)
+      })
+    }
+    loadCounts.set(rig, (loadCounts.get(rig) ?? 0) + 1)
+    const model = makeAsset(modelUrl('/', rig), rig, () => destroyedRigs.push(rig))
+    const clipAsset = makeAsset(clipUrl('/', rig, 'idle'), rig)
+    assetsByRig.set(rig, [model, clipAsset])
+    return { model, clipAssets: [clipAsset], clips: new Map() }
+  }
+
+  const cast = await loadCast(app, '/', 'winter', fakeLoader)
+  // Winter startup preloaded coreCastIds (4) + winterRigs (4) = 8 rigs.
+  assert.equal(loadCounts.get('wadeWinter'), 1)
+  assert.equal(loadCounts.get('lucyWinter'), 1)
+  assert.equal(loadCounts.get('owen'), 1)
+
+  // Mount eliWinter and start an in-flight load for barnette.
+  const mountedEli = cast.spawn('eliWinter')
+  const pendingBarnette = cast.spawn('barnette')
+
+  // Transition to a space that only needs wadeWinter: owen/curly/wade/hank/curlyWinter/lucyWinter must be evicted,
+  // while wadeWinter (kept), eliWinter (mounted), and barnette (in-flight) are preserved.
+  cast.evictUnusedRigs(new Set<RigId>(['wadeWinter']))
+
+  for (const evicted of ['owen', 'curly', 'wade', 'hank', 'curlyWinter', 'lucyWinter'] as const) {
+    assert.ok(destroyedRigs.includes(evicted), `${evicted} container resource destroyed`)
+    assetsByRig.get(evicted)!.forEach((a) => {
+      assert.equal(app.assets.get(a.id), undefined, `${evicted} asset removed from registry`)
+      assert.equal(a.loaded, false, `${evicted} asset unloaded`)
+    })
+  }
+  assert.ok(!destroyedRigs.includes('wadeWinter'), 'kept rig preserved')
+  assert.ok(!destroyedRigs.includes('eliWinter'), 'mounted rig preserved')
+  assetsByRig.get('wadeWinter')!.forEach((a) => assert.equal(app.assets.get(a.id), a))
+  assetsByRig.get('eliWinter')!.forEach((a) => assert.equal(app.assets.get(a.id), a))
+
+  // Resolve in-flight barnette; it attaches cleanly and is mounted.
+  deferred.get('barnette')!()
+  await cast.ready()
+  assert.equal(pendingBarnette.children.length, 1)
+
+  // Unmounting eliWinter allows the next eviction to free it.
+  mountedEli.destroy()
+  cast.evictUnusedRigs(new Set<RigId>(['wadeWinter']))
+  assert.ok(destroyedRigs.includes('eliWinter'), 'unmounted rig evicted after destroy')
+  assert.ok(!destroyedRigs.includes('barnette'), 'still-mounted barnette preserved')
+  pendingBarnette.destroy()
+
+  // Evicted winter rigs are still selected by worn() and reload cleanly when spawned again.
+  assert.equal(cast.worn('lucy', 'winter'), 'lucyWinter')
+  const reloadedLucy = cast.spawn('lucyWinter')
+  await cast.ready()
+  assert.equal(loadCounts.get('lucyWinter'), 2)
+  assert.equal(reloadedLucy.children.length, 1)
+  reloadedLucy.destroy()
 })

@@ -91,6 +91,27 @@
       "image": "49c0516c-88a3-4ae4-9954-aa723b29899d",
       "job": "c4e6707a-7e48-4e3c-95b7-30c23f1a43a1",
       "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261231_014135_c4e6707a-7e48-4e3c-95b7-30c23f1a43a1.glb"
+    },
+    "lucyWinter": {
+      "name": "Lucy (winter parka)",
+      "heightMeters": 1.66,
+      "image": "db080fdd-1633-4ebe-b01c-9b334ece9d3d",
+      "job": "edd0d46c-605c-468e-93da-7d57eb2789e8",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261230_233035_edd0d46c-605c-468e-93da-7d57eb2789e8.glb"
+    },
+    "eliWinter": {
+      "name": "Eli (winter parka)",
+      "heightMeters": 1.8,
+      "image": "e846dead-ad51-4ff4-9547-526d716af785",
+      "job": "3caec149-a1ce-480b-8cbe-b89fae634cc6",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261230_233011_3caec149-a1ce-480b-8cbe-b89fae634cc6.glb"
+    },
+    "curlyWinter": {
+      "name": "Curly Boone (winter parka)",
+      "heightMeters": 1.78,
+      "image": "d8f732fa-05ee-4e17-85b4-33f1cf62c8a7",
+      "job": "25169954-00ea-43ed-969a-97678baf8ac8",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261230_233011_25169954-00ea-43ed-969a-97678baf8ac8.glb"
     }
   },
   "clips": {
