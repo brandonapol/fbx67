@@ -72,6 +72,7 @@ import { beamBoxes, ceilingVisible, ceilingsFor, pitchedMeshData } from './ceili
 import { WATER_TEX_SIZE, generateRippleNormalData, generateWaterRoughnessData, isFloodwaterProp, waterFlowOffset, waterSurfaceSpec, waterTileCount } from './waterSurface.ts'
 import { snowLoadFor } from './snowLoad.ts'
 import { carAt, figureAt } from './rashNight.ts'
+import { evaluateCutscene, getCutscene, headYawDeg } from './cutscene.ts'
 
 const FAR_CLIP = 200
 
@@ -1297,6 +1298,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     paintNext()
     const b: Built = rebuild ? build(g, t) : { ...here, time: t, gold, spent }
     state.built = b
+    const cutsceneFrame = g.cutscene ? evaluateCutscene(getCutscene(g.cutscene.id), g.cutscene.t, { reduced }) : undefined
     // The clothes start loading as the story turns cold, over the panels before the first cold space.
     cast.dress(storySeason(g.story))
     const player = playerFor(playerBody(g).cast, t.season)
@@ -1470,8 +1472,55 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       }
     }
     b.toggles.forEach(([e, w]) => {
-      e.enabled = shows(g, w)
+      e.enabled =
+        cutsceneFrame && w !== undefined && Object.prototype.hasOwnProperty.call(cutsceneFrame.props, w)
+          ? cutsceneFrame.props[w]!
+          : shows(g, w)
     })
+    if (cutsceneFrame) {
+      for (const [propId, visible] of Object.entries(cutsceneFrame.props)) {
+        const entity = b.root.findByName(propId)
+        if (entity) entity.enabled = visible
+      }
+      const figureMeta = new Map(spaces[g.space].figures.map((f) => [f.id, f] as const))
+      for (const ap of cutsceneFrame.actors) {
+        const target =
+          ap.lookAt ??
+          (ap.lookAtActor !== undefined
+            ? (() => {
+                const te = ap.lookAtActor === 'player' ? player : b.figures.get(ap.lookAtActor)
+                if (!te) return undefined
+                const tp = te.getPosition()
+                return [tp.x, tp.y + 1.6, tp.z] as const
+              })()
+            : undefined)
+        const applyHeadLook = (entity: pc.Entity): void => {
+          if (!target) return
+          const head = entity.findByName('Head')
+          if (!head) return
+          head.rotateLocal(0, headYawDeg(ap.pos, ap.facing, target), 0)
+        }
+        const y = ap.y ?? standAt(space, ap.pos)
+        if (ap.actor === 'player') {
+          if (player) {
+            player.enabled = true
+            player.setLocalPosition(ap.pos.x, y, ap.pos.z)
+            player.setLocalEulerAngles(0, (ap.facing * 180) / Math.PI, 0)
+            cast.play(player, ap.clip, playbackRate(ap.clip, ap.speed))
+            applyHeadLook(player)
+          }
+          continue
+        }
+        const fe = b.figures.get(ap.actor)
+        if (!fe) continue
+        fe.enabled = true
+        fe.setLocalPosition(ap.pos.x, y, ap.pos.z)
+        fe.setLocalEulerAngles(0, (ap.facing * 180) / Math.PI, 0)
+        settle(fe, ap.activity === 'sit' || ap.activity === 'sitDrink' || ap.clip === 'sit' || ap.clip === 'sitDrink')
+        if (figureMeta.get(ap.actor)?.cast !== undefined) cast.play(fe, ap.clip, playbackRate(ap.clip, ap.speed))
+        applyHeadLook(fe)
+      }
+    }
     if (b.rain && !reduced) {
       for (let i = 0; i < b.rain.drops.length; i++) b.rain.drops[i] = stepRainDrop(b.rain.drops[i]!, dt, false)
       writeRain(b.rain, rainMat, rainQuat, rainScale, rainPos)
@@ -1510,9 +1559,13 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
         }
       })
     }
-    // A held shot wins; then a close-up the player is leaning in for (the knot at the cabin, the line match, the page
-    // in the sign-out book, a wreck clue, or Wade's arm at the wreck); then the follow camera.
-    const shot = state.held ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space) ?? lineMatchShot(g.look, g.space) ?? pageShot(g.records, g.pos) ?? wreckShot(g.look, g.space) ?? armShot(g.arm)
+    // A held shot wins; then an active cutscene shot; then a close-up the player is leaning in for (the knot at the
+    // cabin, the line match, the page in the sign-out book, a wreck clue, or Wade's arm at the wreck); then the follow camera.
+    const shot = state.held ?? cutsceneFrame?.shot ?? closeUp(g.look, g.space) ?? tieShot(g.look, g.space) ?? lineMatchShot(g.look, g.space) ?? pageShot(g.records, g.pos) ?? wreckShot(g.look, g.space) ?? armShot(g.arm)
+    if (camera.camera) {
+      const targetFov = !state.held && cutsceneFrame ? cutsceneFrame.fov : FOV
+      if (camera.camera.fov !== targetFov) camera.camera.fov = targetFov
+    }
     if (shot) place(shot)
     else {
       camera.setPosition(cam.eye[0], cam.eye[1], cam.eye[2])

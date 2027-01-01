@@ -25,10 +25,10 @@ export const runs = (s: Screen): boolean => s === 'play'
 // Esc from each screen: back one step, and from the pause menu back to the game. The title stays put.
 export const back = (s: Screen): Screen => (s === 'title' ? 'title' : s === 'journal' || s === 'map' ? 'pause' : 'play')
 
-// The first screen: a link that names a path, or the test harness, starts in the game; anything else on the title.
+// The first screen: a link that names a path, a cutscene preview, or the test harness, starts in the game; anything else on the title.
 export const firstScreen = (hash: string, search: string): Screen => {
   const q = new URLSearchParams(search)
-  return q.get('test') === '1' || q.has('from') || /^#path=/.test(hash) ? 'play' : 'title'
+  return q.get('test') === '1' || q.has('from') || q.has('cutscene') || /^#path=/.test(hash) ? 'play' : 'title'
 }
 
 // --- The objective line: goal(state), shown when the scene's goal changes and on demand, then fades.

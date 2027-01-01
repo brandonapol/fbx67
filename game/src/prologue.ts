@@ -87,6 +87,8 @@ import { INDOOR_PACE, JOG_SPEED, WALK_SPEED, clipFor, playbackRate } from './cas
 import { bodyFor } from './pov.ts'
 import type { FollowOptions } from './camera.ts'
 import { FLOOR as CAMERA_FLOOR, PITCH_MAX, PITCH_MIN } from './camera.ts'
+import type { CutsceneState } from './cutscene.ts'
+import { getCutscene, isCutsceneDone, skipCutscene, startCutscene, stepCutscene } from './cutscene.ts'
 
 export { ROUND_TIME } from './levels.ts'
 export { HIDE_TIME } from './camp.ts'
@@ -189,6 +191,8 @@ export type Game = Readonly<{
   rashNight?: RashNight
   // Curly's fight to the cruiser at the hunting cabin on the confront path (huntingCabin.ts, #224).
   scuffle?: Scuffle
+  // Active staged cutscene playback (cutscene.ts): overrides camera, actor marks, and non-modal captions until handoff.
+  cutscene?: CutsceneState
 }>
 
 // The fight's verbs, pressed this frame (fightControls.ts); only the barfight reads them.
@@ -271,7 +275,36 @@ const enter = (g: Game, space: SpaceId, pos: Vec = spaces[space].spawn, facing: 
   arm: undefined,
   rashNight: undefined,
   scuffle: undefined,
+  cutscene: undefined,
 })
+
+export const beginCutscene = (g: Game, id: string, opts?: Readonly<{ t?: number; preview?: true }>): Game => {
+  const spec = getCutscene(id)
+  const base = g.space === spec.space ? g : enter(g, spec.space)
+  return { ...base, panel: undefined, holding: undefined, vel: zero, cutscene: startCutscene(id, opts) }
+}
+
+export const handoffCutscene = (g: Game): Game => {
+  if (!g.cutscene) return g
+  const spec = getCutscene(g.cutscene.id)
+  const handed: Game = {
+    ...g,
+    pos: spec.handoff.playerPos,
+    facing: spec.handoff.playerFacing,
+    view: spec.handoff.playerFacing,
+    vel: zero,
+    cutscene: undefined,
+  }
+  const note = spec.handoff.note
+  if (note && menu(handed.story).options.some((o) => o.note === note)) return press(handed, `note:${note}`)
+  return handed
+}
+
+export const skipActiveCutscene = (g: Game): Game => {
+  if (!g.cutscene) return g
+  const next = skipCutscene(g.cutscene)
+  return isCutsceneDone(next) ? handoffCutscene({ ...g, cutscene: next }) : g
+}
 
 export const start = (): Game => ({
   story: initialState,
@@ -309,7 +342,7 @@ const doorOpen = (g: Game, id: string): boolean => doors.some((d) => d.id === id
 const talked = (g: Game): boolean => g.story.scene.startsWith('p_talk_')
 
 export const available = (g: Game): readonly Interactable[] =>
-  flying(g.flight) || crashing(g.crash) || g.brawl || g.scuffle ? [] : g.space === 'igloo' || g.space === 'rashBarracks' || g.space === 'cushman' ? (rashHeld(g.rashNight) ? [] : rashSpots(g.rashNight)) : spaces[g.space].spots.filter((i) => {
+  g.cutscene || flying(g.flight) || crashing(g.crash) || g.brawl || g.scuffle ? [] : g.space === 'igloo' || g.space === 'rashBarracks' || g.space === 'cushman' ? (rashHeld(g.rashNight) ? [] : rashSpots(g.rashNight)) : spaces[g.space].spots.filter((i) => {
     if (g.space === 'bar') return i.id === 'door' ? talked(g) : i.id === 'hank' ? g.story.scene === 'p_bar' : true
     if (g.space === 'camp') return i.id === 'plane' ? g.hidden !== undefined : g.hidden === undefined
     if (g.space === 'flood') return g.story.scene === 'p_end'
@@ -345,7 +378,7 @@ export const available = (g: Game): readonly Interactable[] =>
 
 // In the air the one thing to do is skip to the camp.
 export const focus = (g: Game): Interactable | undefined =>
-  g.panel ? undefined : flying(g.flight) ? skipSpot(g.pos) : crashing(g.crash) ? skipCrash(g.pos) : playing(g.arm) ? skipArm(g.arm) : g.space === 'highway' && staged(g.story, g.stop) ? skipAt(g.pos) : pick(g.pos, g.view, g.facing, available(g))
+  g.panel || g.cutscene ? undefined : flying(g.flight) ? skipSpot(g.pos) : crashing(g.crash) ? skipCrash(g.pos) : playing(g.arm) ? skipArm(g.arm) : g.space === 'highway' && staged(g.story, g.stop) ? skipAt(g.pos) : pick(g.pos, g.view, g.facing, available(g))
 
 export const label = (g: Game, i: Interactable): string =>
   g.space === 'huntingCabin' && i.id === CABIN_SPOT.id
@@ -1339,6 +1372,11 @@ const slumber = (g: Game, dt: number): Game => {
 
 export const tick = (g: Game, input: Input, dt: number): Game => {
   const t = g.t + dt
+  if (g.cutscene) {
+    if (g.cutscene.preview) return { ...g, vel: zero }
+    const next = stepCutscene(g.cutscene, dt)
+    return isCutsceneDone(next) ? handoffCutscene({ ...g, cutscene: next, t }) : { ...g, cutscene: next, vel: zero, t }
+  }
   if (g.sleeping !== undefined) return slumber({ ...g, t }, dt)
   if (g.home?.writing) return pen({ ...g, vel: zero, t }, g.home, dt)
   if (typing(g)) return typed({ ...g, vel: zero, t }, (g.typed ?? 0) + TYPE_RATE * dt)

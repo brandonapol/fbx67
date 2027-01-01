@@ -55,6 +55,68 @@ body {
   pointer-events: none;
 }
 
+/* Non-modal bottom-third subtitle/caption bar during staged cutscenes (cutscene.ts, main.ts). */
+#cutscene-caption {
+  position: fixed;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  max-width: min(640px, calc(100% - 32px));
+  padding: 12px 18px;
+  background: rgba(20, 18, 16, 0.84);
+  border: 1px solid rgba(217, 199, 164, 0.35);
+  border-radius: 6px;
+  box-shadow: 0 4px 18px var(--shadow);
+  color: #f4f0e4;
+  text-align: center;
+  pointer-events: none;
+}
+
+#cutscene-caption .caption-speaker {
+  display: block;
+  margin-bottom: 4px;
+  color: #e8c46a;
+  font-size: 13px;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+}
+
+#cutscene-caption .caption-text {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+#cutscene-caption .caption-skip {
+  display: block;
+  margin-top: 6px;
+  font: 12px/1.2 system-ui, sans-serif;
+  color: rgba(244, 240, 228, 0.65);
+  letter-spacing: 0.02em;
+}
+
+body[data-text='large'] #cutscene-caption .caption-text {
+  font-size: 21px;
+}
+
+body[data-text='large'] #cutscene-caption .caption-speaker {
+  font-size: 15px;
+}
+
+#cutscene-caption[data-contrast='true'] {
+  background: #000;
+  border: 2px solid #fff;
+  color: #fff;
+}
+
+#cutscene-caption[data-contrast='true'] .caption-speaker {
+  color: #fff;
+}
+
+#cutscene-caption[data-contrast='true'] .caption-skip {
+  color: rgba(255, 255, 255, 0.85);
+}
+
 #help {
   position: fixed;
   bottom: 16px;

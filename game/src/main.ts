@@ -1,7 +1,8 @@
 import './style.css'
 import type { Game, Input } from './prologue.ts'
 import { LETTER_TITLE, WARM_HANDS, WARM_PROMPT } from './owensCamp.ts'
-import { CIGARETTE, READ_LETTER, cameraOptions, canLight, canRead, canWarmHands, focus, footY, handedOff, heldBehind, interact, isIndoors, label, panelText, playerBody, press, start, tick, textBuildHash, topSpeed } from './prologue.ts'
+import { CIGARETTE, READ_LETTER, beginCutscene, cameraOptions, canLight, canRead, canWarmHands, focus, footY, handedOff, handoffCutscene, heldBehind, interact, isIndoors, label, panelText, playerBody, press, skipActiveCutscene, start, tick, textBuildHash, topSpeed } from './prologue.ts'
+import { cutsceneFade, evaluateCutscene, getCutscene, listCutscenes } from './cutscene.ts'
 import { fade } from './skiff.ts'
 import { sweepFade } from './hazards.ts'
 import { flightFade } from './flight.ts'
@@ -10,7 +11,7 @@ import { armFade } from './brokenArm.ts'
 import { sleepCard, sleepFade } from './boardingHouseSleep.ts'
 import { mapSheet, mapsPanel } from './room.ts'
 import { folderSheet } from './folder.ts'
-import { startFrom } from './start.ts'
+import { cutsceneParam, startFrom } from './start.ts'
 import type { Letter } from './letters.ts'
 import { sheet } from './letters.ts'
 import { renderLetter } from './letterView.ts'
@@ -126,6 +127,7 @@ const stickEl = $('stick')
 const knobEl = $('stick-knob')
 const helpEl = $('help')
 const subtitleEl = $('subtitle')
+const captionEl = $('cutscene-caption')
 
 const firstShown = firstScreen(window.location.hash, window.location.search)
 const first = firstShown === 'title' ? titleScene() : startFrom(window.location.hash, window.location.search)
@@ -194,6 +196,7 @@ const live: {
   // What the town has said to the player (talk.ts): asking the way puts a line here, shown over the speaker.
   talk: Talk
   shownLine?: string
+  shownCaption?: string
   // Keys gone down since the last tick, for the barfight's verbs (fightControls.ts), and whether its help is up.
   pressed: Set<string>
   fighting: boolean
@@ -212,7 +215,7 @@ const live: {
   crouch: false,
   holdLatched: false,
   turn: { x: 0, y: 0 },
-  pace: 1,
+  pace: cutsceneParam(window.location.search)?.t !== undefined ? 0 : 1,
   screen: firstShown,
   now: 0,
   shownAt: 0,
@@ -307,6 +310,7 @@ const interactNow = (): void => {
 
 // Every change to the game goes through here or the tick, so the barfight's checkpoint follows it.
 const moved = (g: Game): void => {
+  if (live.g.cutscene && !g.cutscene) live.rigFor = ''
   live.shove = checkpoint(live.shove, live.g, g)
   live.talk = airmanHears(live.g, { ...here(), game: g }).talk
   live.g = g
@@ -482,11 +486,42 @@ const renderSubtitle = (g: Game): void => {
 
 const strumPrompt = { id: 'strum' } as const
 
+const renderCutsceneCaption = (g: Game, reducedMotionOn: boolean): void => {
+  if (!g.cutscene) {
+    captionEl.hidden = true
+    live.shownCaption = undefined
+    return
+  }
+  const spec = getCutscene(g.cutscene.id)
+  const frame = evaluateCutscene(spec, g.cutscene.t, { reduced: reducedMotionOn })
+  const line = frame.line
+  captionEl.dataset.contrast = String(live.prefs.contrast)
+  captionEl.hidden = !line
+  if (!line) {
+    live.shownCaption = undefined
+    return
+  }
+  const showSkip = spec.skippable && !g.cutscene.preview
+  const key = `${line.speaker}|${line.text}|${showSkip ? '1' : '0'}`
+  if (live.shownCaption === key) return
+  live.shownCaption = key
+  const speakerEl = Object.assign(document.createElement('span'), { className: 'caption-speaker', textContent: line.speaker })
+  const textNode = Object.assign(document.createElement('p'), { className: 'caption-text', textContent: line.text })
+  const parts: HTMLElement[] = [speakerEl, textNode]
+  if (showSkip) {
+    parts.push(Object.assign(document.createElement('span'), { className: 'caption-skip', textContent: 'Esc / Space to skip' }))
+  }
+  captionEl.replaceChildren(...parts)
+}
+
 const renderHud = (g: Game, reducedMotionOn = false): void => {
-  const target: Interactable | undefined = barOffer(here()) ?? focus(g)
-  const passer = target ? undefined : asker(here())
-  const strum = !target && !passer && strumming(g)
-  const f: Pick<Interactable, 'id' | 'hold'> | undefined = target ?? (passer ? { id: passer.id } : strum ? strumPrompt : warmingHands(g) ? hands : reading(g) ? letter : lighting(g) ? smoke : undefined)
+  const inCutscene = g.cutscene !== undefined
+  const target: Interactable | undefined = inCutscene ? undefined : (barOffer(here()) ?? focus(g))
+  const passer = inCutscene || target ? undefined : asker(here())
+  const strum = !inCutscene && !target && !passer && strumming(g)
+  const f: Pick<Interactable, 'id' | 'hold'> | undefined = inCutscene
+    ? undefined
+    : (target ?? (passer ? { id: passer.id } : strum ? strumPrompt : warmingHands(g) ? hands : reading(g) ? letter : lighting(g) ? smoke : undefined))
   promptEl.hidden = !f
   placeEl.textContent = spaces[g.space].name
   if (f) {
@@ -514,9 +549,21 @@ const renderHud = (g: Game, reducedMotionOn = false): void => {
   } else {
     promptEl.dataset.beat = ''
   }
-  renderSubtitle(g)
+  if (inCutscene) subtitleEl.hidden = true
+  else renderSubtitle(g)
+  renderCutsceneCaption(g, reducedMotionOn)
   renderPanel(g)
-  fadeEl.style.opacity = String(Math.max(fade(g.space === 'flood' ? g.ride : undefined), sweepFade(g.swept), flightFade(g.flight), crashFade(g.crash), armFade(g.arm), sleepFade(g)))
+  fadeEl.style.opacity = String(
+    Math.max(
+      fade(g.space === 'flood' ? g.ride : undefined),
+      sweepFade(g.swept),
+      flightFade(g.flight),
+      crashFade(g.crash),
+      armFade(g.arm),
+      sleepFade(g),
+      cutsceneFade(g.cutscene, { reduced: reducedMotionOn }),
+    ),
+  )
   const card = sleepCard(g) ?? ''
   if (cardEl.textContent !== card) cardEl.textContent = card
 }
@@ -559,6 +606,10 @@ const padFrame = (pad: Pad | undefined): void => {
   }
   // In the fight Back restarts it instead (fightControls.ts).
   if (pressedNow(prev, now, PAD_BACK) && !canRestart(live.g, live.shove)) showObjective()
+  if (live.g.cutscene) {
+    if (!live.g.cutscene.preview && (pressedNow(prev, now, PAD.b) || pressedNow(prev, now, PAD.a))) act(skipActiveCutscene)
+    return
+  }
   if (live.g.panel) {
     if (pressedNow(prev, now, PAD.a)) confirmPanel()
     if (pressedNow(prev, now, PAD.down)) panelFocus(1)
@@ -620,6 +671,14 @@ window.addEventListener('keydown', (e) => {
     return
   }
   const free = actionFor(live.controls.bindings, e.code) === undefined
+  if (live.g.cutscene && !live.g.cutscene.preview) {
+    const canSkip = getCutscene(live.g.cutscene.id).skippable
+    if (canSkip && ((e.code === 'Escape' && !escClosing.panel) || e.code === 'Space' || actionFor(live.controls.bindings, e.code) === 'interact')) {
+      e.preventDefault()
+      act(skipActiveCutscene)
+      return
+    }
+  }
   if (free && ((e.code === 'Escape' && !escClosing.panel) || e.code === 'KeyP')) {
     e.preventDefault()
     return go('pause')
@@ -976,6 +1035,16 @@ Object.assign(window, {
       if (n !== undefined) live.pace = clampPace(n)
       return was
     },
+    cutscene: (id: string | undefined, t?: number) => {
+      if (id === undefined) {
+        moved(handoffCutscene(live.g))
+        return
+      }
+      moved(beginCutscene(live.g, id, t !== undefined ? { t, preview: true } : undefined))
+      live.rigFor = ''
+      if (t !== undefined) live.pace = 0
+    },
+    cutscenes: () => listCutscenes(),
   },
 })
 
