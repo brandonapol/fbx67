@@ -157,10 +157,10 @@ export const a1CouplePorch: CutsceneSpec = {
   actors: [
     { at: 0, actor: 'player', pos: PORCH_STAND, facing: angleTo(PORCH_STAND, PORCH_AT), clip: 'idle', lookAt: 'oldMan' },
     { at: 3.4, actor: 'player', pos: PORCH_STAND, facing: angleTo(PORCH_STAND, vec(6.5, 94.0)), clip: 'idle', lookAt: 'oldWoman' },
-    { at: 0, actor: 'oldMan', pos: vec(6.5, 93.0), facing: -Math.PI / 2, clip: 'talk', lookAt: 'player' },
+    { at: 0, actor: 'oldMan', pos: vec(6.5, 93.0), facing: -Math.PI / 2, activity: 'sit', lookAt: 'player' },
     { at: 3.2, actor: 'oldMan', pos: vec(6.5, 93.0), facing: -Math.PI / 2, activity: 'sit', lookAt: 'player' },
     { at: 0, actor: 'oldWoman', pos: vec(6.5, 94.0), facing: -Math.PI / 2, activity: 'sit', lookAt: 'player' },
-    { at: 3.4, actor: 'oldWoman', pos: vec(6.5, 94.0), facing: -Math.PI / 2, clip: 'talk', lookAt: 'player' },
+    { at: 3.4, actor: 'oldWoman', pos: vec(6.5, 94.0), facing: -Math.PI / 2, activity: 'sit', lookAt: 'player' },
     { at: 9.4, actor: 'oldWoman', pos: vec(6.5, 94.0), facing: -Math.PI / 2, activity: 'sit', lookAt: 'player' },
   ],
   lines: [

@@ -368,6 +368,17 @@ export const storySeason = (s: State): LitSeason => {
   return (dated && season(dated)) ?? 'summer'
 }
 
+const ACT_SEASON: Readonly<Record<string, LitSeason>> = {
+  Prologue: 'summer',
+  'Act 1: Flood': 'flood',
+  'Act 2: Freeze-up': 'freezeup',
+  'Act 3: Deep Winter': 'winter',
+  'Act 4: Breakup': 'breakup',
+}
+
+// The season a space belongs to by its act, used for standalone ?cutscene=<id> previews that have no story path.
+export const spaceSeason = (space: Space): LitSeason | undefined => (space.act ? ACT_SEASON[space.act] : undefined)
+
 // When a space is lit: the story's clock, and the season from it (docs/story-api.md, "Where, when and what next").
 // The season is always the story's: a scene with no clock is in the season of the last dated scene before it, and
 // takes the default sun. A space the story has left, with no path to read, is in the season of its place's first

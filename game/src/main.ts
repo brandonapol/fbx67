@@ -16,7 +16,7 @@ import type { Letter } from './letters.ts'
 import { sheet } from './letters.ts'
 import { renderLetter } from './letterView.ts'
 import { createView } from './render.ts'
-import { storySeason } from './lighting.ts'
+import { storySeason, spaceSeason } from './lighting.ts'
 import { createAudio } from './audio.ts'
 import { cover, overheard } from './hotelBar.ts'
 import { mountSoundPanel } from './sound-panel.ts'
@@ -131,7 +131,10 @@ const captionEl = $('cutscene-caption')
 
 const firstShown = firstScreen(window.location.hash, window.location.search)
 const first = firstShown === 'title' ? titleScene() : startFrom(window.location.hash, window.location.search)
-const opensIn = storySeason(first.story)
+const opensIn =
+  first.cutscene && first.path.length === 0
+    ? (spaceSeason(spaces[first.space]) ?? storySeason(first.story))
+    : storySeason(first.story)
 
 // The front end (frontEnd.ts): its handler is filled in below, once the game exists; until then the loading bar is up.
 const onFront: { go: (a: FrontEndAction) => void } = { go: () => undefined }
@@ -516,6 +519,7 @@ const renderCutsceneCaption = (g: Game, reducedMotionOn: boolean): void => {
 
 const renderHud = (g: Game, reducedMotionOn = false): void => {
   const inCutscene = g.cutscene !== undefined
+  document.body.dataset.cutscene = inCutscene ? 'open' : ''
   const target: Interactable | undefined = inCutscene ? undefined : (barOffer(here()) ?? focus(g))
   const passer = inCutscene || target ? undefined : asker(here())
   const strum = !inCutscene && !target && !passer && strumming(g)
@@ -1013,7 +1017,7 @@ view.app.on('update', (dtRaw: number) => {
   const seen = seenAt(live.log.seen, g)
   if (seen !== live.log.seen) live.log = { ...live.log, seen }
   live.objective = objectiveFor(live.objective, g.story, live.now)
-  front.objective(g.panel ? undefined : objectiveShown(live.objective, live.now))
+  front.objective(g.panel || g.cutscene ? undefined : objectiveShown(live.objective, live.now))
   save(g)
 })
 

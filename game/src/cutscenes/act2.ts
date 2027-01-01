@@ -92,7 +92,7 @@ export const a2PhotosAsk: CutsceneSpec = {
   ],
   actors: [
     { at: 0, actor: 'player', pos: KITCHEN_STAND, facing: angleTo(KITCHEN_STAND, LUCY_KITCHEN), clip: 'idle', lookAt: 'lucy' },
-    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, clip: 'talk', lookAt: 'player' },
+    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
     { at: 7.0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
   ],
   lines: [
@@ -196,7 +196,7 @@ export const a2HotelAsk: CutsceneSpec = {
   ],
   actors: [
     { at: 0, actor: 'player', pos: KITCHEN_STAND, facing: angleTo(KITCHEN_STAND, LUCY_KITCHEN), clip: 'idle', lookAt: 'lucy' },
-    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, clip: 'talk', lookAt: 'player' },
+    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
     { at: 7.0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
   ],
   lines: [
@@ -233,10 +233,10 @@ export const a2HotelHeard: CutsceneSpec = {
   ],
   actors: [
     { at: 0, actor: 'player', pos: BOOTH_STOOL, facing: Math.PI / 2, activity: 'sit', lookAt: 'tolliver' },
-    { at: 0, actor: 'tolliver', pos: TOLLIVER_AT, facing: -Math.PI / 2, clip: 'talk', lookAt: 'quietMan' },
+    { at: 0, actor: 'tolliver', pos: TOLLIVER_AT, facing: -Math.PI / 2, activity: 'sit', lookAt: 'quietMan' },
     { at: 3.6, actor: 'tolliver', pos: TOLLIVER_AT, facing: -Math.PI / 2, activity: 'sit', lookAt: 'quietMan' },
     { at: 0, actor: 'quietMan', pos: QUIET_AT, facing: QUIET_FACING, activity: 'sit', lookAt: 'tolliver' },
-    { at: 3.8, actor: 'quietMan', pos: QUIET_AT, facing: QUIET_FACING, clip: 'talk', lookAt: 'tolliver' },
+    { at: 3.8, actor: 'quietMan', pos: QUIET_AT, facing: QUIET_FACING, activity: 'sit', lookAt: 'tolliver' },
     { at: 7.2, actor: 'quietMan', pos: QUIET_AT, facing: QUIET_FACING, activity: 'sit', lookAt: 'tolliver' },
   ],
   lines: [
@@ -273,7 +273,7 @@ export const a2HotelPieces: CutsceneSpec = {
   ],
   actors: [
     { at: 0, actor: 'player', pos: DOOR_STOOL, facing: Math.PI / 2, activity: 'sit', lookAt: 'tolliver' },
-    { at: 0, actor: 'tolliver', pos: TOLLIVER_AT, facing: -Math.PI / 2, clip: 'talk', lookAt: 'quietMan' },
+    { at: 0, actor: 'tolliver', pos: TOLLIVER_AT, facing: -Math.PI / 2, activity: 'sit', lookAt: 'quietMan' },
     { at: 5.8, actor: 'tolliver', pos: TOLLIVER_AT, facing: -Math.PI / 2, activity: 'sit', lookAt: 'quietMan' },
     { at: 0, actor: 'quietMan', pos: QUIET_AT, facing: QUIET_FACING, activity: 'sit', lookAt: 'tolliver' },
   ],
@@ -433,7 +433,7 @@ export const a2CoAskTable: CutsceneSpec = {
   ],
   actors: [
     { at: 0, actor: 'player', pos: KITCHEN_STAND, facing: angleTo(KITCHEN_STAND, LUCY_KITCHEN), clip: 'idle', lookAt: 'lucy' },
-    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, clip: 'talk', lookAt: 'player' },
+    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
     { at: 7.0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
   ],
   lines: [
@@ -545,7 +545,7 @@ export const a2MintoEli: CutsceneSpec = {
   ],
   actors: [
     { at: 0, actor: 'player', pos: KITCHEN_STAND, facing: angleTo(KITCHEN_STAND, ELI_KITCHEN), clip: 'idle', lookAt: 'eli' },
-    { at: 0, actor: 'eli', pos: ELI_KITCHEN, facing: -Math.PI / 2, clip: 'talk', lookAt: 'player' },
+    { at: 0, actor: 'eli', pos: ELI_KITCHEN, facing: -Math.PI / 2, activity: 'sit', lookAt: 'player' },
     { at: 7.0, actor: 'eli', pos: ELI_KITCHEN, facing: -Math.PI / 2, activity: 'sit', lookAt: 'lucy' },
     { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'eli' },
   ],
@@ -583,7 +583,7 @@ export const a2MintoLucy: CutsceneSpec = {
   ],
   actors: [
     { at: 0, actor: 'player', pos: KITCHEN_STAND, facing: angleTo(KITCHEN_STAND, LUCY_KITCHEN), clip: 'idle', lookAt: 'lucy' },
-    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, clip: 'talk', lookAt: 'player' },
+    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
     { at: 7.0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'eli' },
     { at: 0, actor: 'eli', pos: ELI_KITCHEN, facing: -Math.PI / 2, activity: 'sit', lookAt: [TABLE_AT.x, 0.8, TABLE_AT.z] },
   ],
@@ -860,7 +860,7 @@ export const a2FlightDate: CutsceneSpec = {
   ],
   actors: [
     { at: 0, actor: 'player', pos: KITCHEN_STAND, facing: angleTo(KITCHEN_STAND, LUCY_KITCHEN), clip: 'idle', lookAt: 'lucy' },
-    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, clip: 'talk', lookAt: 'player' },
+    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
     { at: 6.6, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
   ],
   lines: [
