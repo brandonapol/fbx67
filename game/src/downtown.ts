@@ -21,6 +21,10 @@ export type Piece = Readonly<{
   solid?: boolean
   occludes?: boolean
   flat?: boolean
+  glow?: boolean
+  roughness?: number
+  metalness?: number
+  rot?: readonly [number, number, number]
   shape?: 'box' | 'cylinder' | 'cone'
   mesh?: Readonly<{
     id: string
@@ -68,6 +72,7 @@ const color = {
 // Surface heights, stacked so no two flat pieces share a top.
 const ROAD = 0.03
 const WALK = 0.06
+const CURB = 0.075
 const BOARDS = 0.09
 
 type Span = readonly [number, number]
@@ -110,6 +115,12 @@ const avenuePieces = (a: Avenue): readonly Piece[] => {
   const walks = gaps(a.x[0], a.x[1], cuts).flatMap(([x0, x1]): Piece[] => [
     piece([x0, x1, a.row[0], a.road[0]], WALK, color.walk, 'ground'),
     piece([x0, x1, a.road[1], a.row[1]], WALK, color.walk, 'ground'),
+    ...(a.name !== 'Fourth Avenue'
+      ? [
+          piece([x0, x1, a.road[0] - 0.18, a.road[0]], CURB, '#7b7770', 'ground'),
+          piece([x0, x1, a.road[1], a.road[1] + 0.18], CURB, '#7b7770', 'ground'),
+        ]
+      : []),
   ])
   return [piece([a.x[0], a.x[1], a.road[0], a.road[1]], ROAD, color.paved, 'ground'), ...walks]
 }
@@ -130,9 +141,34 @@ const streetPieces = (s: Street): readonly Piece[] => {
 const LANE: Rect = [39, 44, 16, 48]
 const ALLEY: Span = [78, 82]
 
+// Connecting pedestrian passages & mid-block gravel alleys so players can explore freely between First, Second, Third
+// Avenues, Blanchfield Lane, the riverfront float dock, and Owen's boarding house block.
+export const PASSAGES: readonly Rect[] = [
+  [21, 23, 16, 48], // Side passage between The Ptarmigan and The Silver Pan (First–Second)
+  [116.5, 121.5, 16, 48], // Dockside lane through A2, aligned with the float dock gangway (First–Second)
+  [119, 123, 64, 78], // Boarding-house cut-through north of main alley (Second–Alley)
+  [119, 123, 82, 96], // Boarding-house cut-through south of main alley (Alley–Third)
+]
+
+const boardwalks: readonly Piece[] = [
+  // Riverfront timber river walk along the bank crest (z 0.2..1.9), clear of bridge & gangway.
+  ...([
+    [-52, -7, 0.2, 1.9],
+    [7, 74, 0.2, 1.9],
+    [88, 116.8, 0.2, 1.9],
+    [120.2, 154, 0.2, 1.9],
+  ] as const).map((r) => piece(r, BOARDS, color.boards, 'ground')),
+  // Older frame-block wooden boardwalk strips along Blanchfield Lane and the Dockside lane.
+  piece([39.0, 39.9, 32, 48], BOARDS, color.boards, 'ground'),
+  piece([43.1, 44.0, 16, 48], BOARDS, color.boards, 'ground'),
+  piece([120.5, 121.5, 16, 48], BOARDS, color.boards, 'ground'),
+]
+
 const lanes: readonly Piece[] = [
   piece(LANE, ROAD, color.gravel, 'ground'),
+  ...PASSAGES.map((r) => piece(r, ROAD, color.gravel, 'ground')),
   ...gaps(7, PLAY[1], streets.map((s) => s.row)).map(([x0, x1]) => piece([x0, x1, ALLEY[0], ALLEY[1]], ROAD, color.gravel, 'ground')),
+  ...boardwalks,
 ]
 
 // A building as the map gives it. `door` is the front door on the wall it opens through; `place` is the story place
@@ -166,16 +202,20 @@ export const buildings: readonly Building[] = [
 ]
 
 // The blocks' unnamed frontage: one low mass per block, inset a little so a named building's wall on the block line
-// never shares a plane with it.
+// never shares a plane with it. Split where mid-block passages open through A1w, A2, and B2.
 export const blocks: readonly Readonly<{ id: string; rect: Rect }>[] = [
-  { id: 'A1w', rect: [7, 39, 16, 48] },
+  { id: 'A1wNw', rect: [7, 21, 16, 34] },
+  { id: 'A1wNe', rect: [23, 39, 16, 32] },
   { id: 'A1e', rect: [44, 74, 16, 48] },
-  { id: 'A2', rect: [88, 154, 16, 48] },
+  { id: 'A2w', rect: [88, 116.5, 16, 48] },
+  { id: 'A2e', rect: [121.5, 154, 16, 48] },
   { id: 'A3', rect: [168, 195, 16, 48] },
   { id: 'B1n', rect: [7, 74, 64, 78] },
   { id: 'B1s', rect: [7, 74, 82, 96] },
-  { id: 'B2n', rect: [88, 154, 64, 78] },
-  { id: 'B2s', rect: [88, 154, 82, 96] },
+  { id: 'B2nw', rect: [88, 119, 64, 78] },
+  { id: 'B2ne', rect: [123, 154, 64, 78] },
+  { id: 'B2sw', rect: [88, 119, 82, 96] },
+  { id: 'B2se', rect: [123, 154, 82, 96] },
   { id: 'B3n', rect: [168, 195, 64, 78] },
   { id: 'B3s', rect: [168, 195, 82, 96] },
   { id: 'Cw', rect: [-40, -7, 110, 124] },
@@ -183,6 +223,44 @@ export const blocks: readonly Readonly<{ id: string; rect: Rect }>[] = [
   { id: 'Dw', rect: [-40, -7, 134, 140] },
   { id: 'De', rect: [7, 40, 134, 140] },
 ]
+
+// Varied 1967 Fairbanks infill buildings sitting inside the unnamed block lots (frame false-fronts, two-story rooming
+// houses, brick annexes, and a log cabin east of Noble per docs/town-map.md). Non-solid because each sits strictly
+// inside its already-solid block footprint; occludes camera so it never clips through upper stories.
+const infill: readonly Piece[] = (
+  [
+    // First Avenue riverfront frame outfitters, warehouses & brick annexes
+    { r: [7.2, 20.8, 16.2, 33.8], h: 6.2, color: '#7b6956', rough: 0.86 },
+    { r: [23.2, 38.8, 16.2, 31.8], h: 5.4, color: '#747670', rough: 0.84 },
+    { r: [44.2, 55.8, 16.2, 33.8], h: 6.8, color: '#856d60', rough: 0.82 },
+    { r: [56.2, 73.8, 16.2, 25.8], h: 4.8, color: '#8e7e64', rough: 0.85 },
+    // Second Avenue infill frame false-fronts & brick mercantile (B1n east of Co-op backs Act 1's coffee window)
+    { r: [102.2, 116.3, 34.2, 47.8], h: 5.8, color: '#7d7365', rough: 0.84 },
+    { r: [121.7, 138.0, 34.2, 47.8], h: 6.5, color: '#7c6352', rough: 0.85 },
+    { r: [138.2, 153.8, 34.2, 47.8], h: 5.0, color: '#6d7668', rough: 0.84 },
+    { r: [57.2, 73.8, 64.2, 77.8], h: 7.4, color: '#8a7c70', rough: 0.82 },
+    { r: [88.2, 99.8, 64.2, 77.8], h: 7.5, color: '#867266', rough: 0.82 },
+    { r: [123.2, 139.0, 64.2, 77.8], h: 5.2, color: '#827565', rough: 0.84 },
+    { r: [139.5, 153.8, 64.2, 77.8], h: 4.6, color: '#6e6a62', rough: 0.86 },
+    // Third Avenue rooming houses & cottages (x 7..21 on B1s stays at block height so Act 3's Tolliver office clears it)
+    { r: [22.0, 46.0, 82.2, 95.8], h: 6.2, color: '#7c7264', rough: 0.85 },
+    { r: [47.0, 73.8, 82.2, 95.8], h: 5.4, color: '#73685c', rough: 0.85 },
+    { r: [88.2, 103.0, 82.2, 95.8], h: 5.6, color: '#7b6e5e', rough: 0.85 },
+    { r: [103.5, 118.8, 82.2, 95.8], h: 4.8, color: '#6f736a', rough: 0.85 },
+    { r: [142.2, 153.8, 82.2, 95.8], h: 4.6, color: '#7a6858', rough: 0.86 },
+    // East of Noble: log cabin & frame outbuilding; Cushman 3rd–4th Ave frontage
+    { r: [168.5, 180.0, 20.0, 32.0], h: 4.2, color: '#6a523c', rough: 0.88 },
+    { r: [168.5, 186.0, 82.5, 95.5], h: 4.8, color: '#756a5e', rough: 0.86 },
+    { r: [-39.5, -7.2, 110.2, 123.8], h: 6.4, color: '#7f766a', rough: 0.84 },
+    { r: [7.2, 39.5, 110.2, 123.8], h: 5.6, color: '#776c5e', rough: 0.85 },
+  ] as const
+).map(({ r, h, color: c, rough }): Piece => ({
+  box: box(r),
+  h,
+  color: c,
+  occludes: true,
+  roughness: rough,
+}))
 
 const INSET = 0.1
 const BLOCK_H = 3.5
@@ -362,6 +440,241 @@ const furniture: readonly Piece[] = [
   ...secondAveKit,
 ]
 
+// Distinct 1967 Fairbanks landmark facades: overhead awnings (at y = 2.95, clearing 2.2 m doors and sitting beneath
+// snowLoad.ts's 3.15 m winter awning snow pads), the Lacey Street Theater marquee, recessed shop windows, painted
+// false-front fascia boards (zero real trademarks/seals), and the Silver Pan's Blanchfield Lane side door.
+const awning = (x0: number, x1: number, z0: number, z1: number, c: string): Piece => ({
+  box: box([x0, x1, z0, z1]),
+  h: 0.18,
+  y: 2.95,
+  color: c,
+  flat: true,
+  roughness: 0.82,
+})
+
+const windowBand = (x0: number, x1: number, z0: number, z1: number, y: number, h: number, c: string, glow = false): Piece => ({
+  box: box([x0, x1, z0, z1]),
+  h,
+  y,
+  color: c,
+  flat: true,
+  roughness: 0.42,
+  ...(glow ? { glow: true } : {}),
+})
+
+const fasciaSign = (x0: number, x1: number, z0: number, z1: number, y: number, h: number, c: string): Piece => ({
+  box: box([x0, x1, z0, z1]),
+  h,
+  y,
+  color: c,
+  flat: true,
+  roughness: 0.76,
+})
+
+const facades: readonly Piece[] = [
+  // The Silver Pan: timber awning, warm storefront windows, painted fascia sign, parapet trim, and Blanchfield Lane side door
+  awning(27, 38, 48, 49.0, '#5c4330'),
+  windowBand(26.5, 30.8, 48.0, 48.08, 1.0, 1.35, '#d6a468', true),
+  windowBand(35.0, 38.0, 48.0, 48.08, 1.0, 1.35, '#d6a468', true),
+  fasciaSign(27.5, 37.5, 48.0, 48.08, 4.15, 0.65, '#4c3828'),
+  fasciaSign(23.1, 38.9, 47.95, 48.08, 5.8, 0.25, '#594534'),
+  { box: box([39, 39.08, 34.4, 35.6]), h: DOOR_H, color: color.door, roughness: 0.84 },
+  // The Ptarmigan
+  awning(9, 19, 48, 48.95, '#4b5d4e'),
+  windowBand(9.5, 12.6, 48.0, 48.08, 1.0, 1.35, '#c49660', true),
+  windowBand(15.4, 18.8, 48.0, 48.08, 1.0, 1.35, '#c49660', true),
+  fasciaSign(9.5, 18.5, 48.0, 48.08, 4.15, 0.6, '#3f4f42'),
+  // The Sluice Box
+  awning(45.5, 54.5, 48, 48.95, '#6a4f3a'),
+  windowBand(45.8, 48.6, 48.0, 48.08, 1.0, 1.3, '#cfa168', true),
+  windowBand(51.4, 54.2, 48.0, 48.08, 1.0, 1.3, '#cfa168', true),
+  fasciaSign(46.0, 54.0, 48.0, 48.08, 4.05, 0.55, '#523d2d'),
+  // Lacey Street Theater: cantilevered marquee, lit reader-board band, lobby windows, and Art Deco tower vertical trim
+  { box: box([60.5, 71.5, 48, 49.8]), h: 0.72, y: 3.0, color: '#3d4248', flat: true, roughness: 0.68 },
+  windowBand(61.0, 71.0, 49.76, 49.84, 3.12, 0.46, '#e5d6b2', true),
+  windowBand(58.0, 63.5, 48.0, 48.08, 1.0, 1.5, '#3b454e'),
+  fasciaSign(71.5, 72.5, 48.0, 48.14, 5.2, 9.8, '#b89f74'),
+  // The Blue Spruce Lounge
+  awning(89.5, 100.5, 48, 48.95, '#3e5446'),
+  windowBand(90.0, 93.4, 48.0, 48.08, 1.0, 1.35, '#bfa06e', true),
+  windowBand(96.6, 100.0, 48.0, 48.08, 1.0, 1.35, '#bfa06e', true),
+  windowBand(90.0, 100.0, 48.0, 48.08, 4.8, 1.1, '#444e56'),
+  fasciaSign(90.5, 99.5, 48.0, 48.08, 6.1, 0.6, '#364a3e'),
+  // Northern Lights Café
+  awning(8.5, 15.8, 63.05, 64, '#7d4b42'),
+  windowBand(8.8, 10.8, 63.92, 64.0, 1.0, 1.4, '#e0b87a', true),
+  windowBand(13.2, 15.8, 63.92, 64.0, 1.0, 1.4, '#e0b87a', true),
+  fasciaSign(8.5, 15.8, 63.92, 64.0, 3.55, 0.55, '#663f38'),
+  // Nordale Hotel: entrance canopy, vertical hotel blade sign, and upper window rows
+  awning(24.5, 31.5, 62.8, 64, '#4a4642'),
+  windowBand(20.0, 26.2, 63.92, 64.0, 1.0, 1.5, '#505a62'),
+  windowBand(29.8, 36.0, 63.92, 64.0, 1.0, 1.5, '#505a62'),
+  windowBand(20.0, 36.0, 63.92, 64.0, 4.6, 1.2, '#48525a'),
+  windowBand(20.0, 36.0, 63.92, 64.0, 7.8, 1.2, '#48525a'),
+  { box: box([22.0, 22.8, 63.4, 64.0]), h: 4.1, y: 5.2, color: '#9c7d5c', flat: true, roughness: 0.72 },
+  // Co-op Drug: wide canvas awning, display windows, cornice trim, and painted fascia sign
+  awning(42, 54, 63.0, 64, '#525e68'),
+  windowBand(41.0, 46.5, 63.92, 64.0, 0.9, 1.6, '#64727c'),
+  windowBand(49.5, 55.0, 63.92, 64.0, 0.9, 1.6, '#64727c'),
+  windowBand(41.0, 55.0, 63.92, 64.0, 4.8, 1.2, '#4c565e'),
+  fasciaSign(42.0, 54.0, 63.92, 64.0, 3.6, 0.6, '#46525c'),
+  // The Land Office
+  awning(102, 112, 63.1, 64, '#585248'),
+  windowBand(101.8, 105.6, 63.92, 64.0, 1.0, 1.4, '#4c565e'),
+  windowBand(108.4, 112.2, 63.92, 64.0, 1.0, 1.4, '#4c565e'),
+  windowBand(102.0, 112.0, 63.92, 64.0, 4.6, 1.1, '#48525a'),
+  fasciaSign(102.5, 111.5, 63.92, 64.0, 6.2, 0.55, '#4b453d'),
+  // Owen's Boarding House: porch roof overhang (clear of flood porch top 0.6 + player 1.8) & upstairs windows
+  awning(131.5, 136.5, 96, 97.3, '#5e4c3c'),
+  windowBand(128.0, 131.5, 96.0, 96.08, 1.1, 1.3, '#545c62'),
+  windowBand(136.5, 140.0, 96.0, 96.08, 1.1, 1.3, '#545c62'),
+  windowBand(128.0, 140.0, 96.0, 96.08, 4.4, 1.15, '#545c62'),
+  // Polaris Building: 1952 modernist concrete spandrel & horizontal window ribbons + Lacey lobby canopy
+  awning(86.8, 88, 21.5, 26.5, '#52565a'),
+  ...[6, 12, 18, 24, 30].map((y) => windowBand(87.92, 88.0, 18, 30, y, 1.4, '#46505a')),
+  ...[6, 12, 18, 24, 30].map((y) => windowBand(90, 110, 32.0, 32.08, y, 1.4, '#46505a')),
+  // Federal Building & Post Office: granite cornice and tall civic window bands on Cushman
+  fasciaSign(-7.08, -7.0, 64.5, 95.5, 12.4, 0.55, '#9d968a'),
+  windowBand(-7.08, -7.0, 67, 77, 1.4, 2.2, '#4a545e'),
+  windowBand(-7.08, -7.0, 83, 93, 1.4, 2.2, '#4a545e'),
+  windowBand(-7.08, -7.0, 67, 93, 5.4, 1.8, '#46505a'),
+  windowBand(-7.08, -7.0, 67, 93, 9.2, 1.8, '#46505a'),
+  // Northern Commercial Co.: wide First Ave canopy, display windows, and painted fascia sign
+  awning(-38, -24, 14.8, 16, '#50565c'),
+  windowBand(-48, -34, 15.92, 16.0, 1.0, 1.6, '#56626c'),
+  windowBand(-28, -14, 15.92, 16.0, 1.0, 1.6, '#56626c'),
+  fasciaSign(-38, -24, 15.92, 16.0, 3.6, 0.65, '#4c4640'),
+  // Quonset float shed: corrugated galvanized arch ridge cap & sliding hangar door track
+  { box: box([130.2, 149.8, 22.0, 24.0]), h: 0.35, y: 4.95, color: '#8a8f92', flat: true, roughness: 0.55, metalness: 0.4 },
+  fasciaSign(136, 144, 17.92, 18.0, 2.4, 0.16, '#484a4c'),
+]
+
+// Street lamps along First Ave riverfront, Second Ave, Third Ave, and Cushman Street, kept clear of all walks, spawns,
+// doors, vehicles, street signs, ambient slots, and camera poses.
+export const STREET_LAMPS: readonly (readonly [number, number])[] = [
+  [-24, 1.8],
+  [5.2, 1.8],
+  [26, 1.8],
+  [62, 1.8],
+  [102, 1.8],
+  [142, 1.8],
+  [-6.2, 49.4],
+  [39.3, 49.4],
+  [75.2, 49.4],
+  [122.0, 49.4],
+  [155.2, 49.4],
+  [75.2, 62.6],
+  [123.5, 62.6],
+  [8.5, 108.4],
+  [48.0, 108.4],
+  [90.0, 108.4],
+  [152.0, 108.4],
+  [-5.6, 120.0],
+]
+
+const streetLamps: readonly Piece[] = STREET_LAMPS.flatMap(([x, z]): readonly Piece[] => [
+  { box: { x, z, w: 0.16, d: 0.16 }, h: 4.6, color: '#474540', shape: 'cylinder', solid: true, roughness: 0.72 },
+  { box: { x, z, w: 0.36, d: 0.36 }, h: 0.28, y: 4.6, color: '#ffd699', glow: true, roughness: 0.42 },
+])
+
+// Riverfront pilings, mooring bollards, bank retaining crib, and Cushman Street Bridge south abutment wing-walls.
+const riverfrontDetails: readonly Piece[] = [
+  // Float dock corner pilings (rise above floodwater so the float rides up on them in August)
+  ...([
+    [112.2, -21.8],
+    [125.6, -21.6],
+    [112.4, -10.4],
+    [125.6, -10.4],
+  ] as const).map(([x, z]): Piece => ({
+    box: { x, z, w: 0.36, d: 0.36 },
+    h: 2.6,
+    color: '#4c3e32',
+    shape: 'cylinder',
+    solid: true,
+    roughness: 0.88,
+  })),
+  // Skiff landing mooring posts along the water's edge
+  ...[18, 28, 44, 58, 68].map((x): Piece => ({
+    box: { x, z: -9.6, w: 0.28, d: 0.28 },
+    h: 1.15,
+    color: '#544436',
+    shape: 'cylinder',
+    solid: true,
+    roughness: 0.88,
+  })),
+  // Weathered timber bank retaining crib along the river walk
+  ...([
+    [-52, -7, -0.35, -0.1],
+    [7, 74, -0.35, -0.1],
+    [88, 116.8, -0.35, -0.1],
+    [120.2, 154, -0.35, -0.1],
+  ] as const).map((r): Piece => ({
+    box: box(r),
+    h: 0.22,
+    color: '#5a4a3a',
+    flat: true,
+    roughness: 0.86,
+  })),
+  // Cushman Street Bridge south concrete abutment wing-walls
+  { box: box([-6.45, -5.85, -0.5, 2.0]), h: 1.15, color: '#82807a', solid: true, roughness: 0.86 },
+  { box: box([5.85, 6.45, -0.5, 2.0]), h: 1.15, color: '#82807a', solid: true, roughness: 0.86 },
+]
+
+// Alley & service-lane dressing: weathered wood crates, barrels, and 55-gallon oil drums tucked against walls so every
+// alley stays wide and walkable with zero snag points.
+const crateProp = (x: number, z: number, w = 0.72, d = 0.72, h = 0.72, c = '#7c6344'): Piece => ({
+  box: { x, z, w, d },
+  h,
+  color: c,
+  solid: true,
+  roughness: 0.86,
+})
+
+const drumProp = (x: number, z: number, c = '#5b4638'): Piece => ({
+  box: { x, z, w: 0.58, d: 0.58 },
+  h: 0.88,
+  color: c,
+  shape: 'cylinder',
+  solid: true,
+  roughness: 0.65,
+  metalness: 0.25,
+})
+
+const barrelProp = (x: number, z: number): Piece => ({
+  box: { x, z, w: 0.62, d: 0.62 },
+  h: 0.86,
+  color: '#6b5038',
+  shape: 'cylinder',
+  solid: true,
+  roughness: 0.85,
+})
+
+const alleyProps: readonly Piece[] = [
+  // Blanchfield Lane (well clear of Silver Pan's side door at 39, 35)
+  crateProp(39.45, 22.0, 0.76, 0.9),
+  crateProp(39.45, 28.5, 0.72, 0.72, 0.68, '#725a3e'),
+  barrelProp(43.55, 25.0),
+  drumProp(43.55, 38.0, '#5b4638'),
+  drumProp(43.55, 38.8, '#4f5947'),
+  // Main east-west Alley (z 78..82)
+  crateProp(24.0, 78.45, 0.9, 0.72),
+  crateProp(46.0, 78.45, 0.8, 0.72, 0.76, '#745c40'),
+  drumProp(62.0, 78.45, '#5c6166'),
+  drumProp(62.8, 78.45, '#5b4638'),
+  crateProp(104.0, 78.45, 0.82, 0.72),
+  crateProp(105.0, 78.45, 0.68, 0.68, 0.62, '#6f593f'),
+  drumProp(132.0, 78.45, '#4f5947'),
+  barrelProp(128.0, 81.55),
+  barrelProp(140.0, 81.55),
+  // Dockside Lane (x 116.5..121.5)
+  drumProp(117.0, 24.0, '#5b4638'),
+  drumProp(117.0, 24.8, '#5c6166'),
+  crateProp(117.0, 39.0, 0.8, 0.9),
+  // Boarding-house cut-through (x 119..123)
+  crateProp(119.45, 70.0, 0.76, 0.76),
+  drumProp(119.45, 89.0, '#4f5947'),
+]
+
 const edges: readonly Piece[] = [
   piece([PLAY[0] - 1, PLAY[1] + 1, PLAY[2] - 1, PLAY[2]], 0.01, '#000000', 'blocker'),
   piece([PLAY[0] - 1, PLAY[1] + 1, PLAY[3], PLAY[3] + 1], 0.01, '#000000', 'blocker'),
@@ -372,15 +685,20 @@ const edges: readonly Piece[] = [
 export const pieces: readonly Piece[] = [
   ...edges,
   ...river,
+  ...riverfrontDetails,
   ...avenues.flatMap(avenuePieces),
   ...streets.flatMap(streetPieces),
   ...lanes,
   ...blocks.map((b) => piece(inset(b.rect), BLOCK_H, color.block, 'solid')),
   ...backdrops.map((r) => piece(inset(r), BLOCK_H, color.backdrop, 'solid')),
+  ...infill,
   ...buildings.map(buildingPiece),
   ...buildings.flatMap(doorPiece),
+  ...facades,
   ...beyond,
   ...furniture,
+  ...streetLamps,
+  ...alleyProps,
 ]
 
 // Spawn points, one per row of the town map's spawn table. Facing is a unit vector; (0, -1) faces north.
