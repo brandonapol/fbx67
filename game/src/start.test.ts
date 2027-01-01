@@ -110,8 +110,10 @@ test('a step past an ending shows the error panel', () => {
   assert.match(errorFor(`#path=${best},1`), new RegExp(`^Step ${steps + 1} of the path goes past the end: ".+" is an ending\\.$`))
 })
 
-test('an ending reached by a path offers a way back to the start, not a dead panel', () => {
-  const g = startFrom(`#path=${best}`, '')
+test('an ending reached by a path plays the epilogue cutscene and offers a way back to the start', () => {
+  const g0 = startFrom(`#path=${best}`, '')
+  assert.equal(g0.cutscene?.id, 'a4_end_best')
+  const g = skipActiveCutscene(g0)
   assert.equal(g.panel?.kind, 'story')
   assert.deepEqual(g.panel?.buttons.map((b) => b.id), ['restart'])
   assert.deepEqual(press(g, 'restart'), start())

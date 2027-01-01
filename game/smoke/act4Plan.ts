@@ -3,6 +3,8 @@ import { menu, send } from '../../text-game/src/story.ts'
 import type { SpaceId } from '../src/levels.ts'
 import { spaces } from '../src/levels.ts'
 import type { Game } from '../src/prologue.ts'
+import { available, focus } from '../src/prologue.ts'
+import { yawTo } from './act1Plan.ts'
 import type { Step } from './act3Plan.ts'
 import { ACT3_PATH, ACT4_FIRST, nextStep as act3Step } from './act3Plan.ts'
 
@@ -29,11 +31,19 @@ const wireNote = (g: Game): string | undefined => menu(g.story).options.find((o)
 
 // What a player does next: Act 3's planner, but at the offer the choice that fakes the deal.
 export const nextStep = (g: Game): Step => {
-  if (g.story.scene === WIRE_SCENE && g.panel) {
+  if (g.story.scene === WIRE_SCENE && !g.cutscene) {
     const note = wireNote(g)
-    const at = note === undefined ? -1 : g.panel.buttons.findIndex((b) => b.id === `note:${note}`)
-    if (at < 0) throw new Error(`${WIRE_SCENE}: no button takes the choice that fakes the deal (${g.panel.buttons.map((b) => b.id).join(', ')})`)
-    return { kind: 'key', key: String(at + 1) }
+    if (g.panel) {
+      const at = note === undefined ? -1 : g.panel.buttons.findIndex((b) => b.id === `note:${note}`)
+      if (at < 0) throw new Error(`${WIRE_SCENE}: no button takes the choice that fakes the deal (${g.panel.buttons.map((b) => b.id).join(', ')})`)
+      return { kind: 'key', key: String(at + 1) }
+    }
+    const fakeSpot = note === undefined ? undefined : available(g).find((s) => s.note === note)
+    if (fakeSpot) {
+      if (focus(g)?.id === fakeSpot.id) return { kind: 'interact', spot: fakeSpot.id, hold: false }
+      const to = { x: fakeSpot.x, z: fakeSpot.z }
+      return { kind: 'walk', spot: fakeSpot.id, points: [[to.x, to.z]], yaw: yawTo(g.pos, fakeSpot) }
+    }
   }
   return act3Step(g)
 }

@@ -4,7 +4,7 @@ import { menu, weather } from '../../text-game/src/story.ts'
 import { doubleAgentWorks, iceJam } from '../../text-game/src/logic.ts'
 import { replayPath, startFrom } from '../src/start.ts'
 import type { Game } from '../src/prologue.ts'
-import { interact, press, still, tick } from '../src/prologue.ts'
+import { interact, press, skipActiveCutscene, still, tick } from '../src/prologue.ts'
 import type { Vec } from '../src/world.ts'
 import { poses } from '../src/probe.ts'
 import { distance, sub, vec } from '../src/world.ts'
@@ -16,7 +16,7 @@ const DT = 1 / 30
 
 const walkTo = (g: Game, to: Vec): Game => {
   let cur = g
-  for (let n = 0; distance(cur.pos, to) >= 0.15 && !cur.panel && cur.space === g.space; n++) {
+  for (let n = 0; distance(cur.pos, to) >= 0.15 && !cur.panel && !cur.cutscene && cur.space === g.space; n++) {
     if (n > 30 * 300) throw new Error(`stuck at ${cur.pos.x.toFixed(2)},${cur.pos.z.toFixed(2)} walking to ${to.x},${to.z} in ${cur.space}`)
     cur = tick(cur, { dir: sub(to, cur.pos), hold: false, limit: distance(to, cur.pos) }, DT)
   }
@@ -24,7 +24,10 @@ const walkTo = (g: Game, to: Vec): Game => {
 }
 
 const act = (g: Game, s: Step): Game => {
-  if (s.kind === 'key') return press(g, g.panel!.buttons[Number(s.key) - 1]!.id)
+  if (s.kind === 'key') {
+    if (g.cutscene && s.key === 'Enter') return skipActiveCutscene(g)
+    return press(g, g.panel!.buttons[Number(s.key) - 1]!.id)
+  }
   if (s.kind === 'interact') {
     const started = interact(g)
     const fill = (cur: Game, n: number): Game => (cur.holding && n < 600 ? fill(tick(cur, { dir: vec(0, 0), hold: true }, DT), n + 1) : cur)

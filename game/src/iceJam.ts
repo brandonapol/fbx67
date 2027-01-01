@@ -63,12 +63,17 @@ export const crossedLead = (s: State): boolean => {
 export const JAM_SPOT: Interactable = { id: 'jam', x: -4.0, z: 7.0, r: 2.4, prompt: 'Spot the Major on the jam' }
 export const SPAWN_FACING = angleTo(SPAWN, JAM_SPOT)
 export const BLUFF_SPOT: Interactable = { id: 'bluff', x: -6.0, z: 9.0, r: 2.4, prompt: 'Look out over the river' }
-export const LEAD_SPOT: Interactable = { id: 'lead', x: -2.0, z: 4.2, r: 2.2, prompt: 'Jump the open water' }
-export const LOGS_SPOT: Interactable = { id: 'logs', x: 8.5, z: 4.2, r: 2.2, prompt: 'Cross by the drift logs' }
+export const LEAD_SPOT: Interactable = { id: 'lead', x: -2.0, z: 4.2, r: 2.2, prompt: 'Jump the open water', note: 'jump' }
+export const LOGS_SPOT: Interactable = { id: 'logs', x: 8.5, z: 4.2, r: 2.2, prompt: 'Cross by the drift logs', note: 'logs' }
 export const CUTBANK_SPOT: Interactable = { id: 'cutbank', x: 2.0, z: -9.0, r: 2.4, prompt: 'Close in on the Major' }
 export const MAJOR_SPOT: Interactable = { id: 'major', x: 2.0, z: -9.0, r: 2.4, prompt: 'Confront Major Dekker' }
+export const SHOULDER_SPOT: Interactable = { id: 'shoulderMajor', x: 2.0, z: -9.4, r: 2.2, prompt: 'Drive your good shoulder into him', note: 'shoulder' }
+export const TALK_SPOT: Interactable = { id: 'talkMajor', x: 0.4, z: -8.6, r: 2.2, prompt: 'Talk him down — mention Florida', note: 'talk' }
 export const SATCHEL_SPOT: Interactable = { id: 'satchel', x: 1.2, z: -9.2, r: 2.2, prompt: 'Take the satchel' }
 export const CHARGES_SPOT: Interactable = { id: 'charges', x: -4.2, z: -4.8, r: 2.4, prompt: 'Check the lit charges' }
+export const PULL_CAP_SPOT: Interactable = { id: 'pullCap', x: -4.6, z: -5.0, r: 2.0, prompt: 'Pin the charge and pull the brass cap', note: 'cap' }
+export const CUT_FUSE_SPOT: Interactable = { id: 'cutFuse', x: -3.7, z: -4.2, r: 2.0, prompt: 'Cut the safety fuse with your knife', note: 'cut' }
+export const FREEZE_SPOT: Interactable = { id: 'freezeFuse', x: -3.2, z: -5.4, r: 2.0, prompt: 'Freeze — stare at the crawling smoke', note: 'freeze' }
 export const AFTERMATH_SPOT: Interactable = { id: 'aftermath', x: 1.4, z: -8.8, r: 2.4, prompt: 'Listen to the Major' }
 
 const stopped = (s: State): boolean => iceJamOutcome(s) === 'stopped'
@@ -76,15 +81,23 @@ const stopped = (s: State): boolean => iceJamOutcome(s) === 'stopped'
 export const fuseLit = (s: State): boolean => iceJamStage(s) === 'defuse'
 
 // Which spots are active at this story state. Each scene exposes only the spot(s) that advance it, so the chase
-// places the jump crossing and the drift-log crossing in two different parts of the jam.
-export const iceJamSpot = (s: State, id: string): boolean => {
+// places the jump crossing and the drift-log crossing in two different parts of the jam, and struggle/defuse unlock
+// their physical choice spots once their setup cutscene finishes.
+export const iceJamSpot = (s: State, id: string, staged?: string): boolean => {
   const stage = iceJamStage(s)
   if (stage === 'arrival') return stopped(s) ? id === JAM_SPOT.id : id === BLUFF_SPOT.id
   if (stage === 'chase') return id === LEAD_SPOT.id || id === LOGS_SPOT.id
   if (stage === 'chaseJump' || stage === 'chaseLogs') return id === CUTBANK_SPOT.id
-  if (stage === 'struggle') return id === MAJOR_SPOT.id
+  if (stage === 'struggle') {
+    if (staged === 'a4_struggle_intro') return id === SHOULDER_SPOT.id || id === TALK_SPOT.id
+    return id === MAJOR_SPOT.id
+  }
   if (stage === 'struggleDone') return id === SATCHEL_SPOT.id
-  if (stage === 'defuse' || stage === 'defuseDone') return id === CHARGES_SPOT.id
+  if (stage === 'defuse') {
+    if (staged === 'a4_defuse_intro') return id === PULL_CAP_SPOT.id || id === CUT_FUSE_SPOT.id || id === FREEZE_SPOT.id
+    return id === CHARGES_SPOT.id
+  }
+  if (stage === 'defuseDone') return id === CHARGES_SPOT.id
   if (stage === 'aftermath') return id === AFTERMATH_SPOT.id
   return false
 }
@@ -453,5 +466,20 @@ export const iceJam: Space = {
   props,
   figures,
   // `lead` before `logs` so the smoke plan's first-choice walk approaches the jump crossing first.
-  spots: [JAM_SPOT, BLUFF_SPOT, LEAD_SPOT, LOGS_SPOT, CUTBANK_SPOT, MAJOR_SPOT, SATCHEL_SPOT, CHARGES_SPOT, AFTERMATH_SPOT],
+  spots: [
+    JAM_SPOT,
+    BLUFF_SPOT,
+    LEAD_SPOT,
+    LOGS_SPOT,
+    CUTBANK_SPOT,
+    MAJOR_SPOT,
+    SHOULDER_SPOT,
+    TALK_SPOT,
+    SATCHEL_SPOT,
+    CHARGES_SPOT,
+    PULL_CAP_SPOT,
+    CUT_FUSE_SPOT,
+    FREEZE_SPOT,
+    AFTERMATH_SPOT,
+  ],
 }
