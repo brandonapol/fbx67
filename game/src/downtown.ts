@@ -332,8 +332,56 @@ const doorPiece = (b: Building): readonly Piece[] => {
 // The river and its edge. Water is drawn as one sheet and blocked as four, around the bridge deck and the float.
 export const WATER_EDGE = -10
 export const BRIDGE: Rect = [-6, 6, PLAY[2], 2]
+export const BRIDGE_WALKOUT: Rect = [-5, 5, -24, 2]
 export const FLOAT: Rect = [112, 126, -22, -10]
 export const GANGWAY: Rect = [117, 120, -10, 0]
+
+// Steel Warren truss side girders, concrete sidewalk curbs, and overhead portal cross-braces for the walkable south
+// span of the Cushman Street Bridge (x -5..5, z -24..2). Small truss members are `flat: true` so shadow-cascade draw
+// calls stay lean across downtown and Act 3's cushman space.
+const BRIDGE_STEEL = '#4f575c'
+const bridgeTruss: readonly Piece[] = [
+  // Sidewalk curbs flanking the bridge roadway (top 0.115 clears deck BOARDS 0.09 with zero z-fighting)
+  piece([-5.45, -4.1, -24, 2], 0.115, color.walk, 'ground', undefined, TEX.concrete),
+  piece([4.1, 5.45, -24, 2], 0.115, color.walk, 'ground', undefined, TEX.concrete),
+  // Left & right steel Warren truss girders (x = ±5.65, z = -24..0)
+  ...([-5.65, 5.65] as const).flatMap((x): readonly Piece[] => [
+    // Bottom & top chords
+    { box: { x, z: -12, w: 0.24, d: 24 }, h: 0.28, y: 0.1, color: BRIDGE_STEEL, flat: true, roughness: 0.56, metalness: 0.35 },
+    { box: { x, z: -12, w: 0.24, d: 24 }, h: 0.28, y: 3.85, color: BRIDGE_STEEL, flat: true, roughness: 0.56, metalness: 0.35 },
+    // Vertical steel posts
+    ...[0, -8, -16, -24].map((z): Piece => ({
+      box: { x, z, w: 0.2, d: 0.2 },
+      h: 3.85,
+      y: 0.1,
+      color: BRIDGE_STEEL,
+      flat: true,
+      roughness: 0.56,
+      metalness: 0.35,
+    })),
+    // Alternating Warren diagonal struts
+    ...([-4, -12, -20] as const).map((z, i): Piece => ({
+      box: { x, z, w: 0.15, d: 0.15 },
+      h: 5.2,
+      y: 0.15,
+      color: BRIDGE_STEEL,
+      flat: true,
+      roughness: 0.56,
+      metalness: 0.35,
+      rot: [i % 2 === 0 ? 48 : -48, 0, 0],
+    })),
+  ]),
+  // Overhead portal cross-braces framing the bridge entrance and Chena River / White Mountains vista
+  ...[0, -24].map((z): Piece => ({
+    box: { x: 0, z, w: 11.54, d: 0.24 },
+    h: 0.24,
+    y: 3.92,
+    color: BRIDGE_STEEL,
+    flat: true,
+    roughness: 0.56,
+    metalness: 0.35,
+  })),
+]
 
 const river: readonly Piece[] = [
   piece([PLAY[0] - 40, PLAY[1] + 40, PLAY[2] - 60, WATER_EDGE], 0.02, color.water, 'ground'),
@@ -345,8 +393,8 @@ const river: readonly Piece[] = [
     [FLOAT[1], PLAY[1], PLAY[2], WATER_EDGE],
   ] as const).map((r) => piece(r, 0.01, color.water, 'blocker')),
   piece([BRIDGE[0], BRIDGE[1], BRIDGE[2], BRIDGE[3]], BOARDS, color.deck, 'ground', undefined, TEX.concrete),
-  piece([BRIDGE[0] - 0.4, BRIDGE[0], BRIDGE[2], 0], 1.0, color.rail, 'solid'),
-  piece([BRIDGE[1], BRIDGE[1] + 0.4, BRIDGE[2], 0], 1.0, color.rail, 'solid'),
+  piece([BRIDGE[0] - 0.4, -5.45, BRIDGE[2], 0], 1.05, color.rail, 'solid', undefined, { roughness: 0.72 }),
+  piece([5.45, BRIDGE[1] + 0.4, BRIDGE[2], 0], 1.05, color.rail, 'solid', undefined, { roughness: 0.72 }),
   piece(FLOAT, 0.12, color.boards, 'ground', undefined, TEX.boards),
   piece(GANGWAY, BOARDS, color.boards, 'ground', undefined, TEX.boards),
   ...[24, 31, 38, 52, 61].map((x) => piece([x, x + 1.4, -9.5, -5.5], 0.5, color.boards, 'solid')),
@@ -541,6 +589,62 @@ export const downtownStreetVehicles: readonly StreetVehiclePlacement[] = [
     kind: 'sedan',
     props: placeVehicle(sedan1967({ paint: PERIOD_PAINTS.ochre, solid: true }), vec(-2.88, 117), 'south'),
   },
+]
+
+// Overhead power-line cables strung cleanly between consecutive Second Avenue power poles (POLE_XS at z = 51.6).
+export const powerLines: readonly Piece[] = POLE_XS.slice(1).map((x1, i): Piece => {
+  const x0 = POLE_XS[i]!
+  return {
+    box: { x: (x0 + x1) / 2, z: 51.6, w: x1 - x0, d: 0.05 },
+    h: 0.05,
+    y: 8.45,
+    color: '#252628',
+    flat: true,
+    roughness: 0.72,
+  }
+})
+
+// Period 1967 Second Ave curb parking meters, river-walk & Lacey Street Theater wooden benches, and galvanized trash
+// barrels. Exported separately and attached to `downtown` and `flood` in levels.ts so Act 3's `cushman` space stays
+// lean and safely under docs/perf.md's 1,500 draw-call cap.
+export const PARKING_METERS: readonly (readonly [number, number])[] = [
+  [18, 51.75],
+  [33, 51.75],
+  [50, 51.75],
+  [96, 51.75],
+  [29, 60.25],
+  [46, 60.25],
+]
+
+export const STREET_BENCHES: readonly (readonly [number, number])[] = [
+  [-14, 1.5],
+  [18, 1.5],
+  [52, 1.5],
+  [62, 63.4],
+]
+
+export const TRASH_BARRELS: readonly (readonly [number, number])[] = [
+  [38.4, 51.5],
+  [73.2, 51.5],
+  [8.0, 60.5],
+  [11.0, 1.6],
+]
+
+export const downtownStreetFurniture: readonly Piece[] = [
+  ...bridgeTruss,
+  ...powerLines,
+  ...PARKING_METERS.flatMap(([x, z]): readonly Piece[] => [
+    { box: { x, z, w: 0.08, d: 0.08 }, h: 1.15, color: '#5a5d60', shape: 'cylinder', flat: true, roughness: 0.54, metalness: 0.35 },
+    { box: { x, z, w: 0.14, d: 0.1 }, h: 0.22, y: 1.15, color: '#464a4d', flat: true, roughness: 0.5, metalness: 0.35 },
+  ]),
+  ...STREET_BENCHES.flatMap(([x, z]): readonly Piece[] => [
+    { box: { x, z, w: 1.6, d: 0.44 }, h: 0.46, color: '#785e42', solid: true, flat: true, roughness: 0.84 },
+    { box: { x, z: z + 0.2, w: 1.6, d: 0.08 }, h: 0.4, y: 0.46, color: '#6b533a', flat: true, roughness: 0.84 },
+  ]),
+  ...TRASH_BARRELS.flatMap(([x, z]): readonly Piece[] => [
+    { box: { x, z, w: 0.52, d: 0.52 }, h: 0.82, color: '#7a8084', shape: 'cylinder', solid: true, flat: true, roughness: 0.52, metalness: 0.35 },
+    { box: { x, z, w: 0.56, d: 0.56 }, h: 0.06, y: 0.78, color: '#5a6064', shape: 'cylinder', flat: true, roughness: 0.48, metalness: 0.4 },
+  ]),
 ]
 
 const furniture: readonly Piece[] = [
