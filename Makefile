@@ -124,7 +124,10 @@ test/text/matrix: ## Decision matrix matches routes/matrix-summary.json
 test/text/explore: ## Exhaustive sweep of every reachable state (~15 s, 1.5 GB)
 	cd $(TEXT) && npm run -s explore
 
-.PHONY: generate/routes generate/characters generate/assets generate/audio test/assets
+.PHONY: generate/routes generate/characters generate/assets generate/audio test/assets capture/cutscene
+capture/cutscene: build/game ## Capture a storyboard contact sheet PNG for a cutscene (ID=<cutscene-id>, optional OUT=<path>)
+	@[[ -n "$(ID)" ]] || { echo "Usage: make capture/cutscene ID=<cutscene-id> [OUT=<path>]"; exit 1; }
+	cd $(GAME) && node smoke/captureCutscene.ts "$(ID)" $(if $(OUT),"$(OUT)",)
 generate/routes: ## Regenerate golden transcripts and the matrix summary
 	cd $(TEXT) && npm run -s golden
 

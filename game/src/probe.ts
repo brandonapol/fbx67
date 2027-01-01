@@ -5,7 +5,7 @@ import type { Brawl } from './barfight.ts'
 import { WADE_STOOL, begin, play, roomOf, wade } from './barfight.ts'
 import { idle } from './combat.ts'
 import type { Game } from './prologue.ts'
-import { still, tick } from './prologue.ts'
+import { beginCutscene, handoffCutscene, still, tick } from './prologue.ts'
 import type { Shot, View } from './render.ts'
 import type { Vec } from './world.ts'
 import { vec } from './world.ts'
@@ -370,5 +370,20 @@ export const installProbe = (view: View, live: Live): void => {
     return app.root.findByName(name)?.enabled ?? false
   }
 
-  w.__prologue = { ...w.__prologue, capture, release, visit, advance, record, sampleMoment, shown, samples: () => rec.samples, poses: () => Object.keys(poses) }
+  const cutscene = async (id: string | undefined, t?: number): Promise<void> => {
+    if (id === undefined) {
+      live.set(handoffCutscene(live.get()))
+      app.timeScale = 1
+      await frames(1)
+      return
+    }
+    live.set(beginCutscene(live.get(), id, t !== undefined ? { t, preview: true } : undefined))
+    app.timeScale = t !== undefined ? 0 : 1
+    await frames(1)
+    await view.ready()
+    if (t !== undefined) freezeAnims(app.root.findComponents('anim') as unknown as AnimLike[])
+    await frames(2)
+  }
+
+  w.__prologue = { ...w.__prologue, capture, release, visit, advance, record, sampleMoment, shown, cutscene, samples: () => rec.samples, poses: () => Object.keys(poses) }
 }
