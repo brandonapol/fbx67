@@ -1,7 +1,8 @@
 import type { Game, Input } from './prologue.ts'
-import { interact, press, still, tick } from './prologue.ts'
+import { focus, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import type { Lab, Method } from './photoLab.ts'
 import { DRAWERS, SEARCH_TIME, spotter } from './photoLab.ts'
+import { CROSS_CHECK_SPOT, PULL_ALL_SPOT } from './eielson.ts'
 import type { Vec } from './world.ts'
 import { distance, sub, vec } from './world.ts'
 
@@ -80,6 +81,7 @@ const near = (a: Vec, b: Vec): boolean => distance(a, b) < 0.6
 export const labNext = (g: Game, method: Method): LabStep => {
   const lab = g.lab
   if (!lab) throw new Error('no photo lab run')
+  if (g.cutscene) return { kind: 'key', key: 'Enter' }
   if (g.panel) {
     const want = g.panel.kind === 'busted' ? 'retry' : `note:${method}`
     const i = g.panel.buttons.findIndex((b) => b.id === want)
@@ -87,6 +89,12 @@ export const labNext = (g: Game, method: Method): LabStep => {
     return { kind: 'key', key: String(i + 1) }
   }
   if (g.holding || lab.caught !== undefined) return WAIT
+  if (!lab.method && g.staged === 'a2_photos_drawers') {
+    const spot = method === 'crossCheck' ? CROSS_CHECK_SPOT : PULL_ALL_SPOT
+    return focus(g)?.id === spot.id
+      ? { kind: 'interact', spot: spot.id, hold: false }
+      : { kind: 'walk', spot: spot.id, points: [], yaw: yawTo(g.pos, spot) }
+  }
   const ahead = (from: Vec, legs: readonly Leg[]) => clear(lab, from, legs)
   if (lab.phase === 'in') return ahead(g.pos, [{ points: [...IN, ...TO_HIDE], stay: 2 }]) ? walk([...IN, ...TO_HIDE], DRAWERS) : WAIT
   const left = SEARCH_TIME[lab.method ?? method] - lab.searched
@@ -105,7 +113,7 @@ const DT = 1 / 30
 
 const walkTo = (g: Game, to: Vec): Game => {
   let cur = g
-  for (let n = 0; distance(cur.pos, to) >= 0.15 && !cur.panel && cur.space === g.space; n++) {
+  for (let n = 0; distance(cur.pos, to) >= 0.15 && !cur.panel && !cur.cutscene && cur.space === g.space; n++) {
     if (n > 30 * 120) throw new Error(`stuck at ${cur.pos.x.toFixed(2)},${cur.pos.z.toFixed(2)} walking to ${to.x},${to.z}`)
     const input: Input = { dir: sub(to, cur.pos), hold: false, limit: distance(to, cur.pos) }
     cur = tick(cur, input, DT)
@@ -115,18 +123,21 @@ const walkTo = (g: Game, to: Vec): Game => {
 
 // Does a step with the same input main.ts would.
 export const act = (g: Game, s: LabStep): Game => {
-  if (s.kind === 'key') return press(g, g.panel!.buttons[Number(s.key) - 1]!.id)
+  if (s.kind === 'key') {
+    if (g.cutscene && s.key === 'Enter') return skipActiveCutscene(g)
+    return press(g, g.panel!.buttons[Number(s.key) - 1]!.id)
+  }
   if (s.kind === 'interact') {
     const started = interact(g)
     const fill = (cur: Game, n: number): Game => (cur.holding && n < 30 * 60 ? fill(tick(cur, { dir: vec(0, 0), hold: true }, DT), n + 1) : cur)
     return s.hold ? fill(started, 0) : started
   }
   if (s.kind === 'walk') {
-    const there = s.points.reduce((cur, [x, z]) => (cur.panel || cur.space !== g.space ? cur : walkTo(cur, vec(x, z))), g)
-    return there.panel || there.space !== g.space ? there : tick(there, { ...still, view: s.yaw }, DT)
+    const there = s.points.reduce((cur, [x, z]) => (cur.panel || cur.cutscene || cur.space !== g.space ? cur : walkTo(cur, vec(x, z))), g)
+    return there.panel || there.cutscene || there.space !== g.space ? there : tick(there, { ...still, view: s.yaw }, DT)
   }
   const n = Math.max(1, Math.round(s.seconds / DT))
-  const wait = (cur: Game, i: number): Game => (i === 0 || cur.panel ? cur : wait(tick(cur, still, DT), i - 1))
+  const wait = (cur: Game, i: number): Game => (i === 0 || cur.panel || cur.cutscene ? cur : wait(tick(cur, still, DT), i - 1))
   return wait(g, n)
 }
 

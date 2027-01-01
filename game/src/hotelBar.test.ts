@@ -40,7 +40,7 @@ import {
 import type { Box } from './world.ts'
 import { angleTo, blocked, distance, hits, lineOfSight, sub, vec } from './world.ts'
 import type { Game } from './prologue.ts'
-import { available, interact, press, still, tick } from './prologue.ts'
+import { available, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route, spaceFor } from './router.ts'
 import { solids, spaces } from './levels.ts'
@@ -243,7 +243,7 @@ const walkTo = (g: Game, to: { x: number; z: number }): Game => {
 const atKitchen = startFrom(hash(pathTo('a2_hotel')), '')
 const asked = (() => {
   const near = walkTo(atKitchen, vec(-0.5, 0))
-  return interact(tick(near, { ...still, view: angleTo(near.pos, TABLE_SPOT) }, GDT))
+  return skipActiveCutscene(interact(tick(near, { ...still, view: angleTo(near.pos, TABLE_SPOT) }, GDT)))
 })()
 const inBar = press(asked, 'note:guitar')
 
@@ -271,10 +271,10 @@ Object.entries(ends).forEach(([seat, note]) => {
   test(`the whole set on the ${seat}: the story hears ${note}, on the text build's path`, () => {
     const played = playBar(inBar, seat as SeatId)
     assert.equal(played.space, 'hotelBar')
-    assert.equal(played.panel?.title, menu(played.story).title, 'what he heard is the scene\'s own text')
-    assert.equal(played.panel?.text, menu(played.story).text)
+    assert.equal(played.panel, undefined)
+    assert.equal(played.cutscene?.id, note === 'heardMost' ? 'a2_hotel_heard_cut' : 'a2_hotel_pieces_cut')
     assert.deepEqual(played.story, textBuild(played))
-    const told = press(played, `note:${played.panel!.buttons[0]!.id.slice(5)}`)
+    const told = skipActiveCutscene(played)
     assert.deepEqual(told.story, sendMission(hotel, note))
     assert.deepEqual(told.story, textBuild(told), 'parity with the text build')
     assert.equal(told.space, 'hall', 'out of the bar, Wade goes on to the Chiefs meeting in its hall (chiefsMeeting.ts)')
@@ -329,16 +329,17 @@ test('stared at by the booth: busted, and the retry is the start of that song, w
   assert.equal(retried.bar?.song, undefined)
   assert.deepEqual(retried.bar?.heard, firstSong.bar?.heard)
   const done = playBar(retried, 'boothStool')
-  const told = press(done, `note:${done.panel!.buttons[0]!.id.slice(5)}`)
+  const told = skipActiveCutscene(done)
   assert.deepEqual(told.story, sendMission(hotel, 'heardMost'), 'and the set can still be played to the end')
 })
 
-test('a link straight to what Wade heard opens its menu in the bar, with no set to play', () => {
+test('a link straight to what Wade heard plays its cutscene in the bar, with no set to play', () => {
   const g = startFrom(hash([...pathTo('a2_hotel'), 1, 1]), '')
   assert.equal(place(g.story), 'hotelBar')
   assert.equal(g.space, 'hotelBar')
   assert.equal(g.bar, undefined)
-  assert.equal(g.panel?.title, menu(g.story).title)
+  assert.equal(g.panel, undefined)
+  assert.equal(g.cutscene?.id, 'a2_hotel_heard_cut')
 })
 
 test('the ratchet counts the hotel bar\'s set as the sender of heard most and heard pieces', () => {

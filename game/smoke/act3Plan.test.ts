@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { menu, weather } from '../../text-game/src/story.ts'
 import { replayPath, startFrom } from '../src/start.ts'
 import type { Game } from '../src/prologue.ts'
-import { interact, press, still, tick } from '../src/prologue.ts'
+import { interact, press, skipActiveCutscene, still, tick } from '../src/prologue.ts'
 import { sheet } from '../src/letters.ts'
 import type { Vec } from '../src/world.ts'
 import { distance, sub, vec } from '../src/world.ts'
@@ -22,7 +22,7 @@ const STEER_TICKS = 15
 
 const walkTo = (g: Game, to: Vec): Game => {
   let cur = g
-  for (let n = 0; distance(cur.pos, to) >= 0.15 && !cur.panel && cur.space === g.space; n++) {
+  for (let n = 0; distance(cur.pos, to) >= 0.15 && !cur.panel && !cur.cutscene && cur.space === g.space; n++) {
     if (n > 30 * 300) throw new Error(`stuck at ${cur.pos.x.toFixed(2)},${cur.pos.z.toFixed(2)} walking to ${to.x},${to.z} in ${cur.space}`)
     cur = tick(cur, { dir: sub(to, cur.pos), hold: false, limit: distance(to, cur.pos) }, DT)
   }
@@ -32,6 +32,7 @@ const walkTo = (g: Game, to: Vec): Game => {
 // Does a step the way main.ts does with the same input, as act1Plan.test.ts does.
 const act = (g: Game, s: Step): Game => {
   if (s.kind === 'key') {
+    if (g.cutscene && s.key === 'Enter') return skipActiveCutscene(g)
     const i = Number(s.key) - 1
     const id = g.home ? `note:${sheet(g.home).buttons[i]!.note}` : g.panel!.buttons[i]!.id
     return press(g, id)
@@ -44,7 +45,7 @@ const act = (g: Game, s: Step): Game => {
   if (s.kind === 'walk') {
     // A walk ends where the story takes Wade on the way (out of the photo lab's records room).
     const there = s.points.reduce((cur, [x, z]) => (cur.space === g.space ? walkTo(cur, vec(x, z)) : cur), g)
-    return there.panel || there.space !== g.space ? there : tick(there, { ...still, view: s.yaw }, DT)
+    return there.panel || there.cutscene || there.space !== g.space ? there : tick(there, { ...still, view: s.yaw }, DT)
   }
   if (s.kind === 'steer') {
     // On skis or on Cushman: head for the point a moment with the push held, as the browser's walk-to does.

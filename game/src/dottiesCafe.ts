@@ -38,9 +38,18 @@ export const DOTTIE_AT = vec(0.1, 2.95)
 export const SPAWN_FACING = angleTo(SPAWN, DOTTIE_AT)
 
 export const COUNTER_SPOT: Interactable = { id: 'counter', x: WADE_STOOL.x, z: WADE_STOOL.z, r: 1.6, prompt: 'Sit at the counter' }
+export const CAFE_SEARCH_SPOT: Interactable = { id: 'cafeSearch', x: -0.2, z: 1.55, r: 1.6, note: 'search' }
+export const CAFE_REFUSE_SPOT: Interactable = { id: 'cafeRefuse', x: -2.2, z: -0.6, r: 1.6, note: 'refuse' }
+export const CAFE_LIE_LOW_SPOT: Interactable = { id: 'cafeLieLow', x: -0.2, z: 1.55, r: 1.6, note: 'lieLow' }
+export const CAFE_DIG_SPOT: Interactable = { id: 'cafeKeepDigging', x: -2.2, z: -0.6, r: 1.6, note: 'keepDigging' }
 
-// The counter is there to use only on a gossip visit: then Dottie's read on the heat and the scene's menu come up.
-export const counterSpot = (s: State, id: string): boolean => id === COUNTER_SPOT.id && visiting(s)
+// The counter is there to use only on a gossip visit: after Dottie's Act 2 cutscene, the diegetic choice spots appear.
+export const counterSpot = (s: State, id: string, staged?: string): boolean => {
+  if (!visiting(s)) return false
+  if (staged === 'a2_cafe_co') return id === CAFE_SEARCH_SPOT.id || id === CAFE_REFUSE_SPOT.id
+  if (staged === 'a2_cafe_heat') return id === CAFE_LIE_LOW_SPOT.id || id === CAFE_DIG_SPOT.id
+  return id === COUNTER_SPOT.id
+}
 
 const wall = (x: number, z: number, w: number, d: number, color: string): Prop => ({ box: { x, z, w, d }, h: 3, color, solid: true, occludes: true })
 const on = (x: number, z: number, w: number, d: number, y: number, h: number, color: string, shape?: 'cylinder'): Prop => ({
@@ -130,5 +139,5 @@ export const cafe: Space = {
   spawnFacing: SPAWN_FACING,
   props,
   figures,
-  spots: [COUNTER_SPOT],
+  spots: [COUNTER_SPOT, CAFE_SEARCH_SPOT, CAFE_REFUSE_SPOT, CAFE_LIE_LOW_SPOT, CAFE_DIG_SPOT],
 }

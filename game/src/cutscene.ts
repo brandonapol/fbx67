@@ -8,6 +8,7 @@ import type { Vec } from './world.ts'
 import { vec } from './world.ts'
 import { PROLOGUE_CUTSCENES } from './cutscenes/prologue.ts'
 import { ACT1_CUTSCENES } from './cutscenes/act1.ts'
+import { ACT2_CUTSCENES } from './cutscenes/act2.ts'
 
 export type Ease = 'cut' | 'linear' | 'smooth' | 'inOut'
 
@@ -366,7 +367,7 @@ export const storyboardTimestamps = (spec: CutsceneSpec): readonly number[] => {
 }
 
 // Built-in cutscene registry for Act PRs (#587-#591) to register specs.
-export const cutscenes = new Map<string, CutsceneSpec>([...PROLOGUE_CUTSCENES, ...ACT1_CUTSCENES].map((s) => [s.id, s] as const))
+export const cutscenes = new Map<string, CutsceneSpec>([...PROLOGUE_CUTSCENES, ...ACT1_CUTSCENES, ...ACT2_CUTSCENES].map((s) => [s.id, s] as const))
 
 export const registerCutscene = (spec: CutsceneSpec): CutsceneSpec => {
   cutscenes.set(spec.id, spec)

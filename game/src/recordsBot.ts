@@ -88,6 +88,7 @@ const nextSpot = (s: Search, way: Way): Interactable & Readonly<{ hold: number }
 export const recordsNext = (g: Game, way: Way): LabStep => {
   const s = g.records
   if (!s) throw new Error('no search of the land office')
+  if (g.cutscene) return { kind: 'key', key: 'Enter' }
   // Every panel here has one button: on along the line, close it, or try again.
   if (g.panel) return { kind: 'key', key: '1' }
   if (g.holding || s.caught) return WAIT

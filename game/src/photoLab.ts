@@ -3,7 +3,7 @@ import { mission, place } from '../../text-game/src/story.ts'
 import type { Box, Vec } from './world.ts'
 import { angleBetween, angleTo, distance, lineOfSight, vec } from './world.ts'
 import type { Rect } from './downtown.ts'
-import { DRAWERS, LAB, LAB_SPOT, RECORDS, pieces, spawns } from './eielson.ts'
+import { CROSS_CHECK_SPOT, DRAWERS, LAB, LAB_SPOT, LOCKUP_WAY_SPOT, LUNCH_WAY_SPOT, PULL_ALL_SPOT, RECORDS, pieces, spawns } from './eielson.ts'
 
 export { DRAWERS }
 import { yawOf } from './downtown.ts'
@@ -271,9 +271,15 @@ export const catcher = (lab: Lab): Walker => walkers.find((w) => w.id === lab.by
 
 // The way to the records room is there to use only where the story's photo lab mission starts, before Wade has picked
 // his way in; the drawers in the records room until the prints are in hand.
-export const labSpot = (s: State, lab: Lab | undefined, id: string): boolean => {
-  if (id === LAB_SPOT.id) return mission(s)?.id === 'thePhotoLab' && !lab
-  if (id === DRAWERS.id) return place(s) === 'photoRecords' && lab !== undefined && !lab.found
+export const labSpot = (s: State, lab: Lab | undefined, id: string, staged?: string): boolean => {
+  if (mission(s)?.id === 'thePhotoLab' && !lab) {
+    if (staged === 'a2_photos_counter') return id === LUNCH_WAY_SPOT.id || id === LOCKUP_WAY_SPOT.id
+    return id === LAB_SPOT.id
+  }
+  if (place(s) === 'photoRecords' && lab !== undefined && !lab.found) {
+    if (!lab.method && staged === 'a2_photos_drawers') return id === CROSS_CHECK_SPOT.id || id === PULL_ALL_SPOT.id
+    return id === DRAWERS.id
+  }
   return false
 }
 

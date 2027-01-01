@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu, mission, place, send, sendMission } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, label, press, shows, still, tick } from './prologue.ts'
+import { available, focus, interact, label, press, shows, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
 import { DRAWERS, LAB_SPOT, RECORDS, spawnAt } from './eielson.ts'
@@ -46,7 +46,7 @@ const atTable = (g: Game): Game => {
   return tick(near, { ...still, view: angleTo(near.pos, TABLE_SPOT) }, DT)
 }
 
-const arrived = press(interact(atTable(asked)), GO.id)
+const arrived = press(skipActiveCutscene(interact(atTable(asked))), GO.id)
 
 const walkThrough = (g: Game, ps: readonly (readonly [number, number])[]): Game => ps.reduce((cur, [x, z]) => walkTo(cur, vec(x, z)), g)
 
@@ -62,7 +62,7 @@ const atCounter = (): Game => {
   return tick(near, { ...still, view: angleTo(near.pos, LAB_SPOT) }, DT)
 }
 
-const goes = (way: Way): Game => press(interact(atCounter()), `note:${WAY_NOTE[way]}`)
+const goes = (way: Way): Game => press(skipActiveCutscene(interact(atCounter())), `note:${WAY_NOTE[way]}`)
 
 test('the photo lab routes to the base: Wade comes in at its front door, with the records room to walk to', () => {
   assert.equal(arrived.story.scene, 'a2_photos')
@@ -77,12 +77,14 @@ test('the photo lab routes to the base: Wade comes in at its front door, with th
   assert.equal(label(there, LAB_SPOT), LAB_SPOT.prompt)
 })
 
-test("at the counter the scene's own menu asks when Wade goes in, the ways in only, and asking sends nothing", () => {
+test("at the counter the setup cutscene exposes the ways in only, and asking sends nothing", () => {
   const counter = interact(atCounter())
-  assert.equal(counter.panel?.title, menu(arrived.story).title)
-  assert.deepEqual(counter.panel?.buttons.map((b) => b.id), [...Object.values(WAY_NOTE).map((n) => `note:${n}`), 'close'])
-  assert.ok(!counter.panel?.buttons.some((b) => b.id === 'note:refuse'), 'refusing is a conversation with Lucy, not the counter')
-  assert.deepEqual(counter.story, arrived.story)
+  assert.equal(counter.panel, undefined)
+  assert.equal(counter.cutscene?.id, 'a2_photos_counter')
+  const staged = skipActiveCutscene(counter)
+  assert.deepEqual(available(staged).map((s) => s.note), Object.values(WAY_NOTE))
+  assert.ok(!available(staged).some((s) => s.note === 'refuse'), 'refusing is a conversation with Lucy, not the counter')
+  assert.deepEqual(staged.story, arrived.story)
 })
 
 test('picking a way in starts the run at the counter and sends nothing yet', () => {
@@ -184,8 +186,11 @@ const atDrawers = (g: Game, method: Method): Game => {
   const facing = tick(there, { ...still, view: angleTo(there.pos, DRAWERS) }, DT)
   assert.equal(focus(facing)?.id, DRAWERS.id)
   const opened = interact(facing)
-  assert.equal(opened.panel?.title, menu(opened.story).title, "the records room's own menu asks how")
-  return press(opened, `note:${method}`)
+  assert.equal(opened.panel, undefined)
+  assert.equal(opened.cutscene?.id, 'a2_photos_drawers')
+  const staged = skipActiveCutscene(opened)
+  assert.deepEqual(available(staged).map((s) => s.note), ['crossCheck', 'pullAll'])
+  return press(staged, `note:${method}`)
 }
 
 test('the way in goes as Wade steps into the records room, on the text build\'s path', () => {
@@ -278,11 +283,10 @@ test("every way through the photo lab is reachable by play and lands where its m
   assert.equal(m?.id, 'thePhotoLab')
   assert.deepEqual(Object.keys(ways).sort(), m!.endings.map((e) => e.note).sort())
   Object.entries(ways).forEach(([note, how]) => {
-    const g = how === 'refuse' ? press(interact(atTable(asked)), 'note:refuse') : playLab(goes(how[0]), how[1])
+    const g = how === 'refuse' ? press(skipActiveCutscene(interact(atTable(asked))), 'note:refuse') : playLab(goes(how[0]), how[1])
     assert.equal(g.story.scene, 'a2_hotel', note)
     assert.equal(g.space, 'kitchen', 'off the base, Wade comes into Lucy\'s kitchen')
-    if (how === 'refuse') assert.equal(g.panel?.title, menu(g.story).title, 'refusing at her table, he is there for the hotel bar\'s menu')
-    else assert.equal(g.panel, undefined, 'he walks to her table for the hotel bar\'s menu')
+    assert.equal(g.panel, undefined, 'no modal panel; Wade uses her table for the hotel bar')
     assert.equal(g.lab, undefined, 'the run is over')
     assert.deepEqual(g.story, sendMission(arrived.story, note), note)
     assert.deepEqual(g.story, textBuild(g), `parity with the text build on ${note}`)

@@ -14,7 +14,7 @@ import { townLayer } from './freezeup.ts'
 import { clock, season } from '../../text-game/src/story.ts'
 import { route } from './router.ts'
 import type { Game } from './prologue.ts'
-import { available, inWorld, interact, press, still, tick } from './prologue.ts'
+import { available, inWorld, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { engineSenders, walk } from './notesRatchet.ts'
 import type { Interactable } from './world.ts'
@@ -105,12 +105,22 @@ Object.entries(PATHS).forEach(([tier, path]) => {
 
     // Arriving the way the engine plays it: the note before the stop sent from where it was offered.
     const before = startFrom(`#path=${path.slice(0, -1).join(',')}`, '')
-    const panels = before.panel ? [before] : available(before).map((i) => interact(facingSpot(before, i)))
-    const leads = (o: Game) => o.panel?.buttons.find((b) => b.id.startsWith('note:') && press(o, b.id).story.scene === 'a2_officer')
-    const offered = panels.find(leads)!
-    const sent = offered && leads(offered)
-    assert.ok(sent, `${there.scene} is reached by a note the engine offers at ${before.story.scene}`)
-    const g = press(offered!, sent.id)
+    const ready = before.cutscene ? skipActiveCutscene(before) : before
+    const states = ready.panel
+      ? [ready]
+      : available(ready).map((i) => {
+          const hit = interact(facingSpot(ready, i))
+          return hit.cutscene ? skipActiveCutscene(hit) : hit
+        })
+    const g = states.find((o) => o.story.scene === 'a2_officer') ?? (() => {
+      const leads = (o: Game) =>
+        available(o).find((s) => s.note && press(o, `note:${s.note}`).story.scene === 'a2_officer')?.note ??
+        o.panel?.buttons.find((b) => b.id.startsWith('note:') && press(o, b.id).story.scene === 'a2_officer')?.id.slice(5)
+      const offered = states.find(leads)
+      const note = offered && leads(offered)
+      assert.ok(note, `${there.scene} is reached by a note the engine offers at ${before.story.scene}`)
+      return press(offered!, `note:${note}`)
+    })()
     assert.deepEqual(g.story, there, 'the same state as the text build at the stop')
     assert.equal(g.space, 'street')
     assert.deepEqual(g.pos, SPAWN)
@@ -119,12 +129,11 @@ Object.entries(PATHS).forEach(([tier, path]) => {
     assert.deepEqual(available(g), [OFFICER_SPOT])
 
     const heard = interact(atOfficer(g))
-    assert.deepEqual(heard.story, there, 'hearing him out sends nothing')
-    assert.equal(heard.panel?.title, menu(there).title)
-    assert.equal(heard.panel?.text, menu(there).text, 'his lines are the scene’s own text')
-    assert.deepEqual(heard.panel?.buttons.map((b) => b.id), menu(there).options.map((o) => `note:${o.note}`), 'he has his say: no stepping back')
+    assert.deepEqual(heard.story, there, 'hearing him out starts the cutscene without sending yet')
+    assert.equal(heard.panel, undefined)
+    assert.equal(heard.cutscene?.id, `a2_officer_${tier}`)
 
-    const on = press(heard, 'note:walkOn')
+    const on = skipActiveCutscene(heard)
     const after = replay([...path, 1])
     assert.deepEqual(on.story, after.at(-1), 'the same state as the text build after walking on')
     assert.deepEqual(on.path, [...path, 1], 'the same notes as the text build’s path')
@@ -132,13 +141,14 @@ Object.entries(PATHS).forEach(([tier, path]) => {
   })
 })
 
-test("his tiers are the story's at every heat: the officer's text is the scene's", () => {
+test("his tiers select the matching cutscene across every heat", () => {
   const g = startFrom(`#path=${PATHS.counting.join(',')}`, '')
   const tiers = new Set<OfficerTier>()
   for (let heat = 0; heat <= 6; heat++) {
     const s = { ...g, story: { ...g.story, heat } }
-    tiers.add(officerTier(s.story))
-    assert.equal(interact(atOfficer(s)).panel?.text, menu(s.story).text, `heat ${heat}`)
+    const tier = officerTier(s.story)
+    tiers.add(tier)
+    assert.equal(interact(atOfficer(s)).cutscene?.id, `a2_officer_${tier}`, `heat ${heat}`)
   }
   assert.deepEqual([...tiers], ['curious', 'counting', 'hanging'])
 })

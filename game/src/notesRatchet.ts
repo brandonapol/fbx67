@@ -158,9 +158,10 @@ const labSenders = (stop: Stop, arrived: Game): readonly Sender[] => {
   const g = toBase(arrived)
   const spot = available(g).find((i) => i.id === LAB_SPOT.id)
   if (!spot) return []
+  const staged = skipActiveCutscene(interact(facing(g, spot)))
   const landed =
     labbed.get(stop) ??
-    Object.values(WAY_NOTE).flatMap((way) => METHODS.map((m) => playLab(press(interact(facing(g, spot)), `note:${way}`), m).story))
+    Object.values(WAY_NOTE).flatMap((way) => METHODS.map((m) => playLab(press(staged, `note:${way}`), m).story))
   labbed.set(stop, landed)
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: spot.id }))
 }
@@ -189,9 +190,10 @@ const cabineted = new WeakMap<Stop, readonly State[]>()
 const cabinetSenders = (stop: Stop, g: Game): readonly Sender[] => {
   const table = available(g).find((i) => i.id === TABLE_SPOT.id)
   if (mission(stop.state)?.id !== CABINET || !table) return []
+  const staged = skipActiveCutscene(interact(facing(g, table)))
   const landed =
     cabineted.get(stop) ??
-    GOT_IN.flatMap((how) => SEEN.map((seen) => playCabinet(press(interact(facing(g, table)), 'note:search'), how, seen).story))
+    GOT_IN.flatMap((how) => SEEN.map((seen) => playCabinet(press(staged, 'note:search'), how, seen).story))
   cabineted.set(stop, landed)
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: 'eielson', spot: DIAL_SPOT.id }))
 }
@@ -206,12 +208,14 @@ const barSenders = (stop: Stop, arrived: Game): readonly Sender[] => {
   const m = mission(stop.state)
   const table = m?.id === BAR && arrived.space === 'kitchen' ? available(arrived).find((i) => i.id === TABLE_SPOT.id) : undefined
   if (!m || !table) return []
-  const going = m.endings.flatMap((e) => e.applies.slice(0, 1)).find((n) => press(interact(facing(arrived, table)), `note:${n}`).bar)
+  const staged = skipActiveCutscene(interact(facing(arrived, table)))
+  const going = m.endings.flatMap((e) => e.applies.slice(0, 1)).find((n) => press(staged, `note:${n}`).bar)
   if (!going) return []
   const landed =
     barred.get(stop) ??
     seats.flatMap((s) => {
-      const played = playBar(press(interact(facing(arrived, table)), `note:${going}`), s.id)
+      const played = playBar(press(staged, `note:${going}`), s.id)
+      if (played.cutscene) return [skipActiveCutscene(played).story]
       return (played.panel?.buttons ?? []).map((b) => press(played, b.id).story)
     })
   barred.set(stop, landed)
@@ -333,12 +337,14 @@ export const sendersAt = (stop: Stop, without: (space: SpaceId, spot: string) =>
   const g = resume(stop.state, [0])
   // The search is played from its start; its spots send nothing on their own.
   if (g.records) return without(g.space, LOCK_SPOT.id) ? [] : recordsSenders(stop, g)
+  // An arrival cutscene that unlocks room spots (e.g. the Chiefs meeting hall) is skipped so its spots are exposed.
+  const ready = g.cutscene ? skipActiveCutscene(g) : g
   // The space Wade is in, which is not always the one the story routes to: the photo lab is asked in Lucy's kitchen.
-  const space = g.space
-  return [...(without(r.space, FIGHT) ? [] : fightSenders(stop, g)), ...(without(space, NIGHT) ? [] : nightSenders(stop)), ...(without(space, SLOPE) ? [] : skiSenders(stop, g)), ...(without(space, DIG) ? [] : digSenders(stop, g)), ...(without(space, WRECK) ? [] : wreckSenders(stop, g)), ...(without(space, TRAIL) ? [] : trailSenders(stop, g)), ...(without('eielson', LAB_SPOT.id) ? [] : labSenders(stop, g)), ...(without('eielson', DIAL_SPOT.id) ? [] : cabinetSenders(stop, g)), ...(without('hotelBar', SET) ? [] : barSenders(stop, g)), ...available(g)
+  const space = ready.space
+  return [...(without(r.space, FIGHT) ? [] : fightSenders(stop, ready)), ...(without(space, NIGHT) ? [] : nightSenders(stop)), ...(without(space, SLOPE) ? [] : skiSenders(stop, ready)), ...(without(space, DIG) ? [] : digSenders(stop, ready)), ...(without(space, WRECK) ? [] : wreckSenders(stop, ready)), ...(without(space, TRAIL) ? [] : trailSenders(stop, ready)), ...(without('eielson', LAB_SPOT.id) ? [] : labSenders(stop, ready)), ...(without('eielson', DIAL_SPOT.id) ? [] : cabinetSenders(stop, ready)), ...(without('hotelBar', SET) ? [] : barSenders(stop, ready)), ...available(ready)
     .filter((i) => !without(space, i.id))
     .flatMap((i) => {
-      const at = facing(g, i)
+      const at = facing(ready, i)
       if (focus(at)?.id !== i.id) throw new Error(`the probe cannot focus ${space}/${i.id} at ${stop.state.scene}`)
       const landed = outcomes(interact(at), depthAt(stop.state)).map((o) => o.story).filter((s) => s !== stop.state)
       return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space, spot: i.id }))

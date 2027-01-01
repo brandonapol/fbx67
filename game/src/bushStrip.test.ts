@@ -4,7 +4,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, place } from '../../text-game/src/story.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, label, press, shows, still, tick } from './prologue.ts'
+import { available, focus, interact, label, press, shows, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
 import { spaces } from './levels.ts'
@@ -56,8 +56,9 @@ const atBooth = (g: Game): Game => approach(g, vec(1.6, 0.8), BOOTH_SPOT)
 const atJake = (g: Game): Game => approach(g, vec(JAKE_SPOT.x, JAKE_SPOT.z + 1.5), JAKE_SPOT)
 
 const pressNote = (g: Game, note: string): Game => {
-  assert.ok(g.panel?.buttons.some((b) => b.id === `note:${note}`), `${g.story.scene} offers ${note}`)
-  const next = press(g, `note:${note}`)
+  const cur = g.cutscene ? skipActiveCutscene(g) : g
+  assert.ok(available(cur).some((s) => s.note === note), `${cur.story.scene} offers diegetic spot for ${note}`)
+  const next = press(cur, `note:${note}`)
   assert.deepEqual(next.story, textBuild(next), `parity with the text build at ${next.story.scene}`)
   return next
 }
@@ -101,10 +102,12 @@ test("the line at the post is the backward bowline: the tail leaves the loop out
 test('the strip sends both answers to Curly, watched or not, on the text build\'s path, with his knot as evidence', () => {
   ;[curly, press(interact(atBench(curly)), 'close')].forEach((from) => {
     const asked = interact(atCurly(from))
-    assert.equal(asked.panel?.title, menu(curly.story).title)
-    assert.deepEqual(asked.panel?.buttons.map((b) => b.id), ['note:steak', 'note:excuse', 'close'])
+    assert.equal(asked.panel, undefined)
+    assert.equal(asked.cutscene?.id, 'a2_curly_strip')
+    const staged = skipActiveCutscene(asked)
+    assert.deepEqual(available(staged).map((s) => s.note).filter(Boolean), ['steak', 'excuse'])
     ;['steak', 'excuse'].forEach((note) => {
-      const g = pressNote(asked, note)
+      const g = pressNote(staged, note)
       assert.ok(g.story.evidence.includes('curlyKnot'), note)
     })
   })
@@ -128,10 +131,12 @@ test('taking Curly up on the steak takes Wade into the Pan, Curly at the booth w
   assert.ok(rollOut(g.story))
   assert.ok(shows(g, 'roll'))
   const sat = interact(atBooth(g))
-  assert.equal(sat.panel?.title, menu(g.story).title)
-  const on = pressNote(sat, 'continue')
+  assert.equal(sat.panel, undefined)
+  assert.equal(sat.cutscene?.id, 'a2_steak_pan')
+  const on = skipActiveCutscene(sat)
   assert.equal(on.story.scene, 'a2_minto')
   assert.equal(on.space, 'kitchen')
+  assert.deepEqual(on.story, textBuild(on))
 })
 
 // Regression: the Pan's booth was lit as outdoors, the freeze-up air falling through the room, because it had no
@@ -157,13 +162,15 @@ test('a2_jake routes outside the base hangar: Jake in the door, taller than it',
   assert.ok(spaces.hangar.figures.some((f) => f.id === 'jake' && f.height === JAKE_HEIGHT))
 })
 
-test('decision 3 is deliberate and untimed: its three notes and no way to walk off, and the clock changes nothing', () => {
+test('decision 3 is deliberate and untimed: its three diegetic spots have no clock and waiting changes nothing', () => {
   const asked = interact(atJake(jake))
-  assert.equal(asked.panel?.title, menu(jake.story).title)
-  assert.deepEqual(asked.panel?.buttons.map((b) => b.id), ['note:warn', 'note:confront', 'note:ignore'])
-  const later = tick(asked, still, 600)
-  assert.deepEqual(later.story, asked.story)
-  assert.deepEqual(later.panel, asked.panel)
+  assert.equal(asked.panel, undefined)
+  assert.equal(asked.cutscene?.id, 'a2_jake_hangar')
+  const staged = skipActiveCutscene(asked)
+  assert.deepEqual(available(staged).map((s) => s.note), ['warn', 'confront', 'ignore'])
+  const later = tick(staged, still, 600)
+  assert.deepEqual(later.story, staged.story)
+  assert.equal(later.staged, staged.staged)
 })
 
 test('warning Lucy and letting it go go on to the officer on Second Avenue, on the text build\'s path', () => {
@@ -183,15 +190,19 @@ test('confronting Curly takes Wade back to the Pan for steak night: leaning on h
   assert.equal(g.space, 'steak')
   assert.ok(!shows(g, 'roll'), 'the roll is not out tonight')
   const sat = interact(atBooth(g))
-  assert.deepEqual(sat.panel?.buttons.map((b) => b.id), ['note:leanOnHim', 'note:letDrop', 'close'])
-  const dropped = pressNote(sat, 'letDrop')
+  assert.equal(sat.panel, undefined)
+  assert.equal(sat.cutscene?.id, 'a2_confront_booth')
+  const staged = skipActiveCutscene(sat)
+  assert.deepEqual(available(staged).map((s) => s.note), ['leanOnHim', 'letDrop'])
+  const dropped = pressNote(staged, 'letDrop')
   assert.equal(dropped.story.scene, 'a2_officer')
-  const leaned = pressNote(sat, 'leanOnHim')
+  const leaned = pressNote(staged, 'leanOnHim')
   assert.equal(leaned.story.scene, 'a2_confront_knot')
   assert.equal(leaned.space, 'steak')
-  assert.equal(leaned.panel?.title, menu(leaned.story).title, 'Curly is gone: the scene plays as its menu where Wade sits')
-  const on = pressNote(leaned, 'continue')
+  assert.equal(leaned.cutscene?.id, 'a2_confront_knot_cut', 'Curly walks out via staged cutscene in the booth')
+  const on = skipActiveCutscene(leaned)
   assert.equal(on.story.scene, 'a2_officer')
+  assert.deepEqual(on.story, textBuild(on))
 })
 
 test('the ratchet counts the strip, the booth and Jake as the senders of every note from a2_curly to a2_confront_knot', () => {
