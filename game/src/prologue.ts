@@ -56,7 +56,7 @@ import { COUNTER_SPOT, counterSpot } from './dottiesCafe.ts'
 import { OFFICER_SPOT } from './officerStop.ts'
 import { WHEEL, highwaySpot, seatAt as wheelSeat, skipAt, stageTime, staged } from './roadsideStop.ts'
 import type { Ski } from './skiing.ts'
-import { ARRIVE_NOTE, ROUTE_NOTES, gradeAt, heightAt, routeOf, setOff, skiFrame, terrainOf } from './skiing.ts'
+import { ARRIVE_NOTE, ROUTE_NOTES, gradeAt, heightAt, routeOf, searchTrailSpot, setOff, skiFrame, terrainOf } from './skiing.ts'
 import type { RouteId } from './skiing.ts'
 import { signalled, smells } from './searchSmoke.ts'
 import type { Night } from './survivalPlay.ts'
@@ -66,10 +66,10 @@ import { FAILED, JAKE, LETTER_TITLE, READ_HOLD, WARM_HANDS, arrival as digArriva
 import * as night from './survivalPlay.ts'
 import * as rash from './rashPlans.ts'
 import { burning, pace as footPace } from './survival.ts'
-import { COME_TO, COME_TO_FACING, CRASH_TIME, crashing, gliding, lucySeat, skipSpot as skipCrash, standOf } from './engineOut.ts'
+import { COME_TO, COME_TO_FACING, CRASH_TIME, crashSpot, crashing, gliding, lucySeat, skipSpot as skipCrash, standOf } from './engineOut.ts'
 import { crossedLead, entryFor as iceJamEntry, fuseLit, iceJamSpot, useIceJamSpot } from './iceJam.ts'
 import { hallNote, hallSpot, standFor } from './chiefsMeeting.ts'
-import { confessing, confessionEntry, confessionSpot, isConfessionSpace } from './confession.ts'
+import { confessing, confessionEntry, confessionSpot, isConfessionSpace, isFolderSpot } from './confession.ts'
 import { OPEN_FOLDER, folderPanel, leafOf } from './folder.ts'
 import { act4TownBack, act4TownSpot, isAct4TownSpace } from './act4Town.ts'
 import type { Wreck, WreckLook } from './wreck.ts'
@@ -91,6 +91,7 @@ import type { CutsceneState } from './cutscene.ts'
 import { getCutscene, isCutsceneDone, skipCutscene, startCutscene, stepCutscene } from './cutscene.ts'
 import { act1ArrivalCutscene, act1SpotCutscene } from './cutscenes/act1.ts'
 import { act2ArrivalCutscene, act2SpotCutscene } from './cutscenes/act2.ts'
+import { act3ArrivalCutscene, act3SpotCutscene, curlyCutsceneId, skiSmellCutsceneId, wrongSpotCutsceneId } from './cutscenes/act3.ts'
 
 export { ROUND_TIME } from './levels.ts'
 export { HIDE_TIME } from './camp.ts'
@@ -292,17 +293,20 @@ export const beginCutscene = (g: Game, id: string, opts?: Readonly<{ t?: number;
 export const handoffCutscene = (g: Game): Game => {
   if (!g.cutscene) return g
   const spec = getCutscene(g.cutscene.id)
-  const pos = g.space === spec.space && distance(g.pos, spec.handoff.playerPos) < 0.5 ? g.pos : spec.handoff.playerPos
+  const keepPos = g.ski !== undefined || spec.id.startsWith('a3_wrong_spot_')
+  const pos = keepPos ? g.pos : g.space === spec.space && distance(g.pos, spec.handoff.playerPos) < 0.5 ? g.pos : spec.handoff.playerPos
+  const facing = keepPos ? g.facing : spec.handoff.playerFacing
   const handed: Game = {
     ...g,
     pos,
-    facing: spec.handoff.playerFacing,
-    view: spec.handoff.playerFacing,
+    facing,
+    view: facing,
     vel: zero,
     t: spec.id === 'p_camp_arrival' ? 0 : g.t,
     cutscene: undefined,
     staged: spec.id,
   }
+  if (spec.id === 'a3_curly_warn' || spec.id === 'a3_curly_confront' || spec.id === 'a3_curly_ignore') return menuPanel(handed)
   const note = spec.id === 'p_dock_greeting' ? dockNote(handed.mailed === true) : spec.handoff.note
   if (note && menu(handed.story).options.some((o) => o.note === note)) return press(handed, `note:${note}`)
   return handed
@@ -362,8 +366,8 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'line') return searchSpot(g.story, i.id, g.staged)
     if (g.space === 'jail') return jailSpot(g.story, i.id, g.staged)
     if (g.space === 'helpTent') return tentSpot(g.story, i.id, g.staged)
-    if (g.space === 'hospital') return hospitalSpot(g.story, i.id)
-    if (g.space === 'hospitalLot') return lotSpot(g.story, i.id)
+    if (g.space === 'hospital') return hospitalSpot(g.story, i.id, g.staged)
+    if (g.space === 'hospitalLot') return lotSpot(g.story, i.id, g.staged)
     // In August the house is flooded: the only way is down the stair and out the front door.
     if (g.space === 'room') return flooded(g.story) ? i.id === 'downstairs' : i.id === 'bed' ? g.letter === 'folded' : i.id !== 'downstairs' && g.letter === undefined && (!isRoomThing(i.id) || roomThingsOpen(g.story))
     if (g.space === 'boarding') return (i.id === 'front') === flooded(g.story)
@@ -381,9 +385,10 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'curlysHangar') return hangarSpot(g.story, i.id)
     if (g.space === 'iceJam') return iceJamSpot(g.story, i.id)
     if (g.space === 'hall') return hallSpot(g.story, i.id)
-    if (isConfessionSpace(g.space)) return confessionSpot(g.story, i.id)
+    if (g.space === 'search') return g.ski === undefined && searchTrailSpot(i.id, g.staged)
+    if (isConfessionSpace(g.space)) return confessionSpot(g.story, i.id, g.staged)
     if (isAct4TownSpace(g.space)) return act4TownSpot(g.story, g.space, i.id)
-    if (g.space === 'wreck') return armSpot(g.story, g.arm, i.id) || (g.arm === undefined && wreckSpot(g.story, g.wreck, i.id))
+    if (g.space === 'wreck') return armSpot(g.story, g.arm, i.id) || crashSpot(i.id, g.staged) || (g.arm === undefined && wreckSpot(g.story, g.wreck, i.id, g.staged))
     if (g.space === 'huntingCabin') return cabinSpot(g.story, g.scuffle, i.id)
     return true
   })
@@ -548,12 +553,14 @@ const arrive = (g: Game): Game => {
   // (brokenArm.ts), then he stands by the fire to examine the engine one-handed (wreck.ts).
   if (r.space === 'wreck' && atFall(g.story)) return enter(g, 'wreck', COME_IN, COME_IN_FACING)
   if (r.space === 'wreck' && afterFall(g.story)) return inArm(g.space === 'wreck' ? g : enter(g, 'wreck'), { beat: 'splint', t: 0 })
-  // On the search the prompt (which way: the ridge or the creek) plays as its menu on the slope; once a route is picked
-  // Wade is on skis where the team split, and the top of the slope sends the scene's `follow` (skiing.ts).
+  // On the search the arrival cutscene introduces the split-up ridge and unlocks the two trailhead spots; once a route
+  // is picked Wade is on skis where the team split, and the top of the slope sends the scene's `follow` (skiing.ts).
   if (r.space === 'search') {
     const into = g.space === 'search' ? g : enter(g, 'search')
     const way = routeOf(g.path)
-    return way ? skiOff(into, way) : menuPanel(into)
+    if (way) return skiOff(into, way)
+    const searchCut = act3ArrivalCutscene('search', into.story)
+    return searchCut ? beginCutscene(into, searchCut) : menuPanel(into)
   }
   // At the Chiefs meeting the staged cutscene introduces the hall and hands off to the diegetic spots in the room
   // (chiefsMeeting.ts).
@@ -617,7 +624,7 @@ const routeOfNote = (note: string): RouteId | undefined => (Object.keys(ROUTE_NO
 
 const skiOff = (g: Game, way: RouteId): Game => {
   const sk = setOff(way)
-  return { ...g, ski: sk.ski, pos: sk.pos, facing: sk.facing, view: sk.facing, vel: zero, panel: undefined, holding: undefined }
+  return { ...g, ski: sk.ski, pos: sk.pos, facing: sk.facing, view: sk.facing, vel: zero, panel: undefined, holding: undefined, cutscene: undefined, staged: undefined }
 }
 
 // One frame on skis: the walk's input moves him by the ski rules; reaching the top of the slope sends the scene's
@@ -629,12 +636,10 @@ const skied = (g: Game, ski: Ski, input: Input, dt: number): Game => {
   return !f.skier.ski.smelled && smells(next.pos) ? smelled(next, f.skier.ski) : next
 }
 
-// The first smell of the fire: the route's own scene, with the story's word for going on, and no note. Reaching the top
-// of the slope sends that.
-const smelled = (g: Game, ski: Ski): Game => {
-  const on = menu(g.story).options.find((o) => o.note === ARRIVE_NOTE)!
-  return { ...g, vel: zero, ski: { ...ski, smelled: true }, panel: storyPanel(g.story, [], [close(on.label)]) }
-}
+// The first smell of the fire: a brief staged cutscene on skis, sending nothing. Reaching the top of the slope sends
+// `follow`.
+const smelled = (g: Game, ski: Ski): Game =>
+  beginCutscene({ ...g, vel: zero, ski: { ...ski, smelled: true } }, skiSmellCutsceneId(g.story))
 
 // The night's panel. Its object is kept while its title and buttons are unchanged, so main.ts does not rebuild the
 // buttons every frame; the text it shows is read live through panelText.
@@ -657,10 +662,10 @@ const inCrash = (g: Game, t: number): Game => {
   return { ...g, crash: t, pos: seat.at, facing: seat.heading, view: seat.heading, vel: zero, panel: undefined, holding: undefined }
 }
 
-const comeTo = (g: Game): Game => menuPanel({ ...g, crash: undefined, pos: COME_TO, facing: COME_TO_FACING, view: COME_TO_FACING, vel: zero })
+const comeTo = (g: Game): Game =>
+  beginCutscene({ ...g, crash: undefined, pos: COME_TO, facing: COME_TO_FACING, view: COME_TO_FACING, vel: zero }, 'a3_crash_come_to')
 
-// The fall or the splint, so far in: Wade is where the beat has him, and at its end the scene's own menu comes up over
-// him there (brokenArm.ts).
+// The fall or the splint, so far in: Wade is where the beat has him, and at its end the yell cutscene plays (brokenArm.ts).
 const inArm = (g: Game, a: Arm): Game => {
   const arm = { ...a, t: Math.min(a.t, timeOf(a.beat)) }
   if (a.beat === 'splint' && !playing(arm)) {
@@ -668,16 +673,16 @@ const inArm = (g: Game, a: Arm): Game => {
   }
   const s = stanceOf(arm)
   const at = { ...g, arm, pos: s.at, facing: s.facing, view: s.facing, vel: zero, panel: undefined, holding: undefined }
-  return playing(arm) ? at : menuPanel(at)
+  return playing(arm) ? at : beginCutscene(at, 'a3_arm_yell')
 }
 
 // A night button: the verb, the signal or the retry. Faded back past the first checkpoint, the night is gone and the
-// story's own order prompt comes up again.
+// crash-site diegetic choices (`buildFire`, `freeJake`) are exposed again.
 const nightPressed = (g: Game, n: Night, button: string): Game => {
   const next = night.press(n, button)
   if (next) return withNight(g, next)
   const back = g.space === 'wreck' ? { pos: COME_TO, facing: COME_TO_FACING, view: COME_TO_FACING, vel: zero } : {}
-  return menuPanel({ ...g, ...back, night: undefined, panel: undefined })
+  return { ...g, ...back, night: undefined, panel: undefined, staged: 'a3_crash_come_to' }
 }
 
 // One frame of the night. At first light the mission's note goes as the scene notes it applies, one per menu, as the
@@ -738,7 +743,7 @@ const scuffling = (g: Game, sc: Scuffle, input: Input, dt: number): Game => {
   const l = length(input.dir)
   const intent: Intent = { move: l > 1 ? scale(input.dir, 1 / l) : input.dir, run: input.run ?? false, shove: v?.shove ?? false, grab: v?.grab ?? false, use: v?.use ?? false }
   const next = playScuffle(sc, g.story, intent, dt)
-  return scuffleDone(next) ? menuPanel({ ...g, scuffle: undefined, vel: zero }) : mirrorScuffle(g, next)
+  return scuffleDone(next) ? beginCutscene({ ...g, scuffle: undefined, vel: zero }, curlyCutsceneId(g.story)) : mirrorScuffle(g, next)
 }
 
 export const resume = (story: State, path: readonly number[]): Game => (path.length ? arrive(backdrop(story, path)) : start())
@@ -1036,13 +1041,14 @@ const confessionPanel = (story: State): Panel => {
   return { ...p, buttons: [OPEN_FOLDER, ...p.buttons] }
 }
 
-// Turning the folder's leaves, or handing it back to the menu it came from. The story hears nothing of it.
+// Turning the folder's leaves, or handing it back to the live 3D room (or fallback menu). The story hears nothing of it.
 const leafed = (g: Game, button: string): Game => {
   const folder = leafOf(button)
-  return { ...g, folder, panel: folder === undefined ? confessionPanel(g.story) : folderPanel(folder) }
+  return { ...g, folder, panel: folder === undefined ? (g.staged ? undefined : confessionPanel(g.story)) : folderPanel(folder) }
 }
 
 export const interact = (g: Game): Game => {
+  if (g.cutscene) return g
   if (flying(g.flight)) return touchDown(g)
   if (crashing(g.crash)) return comeTo(g)
   if (playing(g.arm)) return inArm(g, { ...g.arm, t: timeOf(g.arm.beat) })
@@ -1083,11 +1089,16 @@ export const interact = (g: Game): Game => {
     }
     if (door?.locked) return { ...g, panel: locked(door.title) }
   }
-  // Act 1 & Act 2 staged cutscenes and diegetic world actions.
+  // Act 1, Act 2 & Act 3 staged cutscenes and diegetic world actions.
   const act1Cut = act1SpotCutscene(g.space, g.story.scene, id)
   if (act1Cut) return beginCutscene(g.space === 'office' ? douse(g) : g, act1Cut)
   const act2Cut = act2SpotCutscene(g.space, g.story, id, g.lab?.method)
   if (act2Cut) return beginCutscene(g.space === 'highway' && id === WHEEL.id ? atWheel(g, stageTime(g.story)) : g, act2Cut)
+  const act3Cut = act3SpotCutscene(g.space, g.story, id, allExamined(g.wreck))
+  if (act3Cut) {
+    const next = g.space === 'wreck' && g.wreck && isClue(id) ? { ...g, wreck: examine(g.wreck, id) } : g
+    return beginCutscene(next, act3Cut)
+  }
   if (g.space === 'line') {
     if (id === 'tent') return enter(g, 'helpTent')
     if (target.note) return press(g, `note:${target.note}`)
@@ -1095,7 +1106,9 @@ export const interact = (g: Game): Game => {
   if (g.space === 'jail' && target.note) return press(g, `note:${target.note}`)
   if (g.space === 'helpTent' && target.note) return press(g, `note:${target.note}`)
   // At St. Joseph's in winter Eli meets Wade in the ward (`a3_home`), and in the parking lot (`a3_eli`) decision 4 is
-  // deliberate and untimed: no stepping back from it, as decision 1 at the jail is asked (winterHospital.ts).
+  // deliberate and untimed: diegetic spots send the story's notes directly after the setup cutscene.
+  if (g.space === 'hospital' && target.note) return press(g, `note:${target.note}`)
+  if (g.space === 'hospitalLot' && target.note) return press(g, `note:${target.note}`)
   if (g.space === 'hospital') return { ...g, panel: storyPanel(g.story, allNotes(g.story), [close('Step back.')]) }
   if (g.space === 'hospitalLot') return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story)) }
   if (g.space === 'office') {
@@ -1108,7 +1121,7 @@ export const interact = (g: Game): Game => {
     if (id === STAND_UP_SPOT.id && starts(g.story)) return mirror({ ...g, panel: undefined }, begin('gotUp', roomOf(spaces.pan.props, spaces.pan.figures)))
     if (id === STAY_SEATED_SPOT.id && starts(g.story)) return mirror({ ...g, panel: undefined }, begin('stayedSeated', roomOf(spaces.pan.props, spaces.pan.figures)))
   }
-  // Diegetic world actions in Act 2 spaces (eielson, kitchen, strip/steak/hangar, cafe, highway).
+  // Diegetic world actions in Act 2 & Act 3 spaces (eielson, kitchen, strip/steak/hangar, cafe, highway, wreck, search).
   if (g.space === 'eielson' && target.note) return press(g, `note:${target.note}`)
   if (g.space === 'kitchen') {
     if (id === TAKE_GRID_SPOT.id) return press(g, GO.id)
@@ -1117,6 +1130,8 @@ export const interact = (g: Game): Game => {
   if (isStripSpace(g.space) && target.note) return press(g, `note:${target.note}`)
   if (g.space === 'cafe' && target.note) return press(g, `note:${target.note}`)
   if (g.space === 'highway' && target.note) return press(g, `note:${target.note}`)
+  if (g.space === 'wreck' && target.note) return press(g, `note:${target.note}`)
+  if (g.space === 'search' && target.note) return press(g, `note:${target.note}`)
   // In the photo lab the scene's own menu asks when Wade goes back to the records room; whether he does was Lucy's.
   if (g.space === 'eielson' && id === LAB_SPOT.id) return { ...g, panel: storyPanel(g.story, counterNotes(allNotes(g.story)), [close('Step back.')]) }
   // The Major at his desk, Wade's bunk, Lucy's desk the day she is let go, Barnette at his: the scene's own text and its
@@ -1147,9 +1162,12 @@ export const interact = (g: Game): Game => {
   }
   // At Jake, once the bundle is found, the scene's own text and its way home come up.
   if (g.space === 'owensCamp' && id === JAKE) return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
-  // Lucy says it, and decision 5 is Wade's: her folder to read first, no way to walk off from her and no clock. In his
-  // room or at Barnette's desk the scene's own text and its one note come up.
-  if (isConfessionSpace(g.space)) return { ...g, vel: zero, panel: confessing(g.story) ? confessionPanel(g.story) : storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
+  // Lucy says it, and decision 5 is Wade's: her folder opens tactilely via folderSpot, and diegetic spots send stay/walk/turn.
+  if (isConfessionSpace(g.space)) {
+    if (isFolderSpot(id)) return { ...g, vel: zero, folder: 0, panel: folderPanel(0) }
+    if (target.note) return press(g, `note:${target.note}`)
+    return { ...g, vel: zero, panel: confessing(g.story) ? confessionPanel(g.story) : storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
+  }
   // At the wreck's hatch Wade reaches down for Lucy, and the snow gives (brokenArm.ts).
   if (g.space === 'wreck' && id === REACH) return inArm(g, { beat: 'fall', t: 0 })
   // At the wreck, Wade examines each engine clue one-handed; once all three are examined, waking Jake opens a3_wreck's
@@ -1185,8 +1203,8 @@ export const interact = (g: Game): Game => {
     const next = sendNote(g, hallSends)
     return arrive({ ...next, pos: standFor(next.story, g.pos, hallSends), vel: zero })
   }
-  // At the barracks door the runner's knock is the scene's own text, and Wade goes out to her; the car takes its note.
-  if (g.rashNight && id === DOOR_SPOT.id) return { ...g, vel: zero, rashNight: answered(g.rashNight), panel: storyPanel(g.story, [], [close('Get your coat.')]) }
+  // At the barracks door the runner's knock plays a brief cutscene, and Wade goes out to her; the car takes its note.
+  if (g.rashNight && id === DOOR_SPOT.id) return beginCutscene({ ...g, vel: zero, rashNight: answered(g.rashNight) }, 'a3_rash_none_knock')
   if (g.rashNight && id === CAR_SPOT.id) return press(g, `note:${target.note}`)
   if (g.space === 'flood' && id === 'skiff') return press(g, 'note:continue')
   // A stool in the hotel bar: Wade sits and the next song starts.
@@ -1202,7 +1220,7 @@ export const press = (g: Game, button: string): Game => {
   if (g.rash) return button.startsWith('rash:') ? rashPressed(g, g.rash, button) : g
   // The order prompt after the crash starts the night instead of sending the note: the night sends it at first light.
   const begun = button.startsWith('note:') ? night.begins(g.story, button.slice(5)) : undefined
-  if (begun) return withNight({ ...g, panel: undefined }, begun)
+  if (begun) return withNight({ ...g, panel: undefined, cutscene: undefined, staged: undefined }, begun)
   // Picking burn or gunpoint at a3_rash starts the lead-in instead of sending the note: Lucy's interception sends it.
   const begunRash = button.startsWith('note:') ? rash.begins(g.story, button.slice(5)) : undefined
   if (begunRash) return withRash({ ...g, panel: undefined }, begunRash)
@@ -1302,14 +1320,13 @@ const roadside = (g: Game, dt: number): Game => {
 // Owen's second letter, read mitts off: the line about where he put things.
 const owenLetterPanel = (story: State): Panel => ({ kind: 'story', title: LETTER_TITLE, text: letterLine(story), buttons: [close('Mitts back on.')] })
 
-// A spot dug to the bottom (owensCamp.ts): its note, if the story takes one, goes. A wrong first spot is the scene's own
-// beat, the reread: twenty minutes of light mitts off for the line, which comes up under the scene's text.
+// A spot dug to the bottom (owensCamp.ts): its note, if the story takes one, goes. A wrong first spot plays the
+// reread cutscene: twenty minutes of light mitts off for Owen's letter line.
 const dugOut = (g: Game, d: Dig, spot: CacheSpot): Game => {
   const r = dugAt(g.story, d, spot, g.pos, g.facing)
   const sent = r.send ? sendNote({ ...g, dig: r.dig }, r.send) : { ...g, dig: r.dig }
   if (!r.send || !digging(sent.story)) return sent
-  const m = menu(sent.story)
-  return { ...sent, dig: reread(r.dig), panel: { kind: 'story', title: m.title, text: `${m.text}\n\n${letterLine(sent.story)}`, buttons: [close('Mitts back on.')] } }
+  return beginCutscene({ ...sent, dig: reread(r.dig) }, wrongSpotCutsceneId(sent.story.owenCache))
 }
 
 // The cold and the light at Owen's camp, once a frame: mitts off while she digs or reads. Freezing too long or the

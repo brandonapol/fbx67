@@ -221,6 +221,13 @@ const jake: Figure = { ...jakeLook, id: JAKE_ID, at: vec(0.6, 0.2), facing: Math
 // well as Wade's morning at the wreck (brokenArm.ts, wreck.ts).
 export const WRECK_SCENES: readonly SceneId[] = sceneIds.filter((scene) => place({ ...initialState, scene }) === 'crashSite')
 
+// Diegetic world choice spots unlocked after coming to from the crash (a3_crash_come_to).
+export const BUILD_FIRE_SPOT: Interactable = { id: 'buildFire', x: FIRE_AT.x, z: FIRE_AT.z, r: 2.0, note: 'fire' }
+export const FREE_JAKE_SPOT: Interactable = { id: 'freeJake', x: PLACE_AT.cabin.x, z: PLACE_AT.cabin.z, r: 2.0, note: 'jake' }
+
+export const crashSpot = (id: string, staged?: string): boolean =>
+  staged === 'a3_crash_come_to' && (id === BUILD_FIRE_SPOT.id || id === FREE_JAKE_SPOT.id)
+
 // The space, everything but its id: levels.ts adds it as `wreck`.
 export const wreckSpace: Omit<Space, 'id'> = {
   act: 'Act 3: Deep Winter',
@@ -234,5 +241,5 @@ export const wreckSpace: Omit<Space, 'id'> = {
   spawnFacing: COME_TO_FACING,
   props: [...wreckProps, ...clueProps, ...camp, ...trees, ...drifts],
   figures: [jake, lucyFigure],
-  spots: [reachSpot, ...WRECK_SPOTS],
+  spots: [reachSpot, ...WRECK_SPOTS, BUILD_FIRE_SPOT, FREE_JAKE_SPOT],
 }

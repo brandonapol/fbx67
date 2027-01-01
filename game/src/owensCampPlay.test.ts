@@ -5,7 +5,7 @@ import { menu, sendMission } from '../../text-game/src/story.ts'
 import type { CacheSpot, State } from '../../text-game/src/types.ts'
 import { route } from './router.ts'
 import type { Game } from './prologue.ts'
-import { READ_LETTER, available, canRead, canWarmHands, inWorld, interact, press, still, tick } from './prologue.ts'
+import { READ_LETTER, available, canRead, canWarmHands, inWorld, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { starts } from '../smoke/starts.ts'
 import { DIG_HOLD, DIG_SPOTS, DIG_TIME, DRIFTS, JAKE_SPOT, LETTER_TITLE, READ_HOLD, READ_TIME, SPAWN, WARM_HANDS, WARM_HOLD, WARM_PROMPT, WAYS, campFooting, groundAt, letterLine, spotProgress } from './owensCamp.ts'
@@ -66,12 +66,11 @@ SPOTS.forEach((hid) =>
       assert.deepEqual(dug.path, afterFirst)
       assert.equal(dug.story.scene, wrong ? 'a3_wrong_spot' : 'a3_found')
       if (wrong) {
-        // The wrong spot's beat: the scene's own text and the line from the letter, twenty minutes and her fingers.
-        assert.equal(dug.panel?.title, menu(dug.story).title)
-        assert.ok(dug.panel?.text.startsWith(menu(dug.story).text), 'the scene’s own text')
-        assert.ok(dug.panel?.text.endsWith(letterLine(dug.story)), 'and the line from the letter')
+        // The wrong spot's beat: staged reread cutscene with Owen's letter line, twenty minutes and her fingers.
+        assert.equal(dug.panel, undefined)
+        assert.equal(dug.cutscene?.id, `a3_wrong_spot_${hid}`)
         assert.equal(dug.dig?.body.hands, 'white')
-        assert.deepEqual(available(press(dug, 'close')).map((i) => i.id), SPOTS.filter((s) => s !== first))
+        assert.deepEqual(available(skipActiveCutscene(dug)).map((i) => i.id), SPOTS.filter((s) => s !== first))
       } else {
         assert.equal(dug.panel, undefined, 'the bundle is in her parka; she walks back to Jake')
         assert.deepEqual(available(dug).map((i) => i.id), [JAKE_SPOT.id])
@@ -91,7 +90,7 @@ SPOTS.forEach((hid) =>
 
 test('a second wrong dig costs light and fingers, never story', () => {
   const [hid, first, second] = ['stove', 'cache', 'marker'] as const
-  const g = press(goDig(startFrom(`#path=${pathFor(hid).join(',')}`, ''), first), 'close')
+  const g = skipActiveCutscene(goDig(startFrom(`#path=${pathFor(hid).join(',')}`, ''), first))
   const again = goDig(g, second, first)
   assert.deepEqual(again.story, g.story)
   assert.deepEqual(again.path, g.path)
@@ -101,7 +100,7 @@ test('a second wrong dig costs light and fingers, never story', () => {
 
 test('her white fingers warmed inside her parka: a minute of light, mitts on, and the next dig at full speed; no story', () => {
   const [hid, first, second] = ['stove', 'cache', 'marker'] as const
-  const dug = press(goDig(startFrom(`#path=${pathFor(hid).join(',')}`, ''), first), 'close')
+  const dug = skipActiveCutscene(goDig(startFrom(`#path=${pathFor(hid).join(',')}`, ''), first))
   assert.equal(dug.dig?.body.hands, 'white')
   const g = { ...dug, pos: SPAWN }
   assert.equal(canWarmHands(g), true)
@@ -178,13 +177,14 @@ test('reading the letter mitts off, before any dig, shows the line for the spot 
   })
 })
 
-test('Jake has the engine warm only once the bundle is found, and his panel is the scene’s own', () => {
+test('Jake has the engine warm only once the bundle is found, and boarding plays the staged cutscene', () => {
   const g = startFrom(`#path=${pathFor('marker').join(',')}`, '')
   const found = goDig(g, 'marker')
   const asked = interact(backToJake(found, 'marker'))
-  assert.equal(asked.panel?.title, menu(found.story).title)
-  assert.equal(asked.panel?.text, menu(found.story).text)
-  assert.ok(asked.panel?.buttons.some((b) => b.id === 'note:home'))
+  assert.equal(asked.panel, undefined)
+  assert.equal(asked.cutscene?.id, 'a3_found_board')
+  const home = skipActiveCutscene(asked)
+  assert.equal(home.story.scene, 'a3_crash')
 })
 
 test('standing about too long whites out and fades back to stepping off the plane, with the story untouched', () => {

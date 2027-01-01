@@ -6,7 +6,7 @@ import { menu, oneHanded, place } from '../../text-game/src/story.ts'
 import { mamaReply } from '../../text-game/src/scenes/mama.ts'
 import type { SceneId, State } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, press, still, tick } from './prologue.ts'
+import { available, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { walk } from './drive.ts'
 import { propsIn, solids, spaces } from './levels.ts'
@@ -105,16 +105,16 @@ test('a3_home (no leak): Eli in the ward opens tellEli and police, and both matc
   assert.deepEqual(available(start).map((s) => s.id), ['eli'])
 
   const talking = interact(walk(start, [[ELI_WARD_AT.x, ELI_WARD_AT.z + 1.0]]))
-  assert.equal(talking.panel?.title, menu(start.story).title)
-  assert.equal(talking.panel?.text, menu(start.story).text)
+  assert.equal(talking.panel, undefined)
+  assert.equal(talking.cutscene?.id, 'a3_home_clean')
+  const staged = skipActiveCutscene(talking)
   assert.deepEqual(
-    talking.panel?.buttons.filter((b) => b.id.startsWith('note:')).map((b) => b.id),
-    ['note:tellEli', 'note:police'],
+    available(staged).map((s) => s.note),
+    ['tellEli', 'police'],
   )
-  assert.equal(focus(press(talking, 'close'))?.id, 'eli', 'stepping back leaves Eli there to talk to again')
 
   for (const opt of menu(start.story).options) {
-    const after = press(talking, `note:${opt.note}`)
+    const after = press(staged, `note:${opt.note}`)
     assert.equal(after.story.scene, 'a3_curly')
     assert.equal(after.space, 'huntingCabin')
     assert.deepEqual(after.path, [...TO_HOME_CLEAN, opt.n])
@@ -136,13 +136,16 @@ test('a3_home (leaked flight date): Eli asks about the staff car, and tellEli an
   assert.equal(start.space, 'hospital')
 
   const talking = interact(walk(start, [[ELI_WARD_AT.x, ELI_WARD_AT.z + 1.0]]))
+  assert.equal(talking.panel, undefined)
+  assert.equal(talking.cutscene?.id, 'a3_home_leaked')
+  const staged = skipActiveCutscene(talking)
   assert.deepEqual(
-    talking.panel?.buttons.filter((b) => b.id.startsWith('note:')).map((b) => b.id),
-    ['note:tellEli', 'note:lie'],
+    available(staged).map((s) => s.note),
+    ['tellEli', 'lie'],
   )
 
   for (const opt of menu(start.story).options) {
-    const after = press(talking, `note:${opt.note}`)
+    const after = press(staged, `note:${opt.note}`)
     assert.equal(after.story.scene, 'a3_curly')
     assert.ok(after.story.evidence.includes('staffCar'))
     assert.deepEqual(after.path, [...TO_HOME_LEAK, opt.n])
@@ -173,19 +176,20 @@ test('a3_eli (decision 4): parking lot at forty below, deliberate and untimed, e
   assert.deepEqual(available(start).map((s) => s.id), ['eli'])
 
   const talking = interact(walk(start, [[ELI_LOT_AT.x, ELI_LOT_AT.z - 1.0]]))
-  assert.equal(talking.panel?.title, menu(start.story).title)
-  assert.equal(talking.panel?.text, menu(start.story).text)
-  // Decision 4 is deliberate and untimed: only the three notes, no stepping back, and waiting never auto-decides.
+  assert.equal(talking.panel, undefined)
+  assert.ok(talking.cutscene?.id === 'a3_eli_lot_trust' || talking.cutscene?.id === 'a3_eli_lot_guarded')
+  const staged = skipActiveCutscene(talking)
+  // Decision 4 is deliberate and untimed: three distinct diegetic spots, and waiting never auto-decides.
   assert.deepEqual(
-    talking.panel?.buttons.map((b) => b.id),
-    ['note:quiet', 'note:report', 'note:leverage'],
+    available(staged).map((s) => s.note),
+    ['quiet', 'report', 'leverage'],
   )
-  const waited = Array.from({ length: 300 }).reduce<Game>((g) => tick(g, still, DT), talking)
+  const waited = Array.from({ length: 300 }).reduce<Game>((g) => tick(g, still, DT), staged)
   assert.equal(waited.story.scene, 'a3_eli', 'decision 4 never times out')
-  assert.deepEqual(waited.panel?.buttons, talking.panel?.buttons)
+  assert.deepEqual(available(waited).map((s) => s.note), ['quiet', 'report', 'leverage'])
 
   for (const opt of menu(start.story).options) {
-    const after = press(talking, `note:${opt.note}`)
+    const after = press(staged, `note:${opt.note}`)
     assert.equal(after.story.scene, 'a3_rash')
     assert.equal(after.story.eliTrespass, opt.note)
     assert.deepEqual(after.path, [...TO_ELI, opt.n])

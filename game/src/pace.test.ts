@@ -5,7 +5,7 @@ import type { SceneId } from '../../text-game/src/types.ts'
 import { ACT2_PATH } from '../smoke/act2Plan.ts'
 import { CABIN_SPOT } from './huntingCabin.ts'
 import { clampPace, stepAtPace } from './pace.ts'
-import { interact, press, start, still, tick } from './prologue.ts'
+import { interact, press, skipActiveCutscene, start, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { angleTo, distance, sub } from './world.ts'
 
@@ -36,7 +36,7 @@ test('stepAtPace at 0 freezes Mama’s letter at a3_hangar in its space while no
     curly = tick(curly, { dir: sub(CABIN_SPOT, curly.pos), hold: false }, 1 / 30)
   }
   curly = tick(curly, { ...still, view: angleTo(curly.pos, CABIN_SPOT) }, 1 / 30)
-  const writing = press(interact(curly), 'note:continue')
+  const writing = press(skipActiveCutscene(interact(curly)), 'note:continue')
   assert.equal(writing.story.scene, 'a3_hangar')
   assert.equal(writing.space, 'huntingCabin')
   assert.ok(writing.home?.writing, 'Mama’s letter is still writing its closing line')

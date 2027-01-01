@@ -28,6 +28,7 @@ export const NIGHT_WAIT = 1
 // a wait to its end, nothing in it is played (engineOut.ts). So do Wade's fall at the wreck and the splint (brokenArm.ts).
 // On a rash plan it is the plan's own player (rashBot.ts).
 export const nextStep = (g: Game): Step => {
+  if (g.cutscene) return { kind: 'key', key: 'Enter' }
   if (g.crash !== undefined) return { kind: 'wait', seconds: Math.max(CRASH_TIME - g.crash, 1 / 30) }
   if (playing(g.arm)) return { kind: 'wait', seconds: Math.max(timeOf(g.arm.beat) - g.arm.t, 1 / 30) }
   if (g.night) {
@@ -56,7 +57,7 @@ export const nextStep = (g: Game): Step => {
   const reach = g.space === 'wreck' && !g.panel ? available(g).find((i) => i.id === REACH) : undefined
   if (reach) return focus(g)?.id === REACH ? { kind: 'interact', spot: REACH, hold: false } : { kind: 'walk', spot: REACH, points: [[REACH_AT.x, REACH_AT.z]], yaw: yawTo(REACH_AT, reach) }
   // After the splint, Wade examines all three engine clues one-handed, then walks back to Jake (wreckBot.ts).
-  if (g.space === 'wreck' && g.wreck && !g.panel && !g.holding) {
+  if (g.space === 'wreck' && g.wreck && !g.panel && !g.holding && g.staged !== 'a3_wreck_jake') {
     const id = nextWreckSpot(g)
     const spot = available(g).find((i) => i.id === id)
     if (spot && focus(g)?.id === spot.id) return { kind: 'interact', spot: spot.id, hold: false }

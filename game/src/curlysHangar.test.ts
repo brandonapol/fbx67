@@ -5,7 +5,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, place } from '../../text-game/src/story.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, label, press, still, tick } from './prologue.ts'
+import { available, focus, interact, label, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
 import { spaces } from './levels.ts'
@@ -94,17 +94,15 @@ test('only the warn path enters Curly’s hangar: confront and ignore go straigh
   })
 })
 
-test('handing over the line opens the close-up on the two braids and sends goInside on the text build’s path', () => {
+test('handing over the line plays the staged line-match cutscene and sends goInside on the text build’s path', () => {
   const there = atBench(warnHangar)
   assert.equal(lineMatchShot(there.look, there.space), undefined, 'follow camera until he hands over the line')
   const shown = interact(there)
-  assert.equal(shown.look, 'lineMatch')
-  assert.deepEqual(lineMatchShot(shown.look, shown.space), LINE_MATCH_SHOT)
-  assert.equal(shown.panel?.title, menu(warnHangar.story).title)
-  assert.equal(shown.panel?.text, menu(warnHangar.story).text)
-  assert.deepEqual(shown.panel?.buttons.map((b) => b.id), ['note:goInside'])
+  assert.equal(shown.panel, undefined)
+  assert.equal(shown.cutscene?.id, 'a3_hangar_match')
+  assert.deepEqual(lineMatchShot('lineMatch', shown.space), LINE_MATCH_SHOT)
 
-  const after = press(shown, 'note:goInside')
+  const after = skipActiveCutscene(shown)
   assert.equal(after.story.scene, 'a3_eli')
   assert.equal(after.space, 'hospitalLot')
   assert.equal(after.look, undefined)

@@ -3,7 +3,7 @@ import { before } from './trail.ts'
 import type { Prop, Space } from './levels.ts'
 import type { Body, Exposure } from './survival.ts'
 import { FREEZE_LIMIT, expose, fresh, pace } from './survival.ts'
-import type { Box, Vec } from './world.ts'
+import type { Box, Interactable, Vec } from './world.ts'
 import { angleBetween, angleTo, distance, length, move, vec } from './world.ts'
 
 // Wade on skis: the ski search (docs/acts/act3-missions.md, section 3; issue #141). A locomotion mode, not a new
@@ -342,6 +342,13 @@ const bounds: readonly Prop[] = [
   edge(CENTER.x + SIZE.w / 2 + 0.5, CENTER.z, 1, SIZE.d + 2),
 ]
 
+export const RIDGE_RUN_SPOT: Interactable = { id: 'ridgeRun', x: -40, z: 37.5, r: 2.2, note: 'downhill' }
+export const CREEK_CLIMB_SPOT: Interactable = { id: 'creekClimb', x: -36.5, z: 40.5, r: 2.2, note: 'climb' }
+
+export const searchTrailSpot = (id: string, staged?: string): boolean =>
+  (staged === 'a3_search_smoke' || staged === 'a3_search_stamp_x' || staged === 'a3_search_save_fire') &&
+  (id === RIDGE_RUN_SPOT.id || id === CREEK_CLIMB_SPOT.id)
+
 // The search's space, everything but its id: levels.ts adds it as `search: { id: 'search', ...searchSpace }` once the
 // space id is added to SpaceId, and render.ts draws its ground with skiView.ts (buildSlope) instead of the flat box.
 export const searchSpace: Omit<Space, 'id'> = {
@@ -356,5 +363,5 @@ export const searchSpace: Omit<Space, 'id'> = {
   spawnFacing: startOf('ridge').facing,
   props: [...bounds, ...sides(ROUTES.ridge), ...sides(ROUTES.creek), ...wreck],
   figures: [],
-  spots: [],
+  spots: [RIDGE_RUN_SPOT, CREEK_CLIMB_SPOT],
 }

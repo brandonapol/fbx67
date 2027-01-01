@@ -11,7 +11,7 @@ import { spaces } from './levels.ts'
 import { lighting } from './lighting.ts'
 import { posed, poses } from './probe.ts'
 import type { Game } from './prologue.ts'
-import { panelText, press, shows, still, tick } from './prologue.ts'
+import { press, shows, skipActiveCutscene, still, tick } from './prologue.ts'
 import { COLUMN, SIGHT, SMELL, THREAD, plumes, ringAt, smells } from './searchSmoke.ts'
 import { skiTarget } from './skiBot.ts'
 import type { RouteId } from './skiing.ts'
@@ -51,25 +51,25 @@ for (const route of routes)
       assert.equal(shows(off, 'thread'), false, 'no thread where the team split')
       assert.equal(shows(off, 'column'), signal === 'smoke', 'the column stands from the start only off her rags')
 
-      const smelt = skiUntil(off, (g) => g.panel !== undefined)
+      const smelt = skiUntil(off, (g) => g.cutscene !== undefined)
       assert.ok(distance(smelt.pos, WRECK) <= SMELL && !arrived(smelt.pos))
-      assert.equal(smelt.panel!.title, menu(off.story).title)
-      assert.equal(panelText(smelt), menu(off.story).text, 'the route scene’s own words, whatever the signal')
-      assert.deepEqual(smelt.panel!.buttons.map((b) => b.id), ['close'])
+      assert.equal(smelt.panel, undefined)
+      assert.ok(smelt.cutscene!.id.startsWith('a3_ski_'), 'staged smoke-smell cutscene')
       assert.equal(smelt.story, off.story, 'the smell sends nothing')
-      assert.deepEqual(tick(smelt, still, DT).pos, smelt.pos, 'he stands and reads it')
+      assert.deepEqual(tick(smelt, still, DT).pos, smelt.pos, 'he stands while the beat plays')
       assert.equal(shows(smelt, 'thread'), true)
 
-      const on = press(smelt, 'close')
+      const on = skipActiveCutscene(smelt)
       assert.ok(on.ski)
-      const there = skiUntil(on, (g) => !g.ski || g.panel !== undefined)
+      assert.deepEqual(on.pos, smelt.pos, 'handoff preserves live ski position')
+      const there = skiUntil(on, (g) => !g.ski || g.cutscene !== undefined)
       assert.equal(there.story.scene, 'a3_arm', 'the smell stops him once')
       assert.equal(there.path.length, off.path.length + 1)
       assert.deepEqual(there.story, replay(there.path).at(-1), 'node src/cli.ts --choices <path> reaches the same state')
     })
 
 test('frozen back to where the team split, he smells the fire afresh', () => {
-  const smelt = press(skiUntil(press(atSearch('saveFire'), 'note:downhill'), (g) => g.panel !== undefined), 'close')
+  const smelt = skipActiveCutscene(skiUntil(press(atSearch('saveFire'), 'note:downhill'), (g) => g.cutscene !== undefined))
   const back = tick({ ...smelt, ski: { ...smelt.ski!, body: { ...smelt.ski!.body, warmth: 0.5, freezing: 59.99 } } }, still, DT)
   assert.deepEqual(back.pos, startOf('ridge').at)
   assert.equal(back.ski!.smelled, false)

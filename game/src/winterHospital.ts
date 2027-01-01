@@ -39,11 +39,18 @@ export const ELI_WARD_SPOT: Interactable = {
   r: 1.9,
   prompt: 'Talk to Eli',
 }
+export const TELL_ELI_SPOT: Interactable = { id: 'tellEli', x: ELI_WARD_AT.x, z: ELI_WARD_AT.z, r: 1.9, note: 'tellEli' }
+export const LIE_ELI_SPOT: Interactable = { id: 'lieToEli', x: 0.0, z: 1.6, r: 1.9, note: 'lie' }
+export const POLICE_SPOT: Interactable = { id: 'leaveToPolice', x: 0.0, z: 1.6, r: 1.9, note: 'police' }
 
 // In the ward, only `a3_home` walks up to Eli; `a3_curly` (Mama's letter at the desk) and `a3_joan` (Joan's dictation)
 // open straight into the letters view (`letters.ts`) with no spot blocking them.
-export const hospitalSpot = (s: State, id: string): boolean =>
-  id === ELI_WARD_SPOT.id && place(s) === 'hospital' && handFor(s) === undefined
+export const hospitalSpot = (s: State, id: string, staged?: string): boolean => {
+  if (place(s) !== 'hospital' || handFor(s) !== undefined) return false
+  if (staged === 'a3_home_leaked') return id === TELL_ELI_SPOT.id || id === LIE_ELI_SPOT.id
+  if (staged === 'a3_home_clean') return id === TELL_ELI_SPOT.id || id === POLICE_SPOT.id
+  return id === ELI_WARD_SPOT.id
+}
 
 const plaster = '#c9c2b2'
 const frame = '#d8d6cc'
@@ -168,7 +175,7 @@ export const hospital: Space = {
   spawn: HOSPITAL_SPAWN,
   props: wardProps,
   figures: wardFigures,
-  spots: [ELI_WARD_SPOT],
+  spots: [ELI_WARD_SPOT, TELL_ELI_SPOT, LIE_ELI_SPOT, POLICE_SPOT],
 }
 
 // --- St. Joseph's parking lot in winter (`hospitalLot`) ---
@@ -186,8 +193,17 @@ export const ELI_LOT_SPOT: Interactable = {
   r: 1.9,
   prompt: 'Hear Eli out',
 }
+export const QUIET_SPOT: Interactable = { id: 'keepQuiet', x: ELI_LOT_AT.x, z: ELI_LOT_AT.z, r: 1.9, note: 'quiet' }
+export const REPORT_SPOT: Interactable = { id: 'reportEli', x: -2.2, z: 4.5, r: 2.0, note: 'report' }
+export const LEVERAGE_SPOT: Interactable = { id: 'holdLeverage', x: -3.0, z: -2.0, r: 2.0, note: 'leverage' }
 
-export const lotSpot = (s: State, id: string): boolean => id === ELI_LOT_SPOT.id && place(s) === 'hospitalLot'
+export const lotSpot = (s: State, id: string, staged?: string): boolean => {
+  if (place(s) !== 'hospitalLot') return false
+  if (staged === 'a3_eli_lot_trust' || staged === 'a3_eli_lot_guarded') {
+    return id === QUIET_SPOT.id || id === REPORT_SPOT.id || id === LEVERAGE_SPOT.id
+  }
+  return id === ELI_LOT_SPOT.id
+}
 
 // Pole lamps in the lot: the primary east lamp drives lighting.ts's omni light and 4 m ice-fog halo; a second lamp
 // stands across the lot on the west side.
@@ -346,5 +362,5 @@ export const hospitalLot: Space = {
   spawn: LOT_SPAWN,
   props: lotProps,
   figures: lotFigures,
-  spots: [ELI_LOT_SPOT],
+  spots: [ELI_LOT_SPOT, QUIET_SPOT, REPORT_SPOT, LEVERAGE_SPOT],
 }

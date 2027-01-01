@@ -5,7 +5,7 @@ import { menu, oneHanded, pov, sendMission } from '../../text-game/src/story.ts'
 import type { Arm } from './brokenArm.ts'
 import { BESIDE, BLACK, COME_IN, CRACK, DOWN_AT, FALL_TIME, LIGHT, REACH, REACH_AT, SKIP, SLIP, SLUNG, SPLINTED, SPLINT_TIME, STRIP, armFade, armShot, cracked, hurtOf, lucyOf, playing, stanceOf } from './brokenArm.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, footY, interact, playerMotion, press, still, tick } from './prologue.ts'
+import { available, focus, footY, interact, playerMotion, skipActiveCutscene, still, tick } from './prologue.ts'
 import { cues } from './soundscape.ts'
 import { startFrom } from './start.ts'
 import { starts } from '../smoke/starts.ts'
@@ -56,10 +56,11 @@ test('the fall and the splint play to each note, and every state is the --choice
   const fall = playBeat(interact(walkIn(start)))
   const down = fall.at(-1)!
   assert.equal(down.story, start.story, 'the story hears nothing of the fall')
-  assert.deepEqual(down.panel?.buttons.map((b) => b.id), menu(start.story).options.map((o) => `note:${o.note}`))
+  assert.equal(down.panel, undefined)
+  assert.equal(down.cutscene?.id, 'a3_arm_yell')
   assert.deepEqual(heard(fall), ['snap'], 'the arm breaks once')
 
-  const splint = playBeat(press(down, 'note:yell'))
+  const splint = playBeat(skipActiveCutscene(down))
   const done = splint.at(-1)!
   assert.equal(done.story.scene, 'a3_wreck')
   assert.equal(done.space, 'wreck')
@@ -87,8 +88,9 @@ test('interact skips each beat, and the skipped fall still cracks', () => {
   assert.equal(focus(falling)?.id, SKIP)
   const down = interact(falling)
   assert.deepEqual(down.arm, { beat: 'fall', t: FALL_TIME })
+  assert.equal(down.cutscene?.id, 'a3_arm_yell')
   assert.deepEqual(cues(falling, down), ['snap'])
-  const splinting = press(down, 'note:yell')
+  const splinting = skipActiveCutscene(down)
   assert.equal(focus(splinting)?.id, SKIP)
   const done = interact(splinting)
   assert.equal(done.arm, undefined)
