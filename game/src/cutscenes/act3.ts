@@ -763,7 +763,7 @@ export const a3ConfessionKitchen: CutsceneSpec = {
   ],
   actors: [
     { at: 0, actor: 'player', pos: WINTER_KITCHEN_STAND, facing: angleTo(WINTER_KITCHEN_STAND, LUCY_KITCHEN), clip: 'idle', lookAt: 'lucy' },
-    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, clip: 'talk', lookAt: 'player' },
+    { at: 0, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
     { at: 10.2, actor: 'lucy', pos: LUCY_KITCHEN, facing: Math.PI, activity: 'sit', lookAt: 'player' },
   ],
   lines: [

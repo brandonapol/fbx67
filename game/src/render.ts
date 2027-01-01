@@ -10,7 +10,7 @@ import type { Lighting, LitSeason, Time } from './lighting.ts'
 import type { Cast } from './characters.ts'
 import { loadCast } from './characters.ts'
 import { basisConfig, loadContainer, propUrl, spawnProp } from './props.ts'
-import type { CastId, RigId } from './cast.ts'
+import type { CastId, ClipId, RigId } from './cast.ts'
 import { clipFor, playbackRate } from './cast.ts'
 import { armsOf } from './oneHandPose.ts'
 import type { ArmsView } from './slingRig.ts'
@@ -20,7 +20,7 @@ import { createCarry } from './carryRig.ts'
 import { holdsLedger } from './landoffice.ts'
 import type { Stance } from './periodFigure.ts'
 import { STANDING, figureEntity, figureMaterial, partsOf } from './periodFigure.ts'
-import { dusk, grades, lighting, skyColor, storySeason, sunDirection, timeAt, timeOf } from './lighting.ts'
+import { dusk, grades, lighting, skyColor, spaceSeason, storySeason, sunDirection, timeAt, timeOf } from './lighting.ts'
 import type { Game } from './prologue.ts'
 import { footY, hiding, inWorld, playerBody, playerClip, shows } from './prologue.ts'
 import { OFFICER, PLAYER as FIGHTER, placed } from './barfight.ts'
@@ -336,6 +336,42 @@ const sittingAt = (space: Space, at: Figure['at']): Stance => {
   const seat = seatAt(space, at)
   return seat !== undefined ? { sit: true, seat } : space.interior ? { sit: true, seat: 0.45, stool: true } : { sit: true, seat: 0 }
 }
+
+// Conservative anatomical yaw clamp for cutscene head look-at (degrees, around world up).
+export const MAX_HEAD_YAW_DEG = 24
+
+type HeadLookState = { base: pc.Quat; applied: pc.Quat }
+const headLookStates = new WeakMap<pc.GraphNode, HeadLookState>()
+
+const sameQuat = (a: pc.Quat, b: pc.Quat, eps = 1e-5): boolean =>
+  1 - Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) <= eps
+
+// Applies a bounded, non-accumulating world-up yaw offset to a skinned Head bone without tilting around arbitrary
+// local bone axes or stretching the neck. Repeated calls on frozen frames reuse the saved animated base pose.
+export const applyHeadLook = (head: pc.GraphNode, yawDeg: number): void => {
+  const cur = head.getLocalRotation()
+  const prev = headLookStates.get(head)
+  const base = prev && sameQuat(cur, prev.applied) ? prev.base : cur.clone()
+  const clamped = Math.max(-MAX_HEAD_YAW_DEG, Math.min(MAX_HEAD_YAW_DEG, yawDeg))
+  if (Math.abs(clamped) < 1e-4) {
+    head.setLocalRotation(base)
+    headLookStates.set(head, { base, applied: base.clone() })
+    return
+  }
+  const parentWorld = head.parent ? head.parent.getRotation() : pc.Quat.IDENTITY
+  const invParent = parentWorld.clone().invert()
+  const worldYaw = new pc.Quat().setFromAxisAngle(pc.Vec3.UP, clamped)
+  const next = new pc.Quat().mul2(invParent, worldYaw)
+  next.mul(parentWorld)
+  next.mul(base)
+  next.normalize()
+  head.setLocalRotation(next)
+  headLookStates.set(head, { base, applied: next.clone() })
+}
+
+// Guards seated actors against snapping upright through stools/chairs when a cutscene mark uses standing talk/wave.
+export const cutsceneActorClip = (clip: ClipId, seatedActivity?: 'sit' | 'sitDrink'): ClipId =>
+  seatedActivity !== undefined && (clip === 'talk' || clip === 'wave') ? seatedActivity : clip
 
 // A seated figure has a standing one with it, for when the fight gets them up.
 const settle = (e: pc.Entity, seated: boolean): void => {
@@ -1347,7 +1383,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
   const sync = (g: Game, dt: number, cam: Pose, cold?: Tells, reduced = state.reduced): void => {
     const space = spaces[g.space]
     const here = state.built?.id === g.space ? state.built : undefined
-    const t = state.held?.clock ? timeAt(state.held.clock) : timeOf(space, g.story, g.path)
+    const rawTime = state.held?.clock ? timeAt(state.held.clock) : timeOf(space, g.story, g.path)
+    const previewSeason = g.cutscene && g.path.length === 0 ? spaceSeason(space) : undefined
+    const t = previewSeason && previewSeason !== rawTime.season ? { season: previewSeason } : rawTime
     // A new season, or a new freeze-up stage (ice, then snow, then the river skimming over), rebuilds the space.
     const rebuild =
       !here ||
@@ -1381,6 +1419,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     const cutsceneFrame = g.cutscene ? evaluateCutscene(getCutscene(g.cutscene.id), g.cutscene.t, { reduced }) : undefined
     // The clothes start loading as the story turns cold, over the panels before the first cold space.
     cast.dress(storySeason(g.story))
+    if (t.season !== storySeason(g.story)) cast.dress(t.season)
     const player = playerPool.forWho(visiblePlayer, t.season)
     // Hiding the notes at the camp, Owen kneels, climbs or digs (camp.ts, hidePose).
     const hid = hiding(g, state.reduced)
@@ -1574,31 +1613,40 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
                 return [tp.x, tp.y + 1.6, tp.z] as const
               })()
             : undefined)
-        const applyHeadLook = (entity: pc.Entity): void => {
-          if (!target) return
+        const updateHeadLook = (entity: pc.Entity): void => {
           const head = entity.findByName('Head')
           if (!head) return
-          head.rotateLocal(0, headYawDeg(ap.pos, ap.facing, target), 0)
+          applyHeadLook(head, target ? headYawDeg(ap.pos, ap.facing, target, MAX_HEAD_YAW_DEG) : 0)
         }
+        const markSeated =
+          ap.activity === 'sit' || ap.activity === 'sitDrink'
+            ? ap.activity
+            : ap.clip === 'sit' || ap.clip === 'sitDrink'
+              ? ap.clip
+              : undefined
         const y = ap.y ?? standAt(space, ap.pos)
         if (ap.actor === 'player') {
           if (player) {
+            const clip = cutsceneActorClip(ap.clip, markSeated)
             player.enabled = true
             player.setLocalPosition(ap.pos.x, y, ap.pos.z)
             player.setLocalEulerAngles(0, (ap.facing * 180) / Math.PI, 0)
-            cast.play(player, ap.clip, playbackRate(ap.clip, ap.speed))
-            applyHeadLook(player)
+            cast.play(player, clip, playbackRate(clip, ap.speed))
+            updateHeadLook(player)
           }
           continue
         }
         const fe = b.figures.get(ap.actor)
         if (!fe) continue
+        const fig = figureMeta.get(ap.actor)
+        const baseSeated = fig?.activity === 'sit' || fig?.activity === 'sitDrink' ? fig.activity : undefined
+        const clip = cutsceneActorClip(ap.clip, markSeated ?? baseSeated)
         fe.enabled = true
         fe.setLocalPosition(ap.pos.x, y, ap.pos.z)
         fe.setLocalEulerAngles(0, (ap.facing * 180) / Math.PI, 0)
-        settle(fe, ap.activity === 'sit' || ap.activity === 'sitDrink' || ap.clip === 'sit' || ap.clip === 'sitDrink')
-        if (figureMeta.get(ap.actor)?.cast !== undefined) cast.play(fe, ap.clip, playbackRate(ap.clip, ap.speed))
-        applyHeadLook(fe)
+        settle(fe, clip === 'sit' || clip === 'sitDrink')
+        if (fig?.cast !== undefined) cast.play(fe, clip, playbackRate(clip, ap.speed))
+        updateHeadLook(fe)
       }
     }
     if (b.rain && !reduced) {

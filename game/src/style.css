@@ -427,7 +427,13 @@ body #sound {
   }
 }
 
-body[data-panel='open'] #help {
+body[data-panel='open'] #help,
+body[data-cutscene='open'] #help,
+body[data-cutscene='open'] #hud-top,
+body[data-cutscene='open'] #objective,
+body[data-cutscene='open'] #stealth,
+body[data-cutscene='open'] #stealth-line,
+body[data-cutscene='open'] #rhythm {
   display: none;
 }
 

@@ -9,17 +9,22 @@ import type { Figure, Space } from './levels.ts'
 import { spaces, standAt } from './levels.ts'
 import {
   EXHAUST_PUFFS,
+  MAX_HEAD_YAW_DEG,
   RAIN_STYLE,
   addFigure,
   addProp,
+  applyHeadLook,
   createPlayers,
   createRainMaterial,
+  cutsceneActorClip,
   exhaustAt,
   exhaustSourcesFor,
   figureY,
   initRainDrops,
   stepRainDrop,
 } from './render.ts'
+import { spaceSeason } from './lighting.ts'
+import { cutscenes } from './cutscene.ts'
 import { createSling } from './slingView.ts'
 import { CRUISER_EXHAUST, cruiser } from './officerStop.ts'
 import { HOSPITAL_LOT_EXHAUST } from './winterHospital.ts'
@@ -287,4 +292,120 @@ test('createPlayers hides players on story/evict and reloads evicted Wade rigs a
   assert.ok(reloaded.findByName('wade-body'), 'model body attached even though guitar/skis were already children')
   assert.ok(pool.wade.carry && pool.wade.arms && pool.wade.fight, 'Wade bone-dependent rigs attached on reload')
   assert.equal(reloaded.enabled, false, 'completing async reload does not flip a disabled player back to enabled')
+})
+
+// #608: applyHeadLook must be idempotent across repeated/frozen frames and rotate purely around world up without
+// twisting or elongating skinned necks whose local bone axes are tilted (as on Wade's Mixamo rig).
+test('applyHeadLook never accumulates drift and applies bounded world-up yaw without roll or stretch', () => {
+  const actor = new pc.Entity('wade')
+  actor.setLocalEulerAngles(0, -63, 0)
+  const armature = new pc.Entity('Armature')
+  armature.setLocalScale(0.01, 0.01, 0.01)
+  actor.addChild(armature)
+  const neck = new pc.Entity('neck')
+  neck.setLocalRotation(new pc.Quat(0.0647743, 0, 0, 0.9978999).normalize())
+  armature.addChild(neck)
+  const head = new pc.Entity('Head')
+  const basePos = new pc.Vec3(0, 9.050965, 0)
+  const baseRot = new pc.Quat(-0.0883068, -0.6910322, -0.6574617, 0.2870898).normalize()
+  head.setLocalPosition(basePos)
+  head.setLocalRotation(baseRot)
+  neck.addChild(head)
+
+  const worldBefore = head.getRotation().clone()
+
+  // Calling 50 times with an excessive yaw (80 deg) must clamp to MAX_HEAD_YAW_DEG and stay 100% idempotent.
+  applyHeadLook(head, 80)
+  const firstLocal = head.getLocalRotation().clone()
+  for (let i = 0; i < 49; i++) applyHeadLook(head, 80)
+  const fiftiethLocal = head.getLocalRotation().clone()
+  const dotRepeat = Math.abs(
+    firstLocal.x * fiftiethLocal.x +
+      firstLocal.y * fiftiethLocal.y +
+      firstLocal.z * fiftiethLocal.z +
+      firstLocal.w * fiftiethLocal.w,
+  )
+  assert.ok(1 - dotRepeat < 1e-6, 'repeated applyHeadLook calls on the same frame must not accumulate drift')
+
+  // World-space delta (worldAfter * worldBefore^-1) must equal pure world-Y rotation by +MAX_HEAD_YAW_DEG.
+  const worldAfter = head.getRotation().clone()
+  const delta = new pc.Quat().mul2(worldAfter, worldBefore.clone().invert()).normalize()
+  const expected = new pc.Quat().setFromAxisAngle(pc.Vec3.UP, MAX_HEAD_YAW_DEG)
+  const dotDelta = Math.abs(delta.x * expected.x + delta.y * expected.y + delta.z * expected.z + delta.w * expected.w)
+  assert.ok(1 - dotDelta < 1e-5, `expected pure world-up yaw of ${MAX_HEAD_YAW_DEG} deg, got delta ${delta.toString()}`)
+
+  // Position and scale must remain untouched (no neck stretch).
+  assert.ok(head.getLocalPosition().distance(basePos) < 1e-6)
+  assert.ok(head.getLocalScale().distance(pc.Vec3.ONE) < 1e-6)
+
+  // Calling with 0 restores the exact base pose.
+  applyHeadLook(head, 0)
+  const restored = head.getLocalRotation()
+  const dotBase = Math.abs(restored.x * baseRot.x + restored.y * baseRot.y + restored.z * baseRot.z + restored.w * baseRot.w)
+  assert.ok(1 - dotBase < 1e-6, 'applyHeadLook(head, 0) must restore the base pose')
+
+  // When animation updates Head to a new pose, applyHeadLook re-bases on the new pose rather than reverting.
+  const nextAnim = new pc.Quat(0.05, 0.1, -0.04, 0.9929).normalize()
+  head.setLocalRotation(nextAnim)
+  const nextWorldBefore = head.getRotation().clone()
+  applyHeadLook(head, -15)
+  const nextWorldAfter = head.getRotation().clone()
+  const nextDelta = new pc.Quat().mul2(nextWorldAfter, nextWorldBefore.clone().invert()).normalize()
+  const expectedNeg = new pc.Quat().setFromAxisAngle(pc.Vec3.UP, -15)
+  const dotNeg = Math.abs(
+    nextDelta.x * expectedNeg.x +
+      nextDelta.y * expectedNeg.y +
+      nextDelta.z * expectedNeg.z +
+      nextDelta.w * expectedNeg.w,
+  )
+  assert.ok(1 - dotNeg < 1e-5, 'applyHeadLook must re-base on new animated poses')
+})
+
+// #608: seated actors must keep their seated clip during talk/wave and no cutscene spec should pop seated figures upright.
+test('cutsceneActorClip keeps seated actors seated on talk/wave and all cutscene specs keep seated figures seated', () => {
+  assert.equal(cutsceneActorClip('talk', 'sit'), 'sit')
+  assert.equal(cutsceneActorClip('wave', 'sit'), 'sit')
+  assert.equal(cutsceneActorClip('talk', 'sitDrink'), 'sitDrink')
+  assert.equal(cutsceneActorClip('wave', 'sitDrink'), 'sitDrink')
+  assert.equal(cutsceneActorClip('walk', 'sit'), 'walk')
+  assert.equal(cutsceneActorClip('talk', undefined), 'talk')
+  assert.equal(cutsceneActorClip('wave', undefined), 'wave')
+
+  for (const [id, spec] of cutscenes) {
+    const figById = new Map(spaces[spec.space].figures.map((f) => [f.id, f] as const))
+    const byActor = new Map<string, (typeof spec.actors)[number][]>()
+    for (const m of spec.actors) {
+      const list = byActor.get(m.actor)
+      if (list) list.push(m)
+      else byActor.set(m.actor, [m])
+    }
+    for (const [actor, marks] of byActor) {
+      const fig = figById.get(actor)
+      const isSeated =
+        fig?.activity === 'sit' ||
+        fig?.activity === 'sitDrink' ||
+        marks.some((m) => m.activity === 'sit' || m.activity === 'sitDrink' || m.clip === 'sit' || m.clip === 'sitDrink')
+      if (!isSeated) continue
+      for (const m of marks) {
+        assert.ok(
+          m.clip !== 'talk' && m.clip !== 'wave',
+          `cutscene ${id}: seated actor "${actor}" at t=${m.at} must not use standing clip "${m.clip}"`,
+        )
+      }
+    }
+  }
+})
+
+// #608: standalone ?cutscene=<id> preview resolves each space's seasonal rigs from its act.
+test('spaceSeason maps spaces to their act season for standalone cutscene previews', () => {
+  assert.equal(spaceSeason(spaces.bar), 'summer')
+  assert.equal(spaceSeason(spaces.line), 'flood')
+  assert.equal(spaceSeason(spaces.kitchen), 'freezeup')
+  assert.equal(spaceSeason(spaces.strip), 'freezeup')
+  assert.equal(spaceSeason(spaces.winterKitchen), 'winter')
+  assert.equal(spaceSeason(spaces.owensCamp), 'winter')
+  assert.equal(spaceSeason(spaces.search), 'winter')
+  assert.equal(spaceSeason(spaces.wreck), 'winter')
+  assert.equal(spaceSeason(spaces.courthouse), 'breakup')
+  assert.equal(spaceSeason(spaces.story), undefined)
 })
