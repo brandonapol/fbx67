@@ -30,8 +30,8 @@ export const breathPuff = (
     x: pos.x + Math.sin(facing) * fwd,
     y: eyeHeight - 0.14 + u * 0.34,
     z: pos.z + Math.cos(facing) * fwd,
-    scale: 0.09 + u * 0.26,
-    opacity: 0.34 * Math.sin(Math.PI * u),
+    scale: 0.12 + u * 0.28,
+    opacity: 0.18 * Math.sin(Math.PI * u),
   }
 }
 

@@ -216,7 +216,12 @@ test('huntingCabin wires log-cabin-timber-albedo.webp onto cabin walls with matt
   assert.ok(paths.has('textures/log-cabin-timber-albedo.webp'), 'log cabin timber albedo is wired')
   for (const p of textured) {
     assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
-    assert.ok(p.tile && p.tile[0] >= 1 && p.tile[1] >= 1, 'valid UV tiling')
+    assert.ok(p.tile && p.tile[0] > 0 && p.tile[1] > 0, 'valid UV tiling')
+    assert.ok(Math.abs(Math.max(p.box.w, p.box.d) / p.tile[0] - 2.4) < 1e-6, 'consistent horizontal log UV density')
+    assert.ok(Math.abs(p.h / p.tile[1] - 1.5) < 1e-6, 'consistent vertical log course density across walls and lintel')
+    if (p.y !== undefined) {
+      assert.ok(p.uvOffset && Math.abs(p.uvOffset[1] - ((p.y / 1.5) % 1)) < 1e-6, 'lintel vertical UV offset aligns with jamb log courses')
+    }
     assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, 'respects matte roughness floor')
   }
 })

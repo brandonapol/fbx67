@@ -9,6 +9,8 @@ test('breathPuff emits a rising forward-drifting puff during exhale and rests be
   assert.ok(late.y > start.y, 'breath rises')
   assert.ok(late.z > start.z, 'breath drifts forward along facing=0 (+z)')
   assert.ok(late.scale > start.scale, 'breath expands')
+  const peak = breathPuff(BREATH_DURATION_S / 2, { x: 10, z: 20 }, 0, 1.8)
+  assert.ok(peak && peak.opacity > 0 && peak.opacity <= 0.2, 'breath stays a faint translucent puff')
   assert.equal(breathPuff(BREATH_DURATION_S + 0.5, { x: 10, z: 20 }, 0, 1.8), undefined)
   assert.ok(breathPuff(BREATH_PERIOD_S + 0.4, { x: 10, z: 20 }, 0, 1.8) !== undefined)
 })

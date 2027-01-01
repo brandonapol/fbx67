@@ -73,9 +73,10 @@ export type Prop = Readonly<{
     scale?: readonly [number, number, number]
     offset?: readonly [number, number, number]
   }>
-  // Optional diffuse texture path relative to game/public/ (e.g. 'textures/silver-pan-dredge.webp'), with optional UV tiling.
+  // Optional diffuse texture path relative to game/public/ (e.g. 'textures/silver-pan-dredge.webp'), with optional UV tiling/offset.
   texture?: string
   tile?: readonly [number, number]
+  uvOffset?: readonly [number, number]
   // PBR surface parameters (docs/art/README.md#materials): roughness >= 0.35 floor for matte/satin surfaces;
   // metalness > 0 only on bare metal.
   roughness?: number

@@ -201,6 +201,24 @@ test('Wade starts each scene clear of walls and snowbanks', () => {
   )
 })
 
+test('every folder prop in confession spaces rests flush on a supporting surface instead of floating', () => {
+  for (const id of ['tollivers', 'winterKitchen', 'post'] as const) {
+    const props = spaces[id].props
+    const covers = props.filter((p) => p.color === '#c9b27a')
+    assert.ok(covers.length > 0, `${id} has folder cover props`)
+    for (const folder of covers) {
+      const support = props.find(
+        (p) =>
+          p !== folder &&
+          Math.abs((folder.y ?? 0) - ((p.y ?? 0) + p.h)) < 1e-6 &&
+          Math.abs(folder.box.x - p.box.x) <= p.box.w / 2 &&
+          Math.abs(folder.box.z - p.box.z) <= p.box.d / 2,
+      )
+      assert.ok(support, `${id}: folder at (${folder.box.x}, ${folder.y ?? 0}, ${folder.box.z}) must rest flush on a support`)
+    }
+  }
+})
+
 test('the ratchet counts all fourteen notes as sent from these spaces, and none is left on the allowlist', () => {
   const ours = (key: string): boolean => /^a3_(confession_\w+|walk|turn):/.test(key)
   const senders = engineSenders(walk().filter((s) => s.offers.some((o) => ours(o.key))))

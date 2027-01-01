@@ -108,6 +108,22 @@ test('the sling goes under the forearm and round his neck, down to the arm again
   assert.deepEqual(loop[0], cradle[0], 'sewn to the cradle’s front edge')
 })
 
+test('the sling neck strap hugs the collar and shoulders on both summer and winter Wade without floating', async () => {
+  for (const who of ['wade', 'wadeWinter'] as const) {
+    const doc = await read(modelUrl('/', who))
+    const rig = new pc.GraphNode(who)
+    doc.getRoot().listScenes()[0]!.listChildren().forEach((n) => rig.addChild(nodeOf(n)))
+    applyPose(rig, oneHandedOn(rig).slung)
+    const [, loop] = slingOf(rig) as [ReturnType<typeof slingOf>[number], ReturnType<typeof slingOf>[number]]
+    const neck = inFrame(rig, 'neck')
+    const all = loop.flat()
+    const maxY = Math.max(...all.map((p) => p.y - neck.y))
+    const minZ = Math.min(...all.map((p) => p.z - neck.z))
+    assert.ok(maxY <= 0.05, `${who}: neck strap should rest on collar/shoulders, got +${maxY.toFixed(3)} m above neck`)
+    assert.ok(minZ >= -0.075, `${who}: neck strap should hug nape without floating behind neck, got ${minZ.toFixed(3)} m`)
+  }
+})
+
 test('the left hand goes to his mouth to smoke, and out ahead to a door', () => {
   const rig = rigAtRest()
   const set = oneHandedOn(rig)

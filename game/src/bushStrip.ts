@@ -238,13 +238,28 @@ export const DOOR_H = 1.95
 export const JAKE_HEIGHT = 2.01
 const JAKE_AT = vec(DOOR_AT.x + 0.2, DOOR_AT.z + 0.7)
 
+const HANGAR_TEX = 'textures/corrugated-hangar-metal-albedo.webp'
+
+const hangarWall = (x: number, z: number, w: number, d: number, h: number, y?: number, color = '#aeb5aa', solid = true): Prop => ({
+  box: { x, z, w, d },
+  h,
+  ...(y === undefined ? (solid ? { occludes: true } : {}) : { y }),
+  color,
+  roughness: 0.62,
+  metalness: 0.35,
+  texture: HANGAR_TEX,
+  tile: [Math.max(w, d) / 3, h / 2.5],
+  ...(y === undefined ? {} : { uvOffset: [0, (y / 2.5) % 1] }),
+  ...(solid ? { solid: true } : {}),
+})
+
 const hangarProps: readonly Prop[] = [
   // The hangar's south wall either side of the door, the wall over it, the big doors shut beyond.
-  { box: { x: -6.5, z: DOOR_AT.z - 0.15, w: 12, d: 0.3 }, h: 7, color: '#7c8478', solid: true, occludes: true },
-  { box: { x: 6.5, z: DOOR_AT.z - 0.15, w: 12, d: 0.3 }, h: 7, color: '#7c8478', solid: true, occludes: true },
-  { box: { x: 0, z: DOOR_AT.z - 0.15, w: 1.0, d: 0.3 }, h: 7 - DOOR_H, y: DOOR_H, color: '#7c8478', solid: true },
+  hangarWall(-6.5, DOOR_AT.z - 0.15, 12, 0.3, 7),
+  hangarWall(6.5, DOOR_AT.z - 0.15, 12, 0.3, 7),
+  hangarWall(0, DOOR_AT.z - 0.15, 1.0, 0.3, 7 - DOOR_H, DOOR_H),
   { box: { x: 0, z: DOOR_AT.z - 0.4, w: 1.0, d: 0.2 }, h: DOOR_H, color: '#2d302c', solid: true, occludes: true },
-  { box: { x: 7, z: DOOR_AT.z + 0.05, w: 8, d: 0.12 }, h: 5.5, color: '#646b62' },
+  hangarWall(7, DOOR_AT.z + 0.05, 8, 0.12, 5.5, undefined, '#949b92', false),
   // A drum of oil and a tool cart by the door, the plowed snow along the apron.
   { box: { x: -1.6, z: DOOR_AT.z + 0.6, w: 0.6, d: 0.6 }, h: 0.9, color: '#40522f', solid: true, shape: 'cylinder' },
   { box: { x: 1.8, z: DOOR_AT.z + 0.7, w: 1.0, d: 0.6 }, h: 0.9, color: '#8a2e22', solid: true },

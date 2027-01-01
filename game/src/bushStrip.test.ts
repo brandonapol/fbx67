@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu, place } from '../../text-game/src/story.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
@@ -203,6 +204,19 @@ test('confronting Curly takes Wade back to the Pan for steak night: leaning on h
   const on = skipActiveCutscene(leaned)
   assert.equal(on.story.scene, 'a2_officer')
   assert.deepEqual(on.story, textBuild(on))
+})
+
+test('the base hangar wires corrugated-hangar-metal-albedo.webp onto hangar walls and doors with existing assets', () => {
+  const textured = spaces.hangar.props.filter((p) => p.texture !== undefined)
+  assert.ok(textured.length >= 4, `expected 3 hangar wall segments + big doors textured; got ${textured.length}`)
+  const paths = new Set(textured.map((p) => p.texture))
+  assert.ok(paths.has('textures/corrugated-hangar-metal-albedo.webp'), 'corrugated hangar metal albedo is wired')
+  for (const p of textured) {
+    assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
+    assert.equal(p.roughness, 0.62)
+    assert.equal(p.metalness, 0.35)
+    assert.ok(p.tile && p.tile[0] > 0 && p.tile[1] > 0, 'proportional UV tiling')
+  }
 })
 
 test('the ratchet counts the strip, the booth and Jake as the senders of every note from a2_curly to a2_confront_knot', () => {

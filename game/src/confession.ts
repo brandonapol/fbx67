@@ -5,7 +5,7 @@ import { afterConfessionScenes, confessionScenes } from '../../text-game/src/sce
 import type { Figure, Prop, Space } from './levels.ts'
 import { pickup1967, placeVehicle } from './vehicles.ts'
 import type { Interactable, Vec } from './world.ts'
-import { add, angleTo, scale, vec } from './world.ts'
+import { angleTo, vec } from './world.ts'
 import { eielson, spawnAt } from './eielson.ts'
 import { yawOf } from './downtown.ts'
 import { SPAWN as KITCHEN_DOOR, SPAWN_FACING as KITCHEN_FACING, TABLE_AT, kitchen } from './kitchen.ts'
@@ -147,10 +147,20 @@ const lucys: readonly Figure[] = intercepted.map(([where, { wade, lucy }]) => ({
   activity: 'stand',
 }))
 
-// Held out in front of her at the waist, toward Wade.
-const held = intercepted.flatMap(([, { wade, lucy }]) => {
-  const yaw = angleTo(lucy, wade)
-  return folderAt(add(lucy, scale(vec(Math.sin(yaw), Math.cos(yaw)), 0.34)), 0.88)
+// Grounded wooden crate beside Lucy in each outdoor interception set, with the folder resting flush on top.
+const CRATE_H = 0.62
+const folderStands: Readonly<Record<Interception, Vec>> = {
+  tolliversOffice: vec(OFFICE_X + 2.65, 0.05),
+  tolliversCabin: vec(CABIN_X + 1.35, 1.05),
+  tolliversHouse: vec(HOUSE_X - 2.4, -2.15),
+}
+
+const groundedFolders: readonly Prop[] = intercepted.flatMap(([where]) => {
+  const at = folderStands[where]
+  return [
+    { box: { x: at.x, z: at.z, w: 0.54, d: 0.44 }, h: CRATE_H, color: '#5a432d', solid: true },
+    ...folderAt(at, CRATE_H),
+  ]
 })
 
 // The confession's scenes the story sets at these places.
@@ -190,7 +200,7 @@ export const tollivers: Space = {
   size: { w: 100, d: SET_D + 6 },
   ground: snow,
   spawn: stops.tolliversOffice.wade,
-  props: [...officeSet, ...houseSet, ...cabinSet, ...between, ...held],
+  props: [...officeSet, ...houseSet, ...cabinSet, ...between, ...groundedFolders],
   figures: lucys,
   spots: [...Object.values(interceptions).map((e) => e.spot), ...Object.values(TOLLIVERS_CHOICES).flat()],
 }
@@ -211,7 +221,7 @@ export const winterKitchen: Space = {
   id: 'winterKitchen',
   act: WINTER,
   scenes: confessionsAt((p) => p === 'lucysKitchen'),
-  props: [...kitchen.props.map((p): Prop => (p.glow ? { ...p, color: '#7d4a3a', glow: false } : p)), ...folderAt(vec(TABLE_AT.x + 0.25, TABLE_AT.z + 0.1), 0.77)],
+  props: [...kitchen.props.map((p): Prop => (p.glow ? { ...p, color: '#7d4a3a', glow: false } : p)), ...folderAt(vec(TABLE_AT.x + 0.42, TABLE_AT.z + 0.1), 0.75)],
   spots: [KITCHEN_SPOT, ...KITCHEN_CHOICES],
 }
 
