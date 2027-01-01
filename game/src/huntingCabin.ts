@@ -28,6 +28,8 @@ const W = 28
 const D = 24
 const SNOW = '#e4e7ea'
 const LOG = '#5b432e'
+const LOG_WALL = '#d6c8b6'
+const LOG_TEX = 'textures/log-cabin-timber-albedo.webp'
 const ROOF = '#e8edf0'
 const PORCH = '#5a432d'
 const SPRUCE = '#24382c'
@@ -94,16 +96,27 @@ const edges: readonly Prop[] = [
   { box: { x: W / 2 + 0.5, z: 0, w: 1, d: D + 2 }, h: 0.01, color: '#000000', solid: true },
 ]
 
+const logWall = (x: number, z: number, w: number, d: number, h = 3.0, y?: number): Prop => ({
+  box: { x, z, w, d },
+  h,
+  ...(y === undefined ? { occludes: true } : { y }),
+  color: LOG_WALL,
+  roughness: 0.88,
+  texture: LOG_TEX,
+  tile: [Math.max(1, Math.round(Math.max(w, d) / 2.4)), Math.max(1, Math.round(h / 1.5))],
+  solid: true,
+})
+
 // The broken-into hunting cabin on the north side of the clearing.
 const cabinProps: readonly Prop[] = [
   // North, west, east walls and the south wall split around the forced doorway.
-  { box: { x: 0, z: -8.7, w: 7.2, d: 0.3 }, h: 3.0, color: LOG, solid: true, occludes: true },
-  { box: { x: -3.6, z: -6.0, w: 0.3, d: 5.4 }, h: 3.0, color: LOG, solid: true, occludes: true },
-  { box: { x: 3.6, z: -6.0, w: 0.3, d: 5.4 }, h: 3.0, color: LOG, solid: true, occludes: true },
-  { box: { x: -2.15, z: -3.3, w: 2.9, d: 0.3 }, h: 3.0, color: LOG, solid: true, occludes: true },
-  { box: { x: 2.15, z: -3.3, w: 2.9, d: 0.3 }, h: 3.0, color: LOG, solid: true, occludes: true },
+  logWall(0, -8.7, 7.2, 0.3),
+  logWall(-3.6, -6.0, 0.3, 5.4),
+  logWall(3.6, -6.0, 0.3, 5.4),
+  logWall(-2.15, -3.3, 2.9, 0.3),
+  logWall(2.15, -3.3, 2.9, 0.3),
   // Lintel above the doorway and the forced-open door resting ajar inside.
-  { box: { x: 0, z: -3.3, w: 1.4, d: 0.3 }, h: 0.9, y: 2.1, color: LOG, solid: true },
+  logWall(0, -3.3, 1.4, 0.3, 0.9, 2.1),
   { box: { x: -0.95, z: -3.85, w: 0.16, d: 0.95 }, h: 2.05, color: '#463322', solid: true },
   // Dark interior floor and frosted window east of the door.
   { box: { x: 0, z: -6.0, w: 6.9, d: 5.1 }, h: 0.05, color: '#332820', flat: true },

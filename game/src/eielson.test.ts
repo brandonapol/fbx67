@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import type { Place } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
 import { JOG, press, start, tick } from './prologue.ts'
@@ -153,4 +153,16 @@ test('a headless walk from Wade’s room in the barracks to the squadron buildin
   assert.ok(walked.ticks * DT * JOG >= length, 'covered the distance on foot')
   assert.ok(length > 100 && length < 220, `${length} m`)
   assert.equal(standAt(eielson, walked.end.pos), 0)
+})
+
+test('Eielson hangar wires corrugated-hangar-metal-albedo.webp onto hangar walls and doors with existing assets', () => {
+  const textured = eielson.props.filter((p) => p.texture !== undefined)
+  assert.ok(textured.length >= 6, `expected Eielson hangar walls + doors textured; got ${textured.length}`)
+  const paths = new Set(textured.map((p) => p.texture))
+  assert.ok(paths.has('textures/corrugated-hangar-metal-albedo.webp'), 'corrugated hangar metal albedo is wired')
+  for (const p of textured) {
+    assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
+    assert.ok(p.tile && p.tile[0] >= 1 && p.tile[1] >= 1, 'valid UV tiling')
+    assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, 'respects roughness floor')
+  }
 })

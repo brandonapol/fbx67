@@ -88,6 +88,7 @@ export const matte = {
   signOchre: { color: '#86704a', rough: 0.8 },
   granite: { color: '#85827b', rough: 0.8 },
   graniteDark: { color: '#6c6a65', rough: 0.85 },
+  graniteBlock: { color: '#c4bfb4', rough: 0.82 },
   iron: { color: '#2f3132', rough: 0.65 },
   wainscot: { color: '#4b3525', rough: 0.7 },
   wainscotRail: { color: '#5a4130', rough: 0.65 },
@@ -455,15 +456,18 @@ export const COURTHOUSE_LAMP_HEAD = 4.6
 export const BARNETTE_AT = vec(0.4, -2.5)
 export const COURTHOUSE_STEPS_SPOT: Interactable = { id: 'courthouseSteps', x: BARNETTE_AT.x, z: -1.6, r: 2.3, prompt: 'Meet Barnette on the steps' }
 
-const stone = '#7d7a73'
-const stepStone = '#86837c'
-const facadeBrick = '#5e4238'
+const GRANITE_TEX = 'textures/courthouse-granite-albedo.webp'
+
+const graniteTex = (p: Prop, tile: readonly [number, number]): Prop => ({ ...p, texture: GRANITE_TEX, tile })
 
 const STEPS = 5
 const courthouseSteps: readonly Prop[] = Array.from({ length: STEPS }, (_, i): Prop => ({
   box: { x: 0, z: 1.5 - i * 0.9, w: 7.2, d: 0.9 },
   h: 0.18 * (i + 1),
-  color: stepStone,
+  color: '#ccc7bc',
+  roughness: 0.82,
+  texture: GRANITE_TEX,
+  tile: [3, 1],
   deck: true,
 }))
 
@@ -514,9 +518,9 @@ const stepRail = (x: number): readonly Prop[] => [
 ]
 
 export const courthouseDressing: readonly Prop[] = [
-  // Brick over a granite water table, granite belts, and tall windows either side of the portico and behind it.
+  // Granite water table, granite belts, and tall windows either side of the portico and behind it.
   ...spread(22, 0.95, 7.1).map((y) => trim(matte.mortar, 0, FACADE + 0.005, 18, 0.01, y, 0.03)),
-  piece(matte.granite, 0, FACADE + 0.06, 18, 0.12, 0, LANDING),
+  graniteTex(piece(matte.graniteBlock, 0, FACADE + 0.06, 18, 0.12, 0, LANDING), [6, 1]),
   piece(matte.granite, 0, FACADE + 0.05, 18, 0.1, 4.35, 0.24),
   piece(matte.granite, 0, FACADE + 0.14, 18, 0.28, 7.2, 0.3),
   ...[-7.4, -3.15, 3.15, 7.4].flatMap((x) => [...sash(matte.granite, x, 1.9, 1.3, 1.9, FACADE, 2), ...sash(matte.granite, x, 4.95, 1.3, 1.6, FACADE, 2)]),
@@ -532,15 +536,15 @@ export const courthouseDressing: readonly Prop[] = [
   ...[-1.62, 1.62].flatMap((x) => [piece(matte.iron, x, FACADE + 0.1, 0.16, 0.2, 2.5, 0.08), piece(sheen.china, x, FACADE + 0.14, 0.13, 0.13, 2.58, 0.34), piece(matte.iron, x, FACADE + 0.14, 0.18, 0.18, 2.92, 0.06)]),
   // The portico: fluted columns under architrave, dentils and cornice.
   ...COLUMN_XS.flatMap(column),
-  piece(matte.granite, 0, -4.1, 10.2, 1.8, LANDING + COLUMN_H, 0.45),
+  graniteTex(piece(matte.graniteBlock, 0, -4.1, 10.2, 1.8, LANDING + COLUMN_H, 0.45), [4, 1]),
   ...spread(26, -5.1, 5.1).map((x) => trim(matte.graniteDark, x, -3.16, 0.2, 0.08, LANDING + COLUMN_H + 0.45, 0.16)),
-  piece(matte.granite, 0, -4.05, 10.6, 1.95, LANDING + COLUMN_H + 0.61, 0.24),
+  graniteTex(piece(matte.graniteBlock, 0, -4.05, 10.6, 1.95, LANDING + COLUMN_H + 0.61, 0.24), [4, 1]),
   // Steps: worn nosings, damp where the melt runs.
   ...Array.from({ length: STEPS }, (_, i) => trim(matte.graniteDark, 0, 1.94 - i * 0.9, 7.2, 0.05, 0.18 * (i + 1) - 0.04, 0.042)),
   ...([[-2.4, 0, 1.5], [-2.2, 1, 1.2], [2.3, 0, 1.1], [2.5, 2, 1.3], [-2.6, 3, 1.0]] as const).map(([x, i, w]) => trim(sheen.wetGranite, x, 1.5 - i * 0.9, w, 0.82, 0.18 * (i + 1) - 0.015, 0.022, 'cylinder')),
   ...RAIL_XS.flatMap(stepRail),
   // The plaza: granite flags and their joints, the snow drawing back off them and its water running down to the curb.
-  trim(matte.graniteDark, 0, 4.75, 18, 5.6, 0, 0.022),
+  graniteTex(trim(matte.graniteBlock, 0, 4.75, 18, 5.6, 0, 0.022), [6, 2]),
   ...spread(9, -9, 9).map((x) => trim(matte.darkTrim, x, 4.75, 0.03, 5.6, 0, 0.026)),
   ...[3.35, 4.75, 6.15].map((z) => trim(matte.darkTrim, 0, z, 18, 0.03, 0, 0.026)),
   ...([[-5.2, 2.9, 3.0, 1.0], [4.9, 3.0, 3.4, 1.2], [-3.0, 5.4, 2.6, 0.8], [3.2, 6.6, 4.4, 0.9]] as const).flatMap(([x, z, w, d]) => puddle(x, z, w, d, sheen.wetGranite)),
@@ -551,17 +555,20 @@ export const courthouseDressing: readonly Prop[] = [
 ]
 
 const courthouseProps: readonly Prop[] = [
-  // The brick courthouse, its doors behind the portico.
-  wall(0, -6.2, 18, 2.4, facadeBrick, 7.5),
+  // The granite masonry courthouse facade, its doors behind the portico.
+  { ...wall(0, -6.2, 18, 2.4, '#c4bfb4', 7.5), roughness: 0.82, texture: GRANITE_TEX, tile: [6, 3] },
   // Top landing deck and wide granite steps climbing north.
-  { box: { x: 0, z: -3.7, w: 11.6, d: 2.6 }, h: LANDING, color: stone, deck: true },
+  { box: { x: 0, z: -3.7, w: 11.6, d: 2.6 }, h: LANDING, color: '#c8c3b8', roughness: 0.82, texture: GRANITE_TEX, tile: [4, 1], deck: true },
   ...courthouseSteps,
   // Classical columns along the portico.
   ...COLUMN_XS.map((x): Prop => ({
     box: { x, z: COLUMN_Z, w: 0.55, d: 0.55 },
     h: COLUMN_H,
     y: LANDING,
-    color: matte.graniteDark.color,
+    color: '#bbb6ac',
+    roughness: 0.82,
+    texture: GRANITE_TEX,
+    tile: [1, 3],
     solid: true,
     occludes: true,
     shape: 'cylinder',

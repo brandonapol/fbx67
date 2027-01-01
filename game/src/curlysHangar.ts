@@ -95,12 +95,18 @@ export const matchProps: readonly Prop[] = [
   ...braided(cutTail, 2),
 ]
 
+const HANGAR_TEX = 'textures/corrugated-hangar-metal-albedo.webp'
+
 const wall = (x: number, z: number, w: number, d: number): Prop => ({
   box: { x, z, w, d },
   h: 4.2,
-  color: '#5a5752',
+  color: '#b8b5ae',
   solid: true,
   occludes: true,
+  roughness: 0.62,
+  metalness: 0.35,
+  texture: HANGAR_TEX,
+  tile: [Math.max(1, Math.round(Math.max(w, d) / 2.5)), 2],
 })
 
 const wood = '#6b5038'
@@ -114,7 +120,7 @@ const hangarProps: readonly Prop[] = [
   wall(-W / 2, 0, 0.3, D),
   wall(W / 2, 0, 0.3, D),
   // Big closed hangar doors on the east wall.
-  { box: { x: W / 2 - 0.18, z: 0.6, w: 0.1, d: 5.4 }, h: 3.6, color: '#464542' },
+  { box: { x: W / 2 - 0.18, z: 0.6, w: 0.1, d: 5.4 }, h: 3.6, color: '#9c9a95', roughness: 0.62, metalness: 0.35, texture: HANGAR_TEX, tile: [2, 2] },
   // Oil drums and shelving along the west wall: Curly's winter clutter.
   { box: { x: -4.9, z: -2.4, w: 0.6, d: 0.6 }, h: 0.9, color: '#3c4d32', solid: true, shape: 'cylinder' },
   { box: { x: -4.9, z: -1.5, w: 0.6, d: 0.6 }, h: 0.9, color: '#6b3328', solid: true, shape: 'cylinder' },
