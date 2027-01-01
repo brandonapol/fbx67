@@ -92,6 +92,7 @@ import { getCutscene, isCutsceneDone, skipCutscene, startCutscene, stepCutscene 
 import { act1ArrivalCutscene, act1SpotCutscene } from './cutscenes/act1.ts'
 import { act2ArrivalCutscene, act2SpotCutscene } from './cutscenes/act2.ts'
 import { act3ArrivalCutscene, act3SpotCutscene, curlyCutsceneId, skiSmellCutsceneId, wrongSpotCutsceneId } from './cutscenes/act3.ts'
+import { act4SpotCutscene, epilogueCutsceneId, isAct4EpilogueCutscene } from './cutscenes/act4.ts'
 
 export { ROUND_TIME } from './levels.ts'
 export { HIDE_TIME } from './camp.ts'
@@ -307,6 +308,7 @@ export const handoffCutscene = (g: Game): Game => {
     staged: spec.id,
   }
   if (spec.id === 'a3_curly_warn' || spec.id === 'a3_curly_confront' || spec.id === 'a3_curly_ignore') return menuPanel(handed)
+  if (isAct4EpilogueCutscene(spec.id)) return menuPanel(handed, [restart])
   const note = spec.id === 'p_dock_greeting' ? dockNote(handed.mailed === true) : spec.handoff.note
   if (note && menu(handed.story).options.some((o) => o.note === note)) return press(handed, `note:${note}`)
   return handed
@@ -383,11 +385,11 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'highway') return highwaySpot(i.id, g.staged)
     if (g.space === 'owensCamp') return campSpot(g.story, g.dig, i.id)
     if (g.space === 'curlysHangar') return hangarSpot(g.story, i.id)
-    if (g.space === 'iceJam') return iceJamSpot(g.story, i.id)
+    if (g.space === 'iceJam') return iceJamSpot(g.story, i.id, g.staged)
     if (g.space === 'hall') return hallSpot(g.story, i.id)
     if (g.space === 'search') return g.ski === undefined && searchTrailSpot(i.id, g.staged)
     if (isConfessionSpace(g.space)) return confessionSpot(g.story, i.id, g.staged)
-    if (isAct4TownSpace(g.space)) return act4TownSpot(g.story, g.space, i.id)
+    if (isAct4TownSpace(g.space)) return act4TownSpot(g.story, g.space, i.id, g.staged)
     if (g.space === 'wreck') return armSpot(g.story, g.arm, i.id) || crashSpot(i.id, g.staged) || (g.arm === undefined && wreckSpot(g.story, g.wreck, i.id, g.staged))
     if (g.space === 'huntingCabin') return cabinSpot(g.story, g.scuffle, i.id)
     return true
@@ -472,6 +474,7 @@ const arrive = (g: Game): Game => {
   // The Major's cabinet plays on the base: in the hall outside his office, or at the cabinet already open.
   const cab = cabinetArrival(g.story)
   if (cab) return { ...enter(g, 'eielson', cab.at, cab.facing), cabinet: cab.cabinet }
+  if (g.story.scene === 'end') return beginCutscene(g.space === 'courthouse' ? g : enter(g, 'courthouse'), epilogueCutsceneId(g.story))
   if (r.to !== 'space' && (g.space === 'eielson' || g.space === 'kitchen' || g.space === 'hotelBar' || isStripSpace(g.space) || g.space === 'cafe' || g.space === 'highway' || g.space === 'street' || g.space === 'search' || g.space === 'wreck' || g.space === 'owensCamp' || g.space === 'curlysHangar' || g.space === 'iceJam' || isConfessionSpace(g.space) || isAct4TownSpace(g.space) || g.space === 'hospital' || g.space === 'hospitalLot' || g.space === 'rashBarracks' || g.space === 'cushman' || isTransitionSpace(g.space) || g.space === 'huntingCabin')) return arrive(enter(g, 'story'))
   if (r.to === 'text') return { ...g, panel: undefined, holding: undefined, handoff: true }
   const rashScene = rash.beginsAtScene(g.story)
@@ -1099,6 +1102,8 @@ export const interact = (g: Game): Game => {
     const next = g.space === 'wreck' && g.wreck && isClue(id) ? { ...g, wreck: examine(g.wreck, id) } : g
     return beginCutscene(next, act3Cut)
   }
+  const act4Cut = act4SpotCutscene(g.space, g.story, id)
+  if (act4Cut) return beginCutscene(g, act4Cut)
   if (g.space === 'line') {
     if (id === 'tent') return enter(g, 'helpTent')
     if (target.note) return press(g, `note:${target.note}`)
@@ -1155,8 +1160,9 @@ export const interact = (g: Game): Game => {
   }
   // At the café counter Dottie's read and the scene's menu come up (dottiesCafe.ts).
   if (g.space === 'cafe' && id === COUNTER_SPOT.id) return { ...g, panel: storyPanel(g.story, allNotes(g.story), [close('Step back.')]) }
-  // Act 4 breakup town, Ashby's hotel lunches, and the courthouse steps open the story's own menu (act4Town.ts).
+  // Act 4 breakup town, Ashby's hotel lunches, and the courthouse steps: diegetic choice spots send notes directly.
   if (isAct4TownSpace(g.space)) {
+    if (target.note) return press(g, `note:${target.note}`)
     const back = act4TownBack(g.story)
     return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story), back ? [close(back)] : []) }
   }
@@ -1191,8 +1197,9 @@ export const interact = (g: Game): Game => {
   if (g.space === 'curlysHangar' && id === HANGAR_BENCH_SPOT.id) return { ...g, vel: zero, look: 'lineMatch', panel: storyPanel(g.story, allNotes(g.story)) }
   // At the wheel the scene's menu asks what Wade does now; during the stage, interact skips to its end first.
   if (g.space === 'highway' && id === WHEEL.id) return { ...atWheel(g, stageTime(g.story)), panel: storyPanel(g.story, allNotes(g.story), [close('Sit a minute.')]) }
-  // At the breakup ice jam each staged spot opens the scene's own menu (iceJam.ts).
+  // At the breakup ice jam each staged spot sends its diegetic note or falls back to the scene's own menu (iceJam.ts).
   if (g.space === 'iceJam') {
+    if (target.note) return press(g, `note:${target.note}`)
     const u = useIceJamSpot(g.story, id)
     if (u) return { ...g, vel: zero, panel: storyPanel(g.story, u.notes, u.back ? [close(u.back)] : []) }
   }

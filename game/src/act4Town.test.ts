@@ -15,10 +15,15 @@ import {
   COURTHOUSE_SPAWN,
   COURTHOUSE_STEPS_SPOT,
   CURLY_VISIT_SPOT,
+  FAKE_OFFER_SPOT,
   HOTEL_LUNCH_SCENES,
   HOTEL_SPAWN,
   JAKE_VISIT_SPOT,
   NEWS_SPOT,
+  REFUSE_OFFER_SPOT,
+  SILENT_WALK_SPOT,
+  TAKE_OFFER_SPOT,
+  TESTIFY_DOORS_SPOT,
   TOWN_SPAWN,
   ASHBY_BOOTH_AT,
   BARNETTE_AT,
@@ -40,7 +45,7 @@ import { route } from './router.ts'
 import { lighting } from './lighting.ts'
 import { soundscapes } from './soundscape.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, footY, inWorld, interact, press, resume, still, tick } from './prologue.ts'
+import { available, focus, footY, inWorld, interact, resume, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { engineSenders, walk } from './notesRatchet.ts'
 import { ACT4_PATH } from '../smoke/act4Plan.ts'
@@ -212,22 +217,26 @@ const playAct4Branch = (offerNote: 'take' | 'refuse' | 'fake', testifyNote: 'tes
   assert.equal(inWorld(g), true)
   assert.deepEqual(available(g).map((s) => s.id), [NEWS_SPOT.id])
 
-  // a4_news -> a4_offer
+  // a4_news -> a4_offer via staged radio cutscene
   g = interact(approach(g, NEWS_SPOT))
-  assert.equal(g.panel?.text, menu(g.story).text)
-  g = press(g, 'note:continue')
+  assert.equal(g.panel, undefined)
+  assert.equal(g.cutscene?.id, 'a4_news_lucy')
+  g = skipActiveCutscene(g)
   assert.deepEqual(g.story, textBuild(g), 'a4_news parity')
 
-  // a4_offer in hotelLunch
+  // a4_offer in hotelLunch -> setup cutscene unlocks three untimed diegetic spots
   assert.equal(g.story.scene, 'a4_offer')
   assert.equal(g.space, 'hotelLunch')
   assert.deepEqual(g.pos, HOTEL_SPAWN)
   assert.equal(g.panel, undefined)
   assert.deepEqual(available(g).map((s) => s.id), [ASHBY_BOOTH_SPOT.id])
   g = interact(approach(g, ASHBY_BOOTH_SPOT))
-  assert.equal(g.panel?.title, menu(g.story).title)
-  assert.equal(g.panel?.text, menu(g.story).text)
-  g = press(g, `note:${offerNote}`)
+  assert.equal(g.panel, undefined)
+  assert.equal(g.cutscene?.id, 'a4_offer_ashby')
+  g = skipActiveCutscene(g)
+  assert.deepEqual(available(g).map((s) => s.id), [TAKE_OFFER_SPOT.id, REFUSE_OFFER_SPOT.id, FAKE_OFFER_SPOT.id])
+  const offerSpot = offerNote === 'take' ? TAKE_OFFER_SPOT : offerNote === 'refuse' ? REFUSE_OFFER_SPOT : FAKE_OFFER_SPOT
+  g = interact(approach(g, offerSpot))
   assert.deepEqual(g.story, textBuild(g), `a4_offer:${offerNote} parity`)
 
   // a4_wire (only on fake) — freshly re-entered at hotelLunch door so Wade walks up to Ashby's booth again!
@@ -238,8 +247,9 @@ const playAct4Branch = (offerNote: 'take' | 'refuse' | 'fake', testifyNote: 'tes
     assert.equal(g.panel, undefined)
     assert.equal(doubleAgentWorks(g.story), true)
     g = interact(approach(g, ASHBY_BOOTH_SPOT))
-    assert.equal(g.panel?.text, menu(g.story).text)
-    g = press(g, 'note:continue')
+    assert.equal(g.panel, undefined)
+    assert.equal(g.cutscene?.id, 'a4_wire_backed')
+    g = skipActiveCutscene(g)
     assert.deepEqual(g.story, textBuild(g), 'a4_wire parity')
   }
 
@@ -250,8 +260,9 @@ const playAct4Branch = (offerNote: 'take' | 'refuse' | 'fake', testifyNote: 'tes
   assert.equal(g.panel, undefined)
   assert.deepEqual(available(g).map((s) => s.id), [CURLY_VISIT_SPOT.id])
   g = interact(approach(g, CURLY_VISIT_SPOT))
-  assert.equal(g.panel?.text, menu(g.story).text)
-  g = press(g, 'note:continue')
+  assert.equal(g.panel, undefined)
+  assert.equal(g.cutscene?.id, 'a4_curly_talks')
+  g = skipActiveCutscene(g)
   assert.deepEqual(g.story, textBuild(g), 'a4_curly parity')
 
   // a4_jake in breakupTown (fresh spawn, walking up to Jake)
@@ -261,21 +272,22 @@ const playAct4Branch = (offerNote: 'take' | 'refuse' | 'fake', testifyNote: 'tes
   assert.equal(g.panel, undefined)
   assert.deepEqual(available(g).map((s) => s.id), [JAKE_VISIT_SPOT.id])
   g = interact(approach(g, JAKE_VISIT_SPOT))
-  assert.equal(g.panel?.text, menu(g.story).text)
-  g = press(g, 'note:continue')
+  assert.equal(g.panel, undefined)
+  assert.equal(g.cutscene?.id, 'a4_jake_flips')
+  g = skipActiveCutscene(g)
   assert.deepEqual(g.story, textBuild(g), 'a4_jake parity')
 
   // Step through the ice-jam scenes in iceJam until a4_testify.
   for (let n = 0; g.story.scene !== 'a4_testify'; n++) {
-    assert.ok(n < 20, `stuck before a4_testify at ${g.story.scene}`)
+    assert.ok(n < 30, `stuck before a4_testify at ${g.story.scene}`)
     assert.equal(g.space, 'iceJam')
-    if (!g.panel) {
+    if (g.cutscene) {
+      g = skipActiveCutscene(g)
+    } else {
       const spot = available(g)[0]
       assert.ok(spot, `interactable available at ${g.story.scene}`)
       g = interact(approach(g, spot))
     }
-    assert.ok(g.panel?.buttons[0], `panel open at ${g.story.scene}`)
-    g = press(g, g.panel.buttons[0].id)
   }
 
   // a4_testify on the courthouse steps
@@ -287,14 +299,12 @@ const playAct4Branch = (offerNote: 'take' | 'refuse' | 'fake', testifyNote: 'tes
   const atSteps = approach(g, COURTHOUSE_STEPS_SPOT)
   assert.ok(footY(atSteps) > 0, `Wade climbs the courthouse steps (footY=${footY(atSteps)})`)
   g = interact(atSteps)
-  assert.equal(g.panel?.title, menu(g.story).title)
-  assert.equal(g.panel?.text, menu(g.story).text)
-  assert.deepEqual(
-    g.panel?.buttons.map((b) => b.id),
-    menu(g.story).options.map((o) => `note:${o.note}`),
-    'no step-back button on final testimony decision',
-  )
-  g = press(g, `note:${testifyNote}`)
+  assert.equal(g.panel, undefined)
+  assert.equal(g.cutscene?.id, offerNote === 'take' ? 'a4_testify_paid' : 'a4_testify_clean')
+  g = skipActiveCutscene(g)
+  assert.deepEqual(available(g).map((s) => s.id), [TESTIFY_DOORS_SPOT.id, SILENT_WALK_SPOT.id])
+  const testifySpot = testifyNote === 'testify' ? TESTIFY_DOORS_SPOT : SILENT_WALK_SPOT
+  g = interact(approach(g, testifySpot))
   assert.equal(g.story.scene, 'end')
   assert.deepEqual(g.story, textBuild(g), `a4_testify:${testifyNote} parity`)
   return g
@@ -310,14 +320,15 @@ for (const offerNote of ['take', 'refuse', 'fake'] as const) {
   }
 }
 
-test('unbacked wire (doubleAgentWorks === false) plays in hotelLunch with exact story text and parity', () => {
+test('unbacked wire (doubleAgentWorks === false) plays in hotelLunch with staged cutscene and parity', () => {
   const s = at('a4_wire', { afterConfession: 'walk', offer: 'fake' })
   assert.equal(doubleAgentWorks(s), false)
   const g = resume(s, [1])
   assert.equal(g.space, 'hotelLunch')
   const opened = interact(approach(g, ASHBY_BOOTH_SPOT))
-  assert.equal(opened.panel?.text, menu(s).text)
-  const next = press(opened, 'note:continue')
+  assert.equal(opened.panel, undefined)
+  assert.equal(opened.cutscene?.id, 'a4_wire_alone')
+  const next = skipActiveCutscene(opened)
   assert.equal(next.story.scene, 'a4_curly')
 })
 
@@ -328,8 +339,9 @@ test('a4_curly and a4_jake reflect both story outcomes without duplicating gates
     const g = resume(s, [1])
     assert.equal(g.space, 'breakupTown')
     const opened = interact(approach(g, CURLY_VISIT_SPOT))
-    assert.equal(opened.panel?.text, menu(s).text)
-    const next = press(opened, 'note:continue')
+    assert.equal(opened.panel, undefined)
+    assert.equal(opened.cutscene?.id, curlyPlan === 'warn' ? 'a4_curly_talks' : 'a4_curly_dead')
+    const next = skipActiveCutscene(opened)
     assert.equal(next.story.scene, 'a4_jake')
     assert.equal(next.story.evidence.includes('curlyNamesAshby'), curlyPlan === 'warn')
   }
@@ -339,8 +351,9 @@ test('a4_curly and a4_jake reflect both story outcomes without duplicating gates
     const g = resume(s, [1])
     assert.equal(g.space, 'breakupTown')
     const opened = interact(approach(g, JAKE_VISIT_SPOT))
-    assert.equal(opened.panel?.text, menu(s).text)
-    const next = press(opened, 'note:continue')
+    assert.equal(opened.panel, undefined)
+    assert.equal(opened.cutscene?.id, sharedWreck ? 'a4_jake_flips' : 'a4_jake_silent')
+    const next = skipActiveCutscene(opened)
     assert.equal(next.story.scene, 'a4_icejam')
     assert.equal(next.story.evidence.includes('councilmanFlips'), sharedWreck)
   }

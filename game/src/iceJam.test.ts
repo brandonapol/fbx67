@@ -10,6 +10,8 @@ import {
   CHARGES_SPOT,
   CUTBANK_SNAGS,
   CUTBANK_SPOT,
+  CUT_FUSE_SPOT,
+  FREEZE_SPOT,
   FUSE_TIP,
   ICE_JAM_MATERIALS,
   ICE_JAM_SCENES,
@@ -20,7 +22,10 @@ import {
   LOGS_SPOT,
   MAJOR_SPOT,
   MELTWATER_PUDDLES,
+  PULL_CAP_SPOT,
   SATCHEL_SPOT,
+  SHOULDER_SPOT,
+  TALK_SPOT,
   TILTED_SLABS,
   fuseEmber,
   iceJam,
@@ -32,7 +37,7 @@ import { lightingFor, timeOf } from './lighting.ts'
 import { engineSenders, walk as walkRatchet } from './notesRatchet.ts'
 import { poses } from './probe.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, press, shows, tick } from './prologue.ts'
+import { available, focus, interact, shows, skipActiveCutscene, tick } from './prologue.ts'
 import { route } from './router.ts'
 import { soundscapes } from './soundscape.ts'
 import { replayPath, startFrom } from './start.ts'
@@ -112,8 +117,9 @@ test('blown branch: Wade watches from the bluff, Eli and the Major are absent, a
     [BLUFF_SPOT.id],
   )
   g = walkAndUse(g, BLUFF_SPOT.id)
-  assert.ok(g.panel)
-  g = press(g, 'note:continue')
+  assert.equal(g.panel, undefined)
+  assert.equal(g.cutscene?.id, 'a4_icejam_blown')
+  g = skipActiveCutscene(g)
   assert.equal(g.story.scene, 'a4_testify')
   assert.equal(g.space, 'courthouse')
   const text = replayPath(g.path.join(','))
@@ -127,14 +133,14 @@ const CHASE_BRANCHES = [
 ] as const
 
 const STRUGGLE_BRANCHES = [
-  { note: 'shoulder', scene: 'a4_struggle_shoulder' as const },
-  { note: 'talk', scene: 'a4_struggle_talk' as const },
+  { note: 'shoulder', spot: SHOULDER_SPOT.id, scene: 'a4_struggle_shoulder' as const },
+  { note: 'talk', spot: TALK_SPOT.id, scene: 'a4_struggle_talk' as const },
 ] as const
 
 const DEFUSE_BRANCHES = [
-  { note: 'cap', scene: 'a4_defuse_cap' as const },
-  { note: 'cut', scene: 'a4_defuse_cut' as const },
-  { note: 'freeze', scene: 'a4_defuse_freeze' as const },
+  { note: 'cap', spot: PULL_CAP_SPOT.id, scene: 'a4_defuse_cap' as const },
+  { note: 'cut', spot: CUT_FUSE_SPOT.id, scene: 'a4_defuse_cut' as const },
+  { note: 'freeze', spot: FREEZE_SPOT.id, scene: 'a4_defuse_freeze' as const },
 ] as const
 
 for (const chase of CHASE_BRANCHES) {
@@ -147,10 +153,11 @@ for (const chase of CHASE_BRANCHES) {
         assert.equal(g.space, 'iceJam')
         assert.equal(shows(g, 'fuseLit'), false)
 
-        // 1. Spot the Major on the jam and give chase.
+        // 1. Spot the Major on the jam and give chase via staged cutscene.
         g = walkAndUse(g, JAM_SPOT.id)
-        assert.ok(g.panel?.buttons.some((b) => b.id === 'note:chase'))
-        g = press(g, 'note:chase')
+        assert.equal(g.panel, undefined)
+        assert.equal(g.cutscene?.id, 'a4_icejam_stopped')
+        g = skipActiveCutscene(g)
         assert.equal(g.story.scene, 'a4_chase')
         assert.equal(g.space, 'iceJam')
         assert.deepEqual(
@@ -158,48 +165,53 @@ for (const chase of CHASE_BRANCHES) {
           [LEAD_SPOT.id, LOGS_SPOT.id],
         )
 
-        // 2. Cross the open lead via the chosen route (jump at lead or drift logs at logs).
+        // 2. Cross the open lead via the chosen route (direct diegetic spot).
         g = walkAndUse(g, chase.spot)
-        assert.deepEqual(
-          g.panel?.buttons.filter((b) => b.id.startsWith('note:')).map((b) => b.id),
-          [`note:${chase.note}`],
-        )
-        g = press(g, `note:${chase.note}`)
+        assert.equal(g.panel, undefined)
         assert.equal(g.story.scene, chase.scene)
         assert.equal(g.space, 'iceJam')
         assert.deepEqual(g.pos, chase.land, 'Wade crosses onto the north pan')
 
         // 3. Close in on the Major at the north cutbank.
         g = walkAndUse(g, CUTBANK_SPOT.id)
-        g = press(g, 'note:continue')
+        assert.equal(g.panel, undefined)
+        g = skipActiveCutscene(g)
         assert.equal(g.story.scene, 'a4_struggle')
         assert.equal(g.space, 'iceJam')
 
-        // 4. Confront the Major (shoulder charge or talk him down; no stepping back).
+        // 4. Confront the Major (setup cutscene unlocks shoulderMajor / talkMajor; no stepping back).
         g = walkAndUse(g, MAJOR_SPOT.id)
-        assert.ok(!g.panel?.buttons.some((b) => b.id === 'close'), 'no stepping back from the struggle')
-        g = press(g, `note:${struggle.note}`)
+        assert.equal(g.panel, undefined)
+        assert.equal(g.cutscene?.id, 'a4_struggle_intro')
+        g = skipActiveCutscene(g)
+        assert.deepEqual(available(g).map((i) => i.id), [SHOULDER_SPOT.id, TALK_SPOT.id])
+        g = walkAndUse(g, struggle.spot)
         assert.equal(g.story.scene, struggle.scene)
         assert.equal(g.space, 'iceJam')
 
         // 5. Take the satchel off him.
         g = walkAndUse(g, SATCHEL_SPOT.id)
-        g = press(g, 'note:continue')
+        assert.equal(g.panel, undefined)
+        g = skipActiveCutscene(g)
         assert.equal(g.story.scene, 'a4_defuse')
         assert.equal(g.space, 'iceJam')
         assert.equal(shows(g, 'fuseLit'), true, 'burning fuse is visible during a4_defuse')
 
-        // 6. Race to the lit charges and defuse (cap, cut, or freeze; no stepping back).
+        // 6. Race to the lit charges and defuse (setup cutscene unlocks pullCap / cutFuse / freezeFuse).
         g = walkAndUse(g, CHARGES_SPOT.id)
-        assert.ok(!g.panel?.buttons.some((b) => b.id === 'close'), 'no stepping back from the lit fuse')
-        g = press(g, `note:${defuse.note}`)
+        assert.equal(g.panel, undefined)
+        assert.equal(g.cutscene?.id, 'a4_defuse_intro')
+        g = skipActiveCutscene(g)
+        assert.deepEqual(available(g).map((i) => i.id), [PULL_CAP_SPOT.id, CUT_FUSE_SPOT.id, FREEZE_SPOT.id])
+        g = walkAndUse(g, defuse.spot)
         assert.equal(g.story.scene, defuse.scene)
         assert.equal(g.space, 'iceJam')
         assert.equal(shows(g, 'fuseLit'), false, 'fuse is out after defusal')
 
         // 7. Catch your breath at the dead charges.
         g = walkAndUse(g, CHARGES_SPOT.id)
-        g = press(g, 'note:continue')
+        assert.equal(g.panel, undefined)
+        g = skipActiveCutscene(g)
         assert.equal(g.story.scene, 'a4_aftermath')
         assert.equal(g.space, 'iceJam')
         assert.ok(
@@ -209,7 +221,9 @@ for (const chase of CHASE_BRANCHES) {
 
         // 8. Listen to the Major and take him in -> exits iceJam cleanly to a4_testify.
         g = walkAndUse(g, AFTERMATH_SPOT.id)
-        g = press(g, 'note:continue')
+        assert.equal(g.panel, undefined)
+        assert.equal(g.cutscene?.id, 'a4_aftermath_cut')
+        g = skipActiveCutscene(g)
         assert.equal(g.story.scene, 'a4_testify')
         assert.equal(g.space, 'courthouse')
 

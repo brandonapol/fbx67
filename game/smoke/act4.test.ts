@@ -21,11 +21,11 @@ const FAST = 4
 // The longest any one step may take before the run names it as stuck.
 const STEP_MS = 120000
 
-// What a step is waiting to see change: the scene, the panel, the path.
+// What a step is waiting to see change: the scene, the space, the cutscene or staged choice, the panel, the path.
 const where = (p: Page): Promise<string> =>
   p.evaluate(() => {
     const g = (window as any).__prologue.game()
-    return JSON.stringify([g.story.scene, g.space, g.panel?.title, g.panel?.buttons.length, g.path.length])
+    return JSON.stringify([g.story.scene, g.space, g.cutscene?.id, g.staged, g.panel?.title, g.panel?.buttons.length, g.path.length])
   })
 
 const changed = async (p: Page, from: string, what: string): Promise<void> => {

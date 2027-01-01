@@ -294,6 +294,9 @@ const HOTEL_D = 10
 export const HOTEL_SPAWN = vec(0, 2.6)
 export const ASHBY_BOOTH_AT = vec(3.2, -1.6)
 export const ASHBY_BOOTH_SPOT: Interactable = { id: 'ashbyBooth', x: 3.2, z: -0.2, r: 2.0, prompt: 'Sit down with Ashby' }
+export const TAKE_OFFER_SPOT: Interactable = { id: 'takeOffer', x: 3.2, z: -0.2, r: 2.0, prompt: 'Take Ashby’s envelope', note: 'take' }
+export const REFUSE_OFFER_SPOT: Interactable = { id: 'refuseOffer', x: 0, z: 3.8, r: 2.2, prompt: 'Refuse and walk out the door', note: 'refuse' }
+export const FAKE_OFFER_SPOT: Interactable = { id: 'fakeOffer', x: 1.5, z: -1.4, r: 2.0, prompt: 'Ask for a day — come back wired', note: 'fake' }
 export const HOTEL_SPAWN_FACING = angleTo(HOTEL_SPAWN, ASHBY_BOOTH_SPOT)
 
 const hotelWall = '#625a4d'
@@ -441,7 +444,7 @@ export const hotelLunch: Space = {
   spawnFacing: HOTEL_SPAWN_FACING,
   props: hotelProps,
   figures: hotelFigures,
-  spots: [ASHBY_BOOTH_SPOT],
+  spots: [ASHBY_BOOTH_SPOT, TAKE_OFFER_SPOT, REFUSE_OFFER_SPOT, FAKE_OFFER_SPOT],
 }
 
 // --- Fairbanks courthouse steps (testimony) ---
@@ -455,6 +458,8 @@ export const COURTHOUSE_LAMP = vec(-7.2, 4.8)
 export const COURTHOUSE_LAMP_HEAD = 4.6
 export const BARNETTE_AT = vec(0.4, -2.5)
 export const COURTHOUSE_STEPS_SPOT: Interactable = { id: 'courthouseSteps', x: BARNETTE_AT.x, z: -1.6, r: 2.3, prompt: 'Meet Barnette on the steps' }
+export const TESTIFY_DOORS_SPOT: Interactable = { id: 'testifyDoors', x: 0, z: -4.2, r: 2.2, prompt: 'Walk through the courthouse doors — testify', note: 'testify' }
+export const SILENT_WALK_SPOT: Interactable = { id: 'silentWalk', x: -3.2, z: 3.4, r: 2.4, prompt: 'Turn down the sidewalk — say nothing', note: 'silent' }
 
 const GRANITE_TEX = 'textures/courthouse-granite-albedo.webp'
 
@@ -598,15 +603,16 @@ export const courthouse: Space = {
   spawnFacing: COURTHOUSE_SPAWN_FACING,
   props: courthouseProps,
   figures: courthouseFigures,
-  spots: [COURTHOUSE_STEPS_SPOT],
+  spots: [COURTHOUSE_STEPS_SPOT, TESTIFY_DOORS_SPOT, SILENT_WALK_SPOT],
 }
 
 export const act4TownSpaces: Readonly<Record<Act4TownSpace, Space>> = { breakupTown, hotelLunch, courthouse }
 
 export const isAct4TownSpace = (id: string): id is Act4TownSpace => id in act4TownSpaces
 
-// Only the active scene's spot is available in each Act 4 town space.
-export const act4TownSpot = (s: State, space: Act4TownSpace, id: string): boolean => {
+// Only the active scene's spot(s) are available in each Act 4 town space. After Decision 6 (hotelLunch) or Decision 7
+// (courthouse) finishes its setup cutscene, the untimed diegetic choice spots unlock in the live room.
+export const act4TownSpot = (s: State, space: Act4TownSpace, id: string, staged?: string): boolean => {
   const stage = act4TownStage(s)
   if (space === 'breakupTown') {
     return (
@@ -615,7 +621,15 @@ export const act4TownSpot = (s: State, space: Act4TownSpace, id: string): boolea
       (stage === 'jake' && id === JAKE_VISIT_SPOT.id)
     )
   }
-  if (space === 'hotelLunch') return (stage === 'offer' || stage === 'wire') && id === ASHBY_BOOTH_SPOT.id
+  if (space === 'hotelLunch') {
+    if (stage === 'offer' && staged === 'a4_offer_ashby') {
+      return id === TAKE_OFFER_SPOT.id || id === REFUSE_OFFER_SPOT.id || id === FAKE_OFFER_SPOT.id
+    }
+    return (stage === 'offer' || stage === 'wire') && id === ASHBY_BOOTH_SPOT.id
+  }
+  if (stage === 'testify' && (staged === 'a4_testify_clean' || staged === 'a4_testify_paid')) {
+    return id === TESTIFY_DOORS_SPOT.id || id === SILENT_WALK_SPOT.id
+  }
   return stage === 'testify' && id === COURTHOUSE_STEPS_SPOT.id
 }
 
