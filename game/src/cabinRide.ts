@@ -4,7 +4,7 @@ import { vec } from './world.ts'
 import type { Boat } from './boat.ts'
 import { ELI_AHEAD, RIVERBOAT_DECK, course, riverboatHull } from './boat.ts'
 import { skiff } from './skiff.ts'
-import { BODY_AT, KNOT_SPOT, SAWHORSE_AT, knotProps } from './knot.ts'
+import { BODY_AT, CUT_KNOT_SPOT, KNOT_SPOT, POINT_OUT_SPOT, SAWHORSE_AT, knotProps } from './knot.ts'
 
 // The cabin (a1_body, place `floodCabin`): the evening of 15 August, Eli's riverboat out of town along a flooded
 // slough to a half-sunk cabin on the edge of town, where his pole finds Owen. docs/town-map.md keeps the cabin off the
@@ -113,5 +113,5 @@ export const cabin: Space = {
   spawn: start.seat,
   props,
   figures: [{ id: 'eli', cast: 'eli', at: start.bow, facing: start.heading, height: 1.8 }],
-  spots: [KNOT_SPOT],
+  spots: [KNOT_SPOT, POINT_OUT_SPOT, CUT_KNOT_SPOT],
 }

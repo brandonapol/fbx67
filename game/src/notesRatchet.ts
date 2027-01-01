@@ -7,10 +7,10 @@ import { mission, noteOf, sendMission } from '../../text-game/src/story.ts'
 import { endOf, missions } from '../../text-game/src/missions.ts'
 import { scenes } from '../../text-game/src/scenes/index.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, press, resume, tick } from './prologue.ts'
+import { available, focus, interact, press, resume, skipActiveCutscene, tick } from './prologue.ts'
 import { route } from './router.ts'
 import { open as openLetter } from './letters.ts'
-import { openedOf } from './barfight.ts'
+import { STAND_UP_SPOT } from './barfight.ts'
 import { PLANS, listen, playOut } from './barfightBot.ts'
 import { LAB_SPOT } from './eielson.ts'
 import { WAY_NOTE } from './photoLab.ts'
@@ -105,11 +105,16 @@ const facing = (g: Game, i: Interactable): Game => {
   return { ...g, panel: g.panel?.buttons.some((b) => b.id.startsWith('note:')) ? g.panel : undefined, pos, facing: view, view, vel: vec(0, 0) }
 }
 
-// Everything one spot leads to: the game after using it, after holding it to the end, and after each button on the
-// panels it opens, `depth` panels deep.
+// Everything one spot leads to: the game after using it, after holding it to the end, after skipping any cutscene it
+// starts (and using any diegetic choice spots that cutscene unlocks), and after each button on the panels it opens,
+// `depth` steps deep.
 const outcomes = (g: Game, depth: number): readonly Game[] => [
   g,
+  ...(g.cutscene ? outcomes(skipActiveCutscene(g), depth) : []),
   ...(g.holding ? outcomes(tick(g, { dir: vec(0, 0), hold: true }, g.holding.time + 1e-3), depth) : []),
+  ...(!g.cutscene && !g.panel && g.staged && depth > 0
+    ? available(g).flatMap((spot) => outcomes(interact(facing(g, spot)), depth - 1))
+    : []),
   ...(g.panel && depth > 0 ? g.panel.buttons.flatMap((b) => outcomes(press(g, b.id), depth - 1)) : []),
 ]
 
@@ -133,7 +138,7 @@ export const FIGHT = 'fight'
 const fought = new WeakMap<Stop, readonly State[]>()
 const fightSenders = (stop: Stop, arrived: Game): readonly Sender[] => {
   const g = arrived.space === 'pan' ? listen(arrived) : arrived
-  if (!g.panel?.buttons.some((b) => openedOf(b.id))) return []
+  if (!available(g).some((s) => s.id === STAND_UP_SPOT.id)) return []
   const landed = fought.get(stop) ?? PLANS.map((p) => playOut(g, p).story)
   fought.set(stop, landed)
   return stop.offers.filter((o) => landed.some((s) => isDeepStrictEqual(s, o.to))).map((o) => ({ key: o.key, space: g.space, spot: FIGHT }))

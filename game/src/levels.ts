@@ -32,7 +32,7 @@ import { cabin } from './cabinRide.ts'
 import { dockFigures, dockProps, postBoxSpot } from './floatDock.ts'
 import { camp } from './camp.ts'
 import { interior as silverPanInterior } from './silverPan.ts'
-import { FACING_HANK, HANK_SPOT, WADE_STOOL, figures as panFigures } from './barfight.ts'
+import { FACING_HANK, HANK_SPOT, STAND_UP_SPOT, STAY_SEATED_SPOT, WADE_STOOL, figures as panFigures } from './barfight.ts'
 import { searchSpace } from './skiing.ts'
 import type { Plume } from './searchSmoke.ts'
 import { wreckSpace } from './engineOut.ts'
@@ -228,7 +228,7 @@ export const pan: Space = {
   spawnFacing: FACING_HANK,
   props: barSharedProps,
   figures: panFigures,
-  spots: [HANK_SPOT],
+  spots: [HANK_SPOT, STAND_UP_SPOT, STAY_SEATED_SPOT],
 }
 
 // A wall along x at z, from x0 to x1, with the door gaps cut out (thickness 0.2).

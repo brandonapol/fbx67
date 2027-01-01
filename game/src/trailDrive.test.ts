@@ -2,19 +2,24 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startFrom } from './start.ts'
 import type { Game } from './prologue.ts'
-import { JOG, interact, press } from './prologue.ts'
+import { JOG, available, interact, skipActiveCutscene } from './prologue.ts'
 import { STOPS } from './searchEli.ts'
 import type { Walked } from './trailDrive.ts'
 import { nextStop, start, wade, wadeTo } from './trailDrive.ts'
-import { distance, vec } from './world.ts'
+import { angleTo, distance, vec } from './world.ts'
 
 const DT = 1 / 30
 
 // The text build's path to Act 1's opening scene: `node src/cli.ts --choices 1,1,1,1,1,1`.
 const opening = (): Game => startFrom('#path=1,1,1,1,1,1', '')
 
-// After hearing the woman out and choosing to find Eli: the mattress stop is open in the town.
-const searching = (): Game => press(interact(opening()), 'note:findEli')
+// After hearing the woman out and choosing to find Eli diegetically: the mattress stop is open in the town.
+const searching = (): Game => {
+  const staged = skipActiveCutscene(interact(opening()))
+  const goSpot = available(staged).find((s) => s.id === 'findEli')!
+  const yaw = angleTo(staged.pos, goSpot)
+  return interact({ ...staged, facing: yaw, view: yaw })
+}
 
 const noJumps = (w: Walked) =>
   w.steps.forEach((s, i) => {
@@ -60,7 +65,8 @@ test('nextStop wades to the stop the story opens and uses it', () => {
   assert.equal(STOPS[g.story.scene], 'mattress')
   const there = nextStop(start(g))
   assert.equal(there.game.story.scene, 'a1_track')
-  assert.ok(there.game.panel, "the mattress man's menu is open")
+  assert.equal(there.game.panel, undefined)
+  assert.equal(there.game.cutscene?.id, 'a1_track_mattress', "the mattress man's cutscene plays")
   assert.deepEqual(there.steps.at(-1), { space: there.game.space, pos: there.game.pos })
   noJumps(there)
 })

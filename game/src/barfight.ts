@@ -43,6 +43,8 @@ export const CURLY_STOOL = vec(1.5, -2.35)
 export const HANK_AT = vec(-1.5, -4.0)
 // Where Wade turns to listen to Hank across the bar: the speech, then the shove, open there.
 export const HANK_SPOT = { id: 'hank', x: HANK_AT.x, z: COUNTER.z, r: 2.6, prompt: 'Listen to Hank' } as const
+export const STAND_UP_SPOT = { id: 'standUp', x: 0.0, z: -1.4, r: 2.2, prompt: 'Get up and back Eli' } as const
+export const STAY_SEATED_SPOT = { id: 'staySeated', x: 1.6, z: -2.45, r: 2.2, prompt: 'Stay in your seat. Not your fight.' } as const
 export const FACING_HANK = Math.atan2(HANK_SPOT.x - WADE_STOOL.x, HANK_SPOT.z - WADE_STOOL.z)
 // The door the law comes in by.
 export const DOOR = vec(0, 4.3)
@@ -174,8 +176,13 @@ export const sceneNotes = (s: State, note: string): readonly string[] => {
 
 export const starts = (s: State): boolean => mission(s)?.id === MISSION
 
-// Hank's speech is there to listen to only at the mission's start, before the fight.
-export const hankSpot = (s: State, fighting: boolean, id: string): boolean => id === HANK_SPOT.id && !fighting && starts(s)
+// Hank's speech is there to listen to only at the mission's start, before the fight. Once his speech and the drunk's
+// shove have played, the two diegetic stool actions replace the intro spot.
+export const hankSpot = (s: State, fighting: boolean, id: string, staged?: string): boolean => {
+  if (fighting || !starts(s)) return false
+  if (staged === 'a1_barfight_hank') return id === STAND_UP_SPOT.id || id === STAY_SEATED_SPOT.id
+  return id === HANK_SPOT.id
+}
 
 // The opening: the scene's own text (Hank's speech, the drunk, the shove) and its prompt, get up or stay seated. The
 // seated label is the story's own choice; getting up is any of the fight's moves, so it is the game's.

@@ -152,9 +152,13 @@ export const STOPS: Readonly<Partial<Record<SceneId, StopId>>> = {
 
 const spots: readonly Interactable[] = [
   { id: 'woman', x: WOMAN_AT.x, z: WOMAN_AT.z, r: 1.9, prompt: 'Hear her out' },
+  { id: 'findEli', x: 5.2, z: 65.2, r: 2.2, note: 'findEli', prompt: 'Slip off the line to find Eli' },
+  { id: 'stayOnLine', x: 1.8, z: 65.4, r: 2.0, note: 'stayOnLine', prompt: 'Stay on the line and pass bags' },
   { id: 'mattress', x: MATTRESS_AT.x, z: MATTRESS_AT.z, r: 1.9, prompt: 'Ask about Eli' },
   { id: 'window', x: WINDOW_AT.x, z: WINDOW_AT.z, r: 1.6, prompt: 'Call up to the window' },
   { id: 'porch', x: PORCH_AT.x, z: PORCH_AT.z, r: 1.9, prompt: 'Ask the couple on the porch' },
+  { id: 'takeSlip', x: 6.0, z: 94.0, r: 2.2, note: 'helpTent', prompt: 'Take the prescription slip' },
+  { id: 'sendSomebody', x: 6.0, z: 92.6, r: 2.2, note: 'sendSomebody', prompt: '"I\'ll send somebody." Go to Third' },
   { id: 'boat', x: THIRD_BOAT.x + 1.1, z: THIRD_BOAT.z, r: 1.9, prompt: 'Catch the gunwale' },
   { id: 'fifth', x: FIFTH_BOAT.x + 1.1, z: FIFTH_BOAT.z, r: 1.9, prompt: 'Wade up to the riverboat' },
   { id: 'sergeant', x: SERGEANT_AT.x, z: SERGEANT_AT.z, r: 1.9, prompt: 'Report to the sergeant' },
@@ -162,8 +166,13 @@ const spots: readonly Interactable[] = [
 ]
 
 // A spot is live when the story is at its scene; the way up to the tent, while the story is at the tent and Wade is
-// still in the street.
-export const searchSpot = (s: State, id: string): boolean => (id === 'tent' ? place(s) === 'helpTent' : STOPS[s.scene] === id)
+// still in the street. After a setup cutscene finishes, the scene's diegetic choice spots replace its intro spot.
+export const searchSpot = (s: State, id: string, staged?: string): boolean => {
+  if (id === 'tent') return place(s) === 'helpTent'
+  if (staged === 'a1_flood_plea') return id === 'findEli' || id === 'stayOnLine'
+  if (staged === 'a1_couple_porch') return id === 'takeSlip' || id === 'sendSomebody'
+  return STOPS[s.scene] === id
+}
 
 export const line: Space = {
   id: 'line',

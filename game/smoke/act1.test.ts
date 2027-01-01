@@ -24,7 +24,7 @@ const STEP_MS = 120000
 const where = (p: Page): Promise<string> =>
   p.evaluate(() => {
     const g = (window as any).__prologue.game()
-    return JSON.stringify([g.story.scene, g.space, g.panel?.title, g.panel?.buttons.length, g.home?.writing !== undefined, g.home?.page?.length, g.holding?.id, g.look, g.path.length])
+    return JSON.stringify([g.story.scene, g.space, g.cutscene?.id, g.staged, g.panel?.title, g.panel?.buttons.length, g.home?.writing !== undefined, g.home?.page?.length, g.holding?.id, g.look, g.path.length])
   })
 
 const changed = async (p: Page, from: string, what: string): Promise<void> => {
@@ -97,12 +97,12 @@ const take = async (p: Page, s: Step): Promise<void> => {
   await frames(p, 10)
 }
 
-// Backspace mid-brawl goes back to the prompt at the shove, as the help line says (#540). The run then plays on from it.
+// Backspace mid-brawl goes back to the diegetic stool handoff at the shove, as the help line says (#540).
 const restartBrawl = async (p: Page): Promise<void> => {
   await p.keyboard.press('Backspace')
   await p.waitForFunction(() => {
     const g = (window as any).__prologue.game()
-    return g.brawl === undefined && g.space === 'pan' && g.panel?.buttons[0].id === 'fight:gotUp'
+    return g.brawl === undefined && g.space === 'pan' && g.staged === 'a1_barfight_hank'
   }, null, { timeout: STEP_MS })
 }
 

@@ -57,9 +57,16 @@ export const knotProps: readonly Prop[] = [
 
 // Wade leans over the gunwale to look: the spot is the knot, reached from the thwart where the ride ends.
 export const KNOT_SPOT: Interactable = { id: 'knot', x: KNOT_AT.x, z: KNOT_AT.z, r: 5, prompt: 'Lean over the gunwale and look' }
+export const POINT_OUT_SPOT: Interactable = { id: 'pointOutKnot', x: 1.0, z: -8.0, r: 5, note: 'pointOutKnot', prompt: 'Point out the knot to Eli' }
+export const CUT_KNOT_SPOT: Interactable = { id: 'cutKnot', x: KNOT_AT.x, z: -8.0, r: 5, note: 'cutKnot', prompt: 'Cut the line silently and pocket it' }
 
-// The knot is there to look at only where the story's mission at the body starts; after the choice Wade has cut it.
-export const knotSpot = (s: State, id: string): boolean => id === KNOT_SPOT.id && mission(s)?.id === 'theBody'
+// The knot is there to look at only where the story's mission at the body starts; after the knot cutscene finishes,
+// Wade chooses between pointing it out to Eli or cutting it silently.
+export const knotSpot = (s: State, id: string, staged?: string): boolean => {
+  if (mission(s)?.id !== 'theBody') return false
+  if (staged === 'a1_body_knot') return id === POINT_OUT_SPOT.id || id === CUT_KNOT_SPOT.id
+  return id === KNOT_SPOT.id
+}
 
 // The close-up: from over the gunwale on the boat's side, down on the loop, the nip and the tail.
 export const KNOT_SHOT: Shot = { eye: [KNOT_AT.x - 0.55, 0.85, KNOT_AT.z + 0.75], at: [LOOP_AT.x + 0.02, LINE_Y, LOOP_AT.z - 0.08] }

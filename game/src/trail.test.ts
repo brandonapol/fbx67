@@ -4,14 +4,14 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, place, sendMission } from '../../text-game/src/story.ts'
 import { startFrom } from './start.ts'
 import type { Game } from './prologue.ts'
-import { JOG, WALK, focus, footY, inWorld, interact, press, tick } from './prologue.ts'
+import { JOG, WALK, available, focus, footY, inWorld, interact, skipActiveCutscene, tick } from './prologue.ts'
 import { present, spaces, standAt } from './levels.ts'
 import { WATER_Y, depthAt } from './highwater.ts'
 import { FROM_TENT, KNEE, SLOWEST, WAIST, wadePace } from './trail.ts'
 import { LINE_SPAWN, LINE_Z, SERGEANT_AT, STOPS, onStreet } from './searchEli.ts'
 import type { Walked } from './trailDrive.ts'
 import { atTent, nextStop, start, wade } from './trailDrive.ts'
-import { distance, vec } from './world.ts'
+import { angleTo, distance, vec } from './world.ts'
 
 const DT = 1 / 30
 
@@ -80,21 +80,36 @@ test('in the flooded town Wade wades at the pace of the water where he stands an
   assert.ok(Math.abs(footY({ ...g, pos: vec(2.5, 56) }) - -(depthAt(56) - WATER_Y)) < 1e-6)
 })
 
-// Plays the search from the line as a player would: hear the woman out, then wade to each stop the story opens,
-// pressing its one note or the one the path names; at the help tent, walk to Joan and back out.
-const press1 = (w: Walked, note: string): Walked => {
-  assert.ok(w.game.panel?.buttons.some((b) => b.id === `note:${note}`), `${w.game.story.scene} offers ${note}`)
-  const g = press(w.game, `note:${note}`)
-  return { game: g, steps: [...w.steps, { space: g.space, pos: g.pos }] }
-}
-
+// Plays the search from the line as a player would: hear the woman out (cutscene), then wade to each stop the story
+// opens, skipping each stop cutscene and using diegetic spots on two-way choices.
 const play = (notes: readonly string[]): Walked => {
-  const heard = { ...start(opening()), game: interact(opening()) }
+  const pickSpot = (w: Walked, note: string): Walked => {
+    const spot = available(w.game).find((s) => s.note === note)
+    assert.ok(spot, `${w.game.story.scene} offers diegetic spot for ${note}`)
+    const yaw = angleTo(w.game.pos, spot)
+    const g = interact({ ...w.game, facing: yaw, view: yaw })
+    return { game: g, steps: [...w.steps, { space: g.space, pos: g.pos }] }
+  }
+  const heardCut = interact(opening())
+  assert.equal(heardCut.cutscene?.id, 'a1_flood_plea')
+  const heard = { ...start(opening()), game: skipActiveCutscene(heardCut) }
   return notes.reduce<Walked>((w, note) => {
-    if (w.game.panel) return press1(w, note)
+    if (w.game.cutscene) {
+      const g = skipActiveCutscene(w.game)
+      return { game: g, steps: [...w.steps, { space: g.space, pos: g.pos }] }
+    }
+    if (available(w.game).some((s) => s.note === note)) return pickSpot(w, note)
     const there = w.game.space === 'helpTent' ? atTent(w) : nextStop(w)
-    if (there.game.space === 'helpTent' && !there.game.panel) return press1(atTent(there), note)
-    return press1(there, note)
+    if (there.game.space === 'helpTent' && !there.game.cutscene && !there.game.panel) {
+      const atJoan = atTent(there)
+      assert.ok(atJoan.game.cutscene, `expected cutscene at ${atJoan.game.story.scene}`)
+      const g = skipActiveCutscene(atJoan.game)
+      return { game: g, steps: [...atJoan.steps, { space: g.space, pos: g.pos }] }
+    }
+    assert.ok(there.game.cutscene, `expected cutscene at ${there.game.story.scene}`)
+    const after = skipActiveCutscene(there.game)
+    const walked: Walked = { game: after, steps: [...there.steps, { space: after.space, pos: after.pos }] }
+    return available(walked.game).some((s) => s.note === note) ? pickSpot(walked, note) : walked
   }, heard)
 }
 
@@ -174,7 +189,10 @@ test('each scene of the search opens at its stop; the message opens where Wade c
 const STAYED = [1, 1, 1, 1, 1, 1, 2]
 
 test('staying on the line cuts to the cabin with Eli, at the state the text build reaches', () => {
-  const g = press(interact(opening()), 'note:stayOnLine')
+  const staged = skipActiveCutscene(interact(opening()))
+  const staySpot = available(staged).find((s) => s.id === 'stayOnLine')!
+  const yaw = angleTo(staged.pos, staySpot)
+  const g = interact({ ...staged, facing: yaw, view: yaw })
   assert.equal(g.story.scene, 'a1_body')
   assert.equal(g.space, 'cabin')
   assert.deepEqual(g.pos, spaces.cabin.spawn)

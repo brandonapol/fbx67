@@ -31,7 +31,10 @@ export const BEATS: Readonly<Partial<Record<SceneId, 'joan' | 'flap'>>> = {
   a1_joan_laugh: 'flap',
 }
 
-export const tentSpot = (s: State, id: string): boolean => BEATS[s.scene] === id
+export const tentSpot = (s: State, id: string, staged?: string): boolean => {
+  if (staged === 'a1_ruling_tarp') return id === 'askJoan' || id === 'makeLaugh'
+  return BEATS[s.scene] === id
+}
 
 const canvas = '#e4dfd2'
 const olive = '#5f6247'
@@ -297,6 +300,8 @@ export const helpTent: Space = {
   figures,
   spots: [
     { id: 'joan', x: JOAN_AT.x, z: JOAN_AT.z, r: 1.9, prompt: 'Talk to the nurse' },
+    { id: 'askJoan', x: 3.8, z: -2.6, r: 2.2, note: 'askJoan', prompt: 'Ask Joan if anything looked wrong' },
+    { id: 'makeLaugh', x: 2.4, z: -2.1, r: 2.2, note: 'makeLaugh', prompt: 'Make her laugh' },
     { id: 'flap', x: FLAP_AT.x, z: FLAP_AT.z, r: 1.4, prompt: 'Head out' },
   ],
 }

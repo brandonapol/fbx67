@@ -5,7 +5,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import { clock, menu, place } from '../../text-game/src/story.ts'
 import { seasonOn } from '../../text-game/src/queries.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, press } from './prologue.ts'
+import { available, focus, interact, press, skipActiveCutscene } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { wait, walk } from './drive.ts'
 import { propsIn, solids, spaces } from './levels.ts'
@@ -13,7 +13,7 @@ import { lighting } from './lighting.ts'
 import { soundscapes } from './soundscape.ts'
 import { FLAP_AT, JOAN_AT, OWEN_COT_AT, SPAWN, bodyIn, dressing, pieces, winterPieces } from './hospital.ts'
 import type { Vec } from './world.ts'
-import { RADIUS, blocked, hits, vec } from './world.ts'
+import { RADIUS, angleTo, blocked, hits, vec } from './world.ts'
 
 // St. Joseph's after the water (#115): Barnette's ruling and Joan's clue at the help tent, where the hospital's
 // patients went, played in the engine build's logic headless and checked against the text build on the same
@@ -47,53 +47,60 @@ test("the tent's place id has a spawn point, clear of every solid and figure", (
   assert.equal(blocked(tent.spawn, solids(tent)), false)
 })
 
+const pickSpot = (g: Game, id: string): Game => {
+  const spot = available(g).find((s) => s.id === id)!
+  const yaw = angleTo(g.pos, spot)
+  return interact({ ...g, facing: yaw, view: yaw })
+}
+
 test('the body comes in from the boat: sending the body mission walks Wade into the tent', () => {
-  const body = interact(wait(startFrom(hash(TO_RULING.slice(0, -1)), ''), (g) => focus(g)?.id === 'knot'))
+  const body = skipActiveCutscene(interact(wait(startFrom(hash(TO_RULING.slice(0, -2)), ''), (g) => focus(g)?.id === 'knot')))
   assert.equal(body.space, 'cabin')
-  assert.equal(body.panel?.kind, 'story')
-  const note = body.panel!.buttons.find((b) => b.id.startsWith('note:'))!
-  const inTent = press(body, note.id)
+  assert.equal(body.panel, undefined)
+  const inTent = pickSpot(body, 'cutKnot')
   assert.equal(inTent.story.scene, 'a1_ruling')
   assert.equal(inTent.space, 'helpTent')
   assert.equal(inTent.panel, undefined)
 })
 
-test("Joan at the tarp is the one to talk to, and she opens the ruling's own menu with both answers", () => {
+test('Joan at the tarp plays a1_ruling_tarp and hands off to the diegetic askJoan and makeLaugh spots', () => {
   assert.deepEqual(available(ruling).map((i) => i.id), ['joan'])
-  const asked = toJoan(ruling)
-  assert.equal(asked.panel?.title, menu(ruling.story).title)
-  assert.equal(asked.panel?.text, menu(ruling.story).text, "Barnette's ruling is the scene's own text")
-  assert.deepEqual(
-    asked.panel?.buttons.filter((b) => b.id.startsWith('note:')).map((b) => b.id),
-    menu(ruling.story).options.map((o) => `note:${o.note}`),
-  )
-  assert.equal(focus({ ...press(asked, 'close') })?.id, 'joan', 'stepping back leaves her there to ask again')
+  const cut = toJoan(ruling)
+  assert.equal(cut.panel, undefined)
+  assert.equal(cut.cutscene?.id, 'a1_ruling_tarp')
+  const staged = skipActiveCutscene(cut)
+  assert.equal(staged.cutscene, undefined)
+  assert.deepEqual(available(staged).map((i) => i.id), ['askJoan', 'makeLaugh'])
 })
 
-test('askJoan: she lowers her voice at the cot, and Continue reaches the land office on the text build path', () => {
-  const asked = press(toJoan(ruling), 'note:askJoan')
+test('askJoan: she lowers her voice at the cot in a1_joan_ask_cot, and handoff reaches the land office on the text build path', () => {
+  const staged = skipActiveCutscene(toJoan(ruling))
+  const asked = pickSpot(staged, 'askJoan')
   assert.equal(asked.story.scene, 'a1_joan_ask')
   assert.equal(asked.space, 'helpTent')
-  assert.equal(asked.panel?.text, menu(asked.story).text, "Joan's answer, straight from the story")
+  assert.equal(asked.panel, undefined)
+  assert.equal(asked.cutscene?.id, 'a1_joan_ask_cot')
   assert.ok(asked.story.evidence.includes('bruising'))
   assert.deepEqual(asked.story, textBuild(asked))
-  const lucy = press(asked, 'note:continue')
+  const lucy = skipActiveCutscene(asked)
   assert.equal(lucy.story.scene, 'a1_lucy')
   assert.deepEqual(lucy.path, [...TO_RULING, 1, 1], 'the same --choices path as the text build')
   assert.deepEqual(lucy.story, textBuild(lucy))
 })
 
-test('makeLaugh: she catches his sleeve at the flap, and Continue reaches the land office on the text build path', () => {
-  const laughed = press(toJoan(ruling), 'note:makeLaugh')
+test('makeLaugh: she catches his sleeve at the flap in a1_joan_laugh_flap, and handoff reaches the land office on the text build path', () => {
+  const staged = skipActiveCutscene(toJoan(ruling))
+  const laughed = pickSpot(staged, 'makeLaugh')
   assert.equal(laughed.story.scene, 'a1_joan_laugh')
   assert.equal(laughed.panel, undefined, 'her line waits for Wade on his way out')
+  assert.equal(laughed.cutscene, undefined)
   assert.deepEqual(available(laughed).map((i) => i.id), ['flap'])
   assert.ok(laughed.story.evidence.includes('bruising'))
   assert.deepEqual(laughed.story, textBuild(laughed))
   const caught = use(laughed, { x: FLAP_AT.x, z: FLAP_AT.z - 1.6 })
-  assert.equal(caught.panel?.title, menu(laughed.story).title)
-  assert.equal(caught.panel?.text, menu(laughed.story).text)
-  const lucy = press(caught, 'note:continue')
+  assert.equal(caught.panel, undefined)
+  assert.equal(caught.cutscene?.id, 'a1_joan_laugh_flap')
+  const lucy = skipActiveCutscene(caught)
   assert.equal(lucy.story.scene, 'a1_lucy')
   assert.deepEqual(lucy.path, [...TO_RULING, 2, 1], 'the same --choices path as the text build')
   assert.deepEqual(lucy.story, textBuild(lucy))
@@ -112,8 +119,9 @@ test('the morning errand plays at the same tent: Joan and the pills, with no bod
   assert.equal(errand.space, 'helpTent')
   assert.deepEqual(available(errand).map((i) => i.id), ['joan'])
   const pills = toJoan(errand)
-  assert.equal(pills.panel?.text, menu(errand.story).text)
-  const back = press(pills, `note:${menu(errand.story).options[0]!.note}`)
+  assert.equal(pills.panel, undefined)
+  assert.equal(pills.cutscene?.id, 'a1_errand_joan')
+  const back = skipActiveCutscene(pills)
   assert.deepEqual(back.story, textBuild(back))
   assert.notEqual(back.space, 'helpTent', 'back out on the flooded street')
   assert.equal(bodyIn('flood', clock(errand.story)), false)
