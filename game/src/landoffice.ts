@@ -340,8 +340,8 @@ export const room: readonly Prop[] = [
 ]
 
 const figures: readonly Figure[] = [
-  { id: 'lucy', at: LUCY_AT, facing: -1.3, coat: '#6a3b33', skin: '#a8754f', hair: '#16130f', height: 1.62 },
-  { id: 'eli', at: vec(-1.8, -3.6), facing: 1.37, coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76 },
+  { id: 'lucy', cast: 'lucy', at: LUCY_AT, facing: -1.3, height: 1.66 },
+  { id: 'eli', cast: 'eli', at: vec(-1.8, -3.6), facing: 1.37, height: 1.8 },
 ]
 
 export const office: Space = {

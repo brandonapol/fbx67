@@ -3,7 +3,7 @@ import { lucy } from './lucy.ts'
 
 export const coreCastIds = ['owen', 'curly', 'wade', 'hank'] as const
 
-export const castIds = [...coreCastIds, 'jake', 'officer', 'dekker'] as const
+export const castIds = [...coreCastIds, 'eli', 'joan', 'lucy', 'barnette', 'ashby', 'jake', 'officer', 'dekker'] as const
 
 export type CastId = (typeof castIds)[number]
 

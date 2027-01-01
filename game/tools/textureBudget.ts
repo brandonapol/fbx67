@@ -139,9 +139,23 @@ const imageProblems = (kind: Kind, i: Image): readonly string[] => {
 
 const mb = (n: number): string => `${(n / MB).toFixed(2)} MB`
 
-// Everything wrong with what ships, one line each; empty when it is all within budget. The totals add up every space's
-// assets, so they are an upper bound on any one space.
-export const problems = ({ assets, files }: Shipped, limits: Limits, buildings: readonly string[]): readonly string[] => {
+const characterIdOf = (path: string): string | undefined => /^characters\/(?:anims\/)?([^/]+?)(?:\/|\.glb$)/.exec(path)?.[1]
+
+const forSpace = (assets: readonly Asset[], cast: ReadonlySet<string>): readonly Asset[] =>
+  assets.filter((a) => {
+    const id = characterIdOf(a.path)
+    return id === undefined || cast.has(id)
+  })
+
+// Everything wrong with what ships, one line each; empty when it is all within budget. Without castSets the totals add
+// up every asset on disk; with castSets (one per space: preloaded core cast plus that space's lazy-loaded cast) they
+// check the worst-case single space, since later-act characters load on demand.
+export const problems = (
+  { assets, files }: Shipped,
+  limits: Limits,
+  buildings: readonly string[],
+  castSets?: readonly ReadonlySet<string>[],
+): readonly string[] => {
   const ceilings: Readonly<Partial<Record<Kind, number>>> = { character: limits.characterMB, clip: limits.clipMB, prop: limits.propMB, building: limits.buildingMB }
   const each = assets.flatMap((a) => {
     const kind = kindOf(a.path, buildings)
@@ -153,11 +167,13 @@ export const problems = ({ assets, files }: Shipped, limits: Limits, buildings: 
     ].map((p) => `${a.path}: ${p}`)
   })
   const ktx2 = assets.some((a) => a.images.some((i) => i.mime === 'image/ktx2'))
+  const peakMemory = castSets?.length ? Math.max(...castSets.map((cast) => totalMemory(forSpace(assets, cast)))) : totalMemory(assets)
+  const peakBytes = castSets?.length ? Math.max(...castSets.map((cast) => totalBytes(forSpace(assets, cast)))) : totalBytes(assets)
   return [
     ...each,
     ...(ktx2 ? TRANSCODER.filter((f) => !files.includes(`basis/${f}`)).map((f) => `KTX2 textures ship without the transcoder file basis/${f}`) : []),
-    ...(totalMemory(assets) > limits.textureMB * MB ? [`${mb(totalMemory(assets))} of texture memory is over ${limits.textureMB} MB`] : []),
-    ...(totalBytes(assets) > limits.downloadMB * MB ? [`${mb(totalBytes(assets))} of assets is over ${limits.downloadMB} MB`] : []),
+    ...(peakMemory > limits.textureMB * MB ? [`${mb(peakMemory)} of texture memory is over ${limits.textureMB} MB`] : []),
+    ...(peakBytes > limits.downloadMB * MB ? [`${mb(peakBytes)} of assets is over ${limits.downloadMB} MB`] : []),
   ]
 }
 

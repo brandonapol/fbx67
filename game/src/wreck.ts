@@ -46,11 +46,9 @@ export const LUCY_AT = vec(1.0, 1.4)
 
 export const lucyFigure: Figure = {
   id: 'lucy',
+  cast: 'lucy',
   at: LUCY_AT,
   facing: angleTo(LUCY_AT, WADE_SPAWN),
-  coat: '#6a3b33',
-  skin: '#a8754f',
-  hair: '#16130f',
   height: 1.62,
   activity: 'stand',
   when: (s) => pov(s) === 'wade',

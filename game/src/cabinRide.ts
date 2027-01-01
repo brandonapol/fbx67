@@ -112,6 +112,6 @@ export const cabin: Space = {
   ground: flood,
   spawn: start.seat,
   props,
-  figures: [{ id: 'eli', at: start.bow, facing: start.heading, coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76 }],
+  figures: [{ id: 'eli', cast: 'eli', at: start.bow, facing: start.heading, height: 1.8 }],
   spots: [KNOT_SPOT],
 }

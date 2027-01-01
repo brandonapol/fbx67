@@ -262,9 +262,9 @@ const townProps: readonly Prop[] = [
 ]
 
 const townFigures: readonly Figure[] = [
-  { id: 'lucy', at: vec(-4.1, -3.6), facing: 0, coat: '#54665c', skin: '#d8a684', hair: '#231e1b', height: 1.68, activity: 'stand', when: (s) => act4TownStage(s) === 'news' && s.afterConfession === 'stay' },
+  { id: 'lucy', cast: 'lucy', at: vec(-4.1, -3.6), facing: 0, height: 1.66, activity: 'stand', when: (s) => act4TownStage(s) === 'news' && s.afterConfession === 'stay' },
   { id: 'dottie', at: vec(-4.1, -3.6), facing: 0, coat: '#7a8fa0', skin: '#e3bfa0', hair: '#a8a29a', height: 1.6, activity: 'stand', when: (s) => act4TownStage(s) === 'news' && s.afterConfession === 'turn' },
-  { id: 'eli', at: vec(-4.1, -3.6), facing: 0, coat: '#4c5244', skin: '#c89572', hair: '#1e1a18', height: 1.78, activity: 'stand', when: (s) => act4TownStage(s) === 'news' && s.afterConfession !== 'stay' && s.afterConfession !== 'turn' },
+  { id: 'eli', cast: 'eli', at: vec(-4.1, -3.6), facing: 0, height: 1.78, activity: 'stand', when: (s) => act4TownStage(s) === 'news' && s.afterConfession !== 'stay' && s.afterConfession !== 'turn' },
   { id: 'curly', cast: 'curly', at: vec(VISITING_COUNTER_AT.x, VISITING_COUNTER_AT.z - 0.55), facing: 0, height: 1.75, activity: 'sit', when: (s) => act4TownStage(s) === 'curly' && curlyTalks(s) },
   { ...jakeLook, id: 'jake', at: JAKE_AT, facing: 0, height: JAKE_HEIGHT, activity: 'stand', when: (s) => act4TownStage(s) === 'jake' },
 ]
@@ -424,7 +424,7 @@ const hotelProps: readonly Prop[] = [
 ]
 
 const hotelFigures: readonly Figure[] = [
-  { id: 'ashby', at: vec(ASHBY_BOOTH_AT.x, ASHBY_BOOTH_AT.z - 0.85), facing: 0, coat: '#2f343a', skin: '#dfb896', hair: '#8c857c', height: 1.8, activity: 'sit' },
+  { id: 'ashby', cast: 'ashby', at: vec(ASHBY_BOOTH_AT.x, ASHBY_BOOTH_AT.z - 0.85), facing: 0, height: 1.8, activity: 'sit' },
   { id: 'waiter', at: vec(-4.75, -0.2), facing: Math.PI / 2, coat: '#d8d4c8', skin: '#d4a882', hair: '#3a2c22', height: 1.76, activity: 'stand' },
 ]
 
@@ -576,7 +576,7 @@ const courthouseProps: readonly Prop[] = [
 ]
 
 const courthouseFigures: readonly Figure[] = [
-  { id: 'barnette', at: BARNETTE_AT, facing: 0, coat: '#3b4652', skin: '#d6a882', hair: '#5a4a3a', height: 1.82, activity: 'stand' },
+  { id: 'barnette', cast: 'barnette', at: BARNETTE_AT, facing: 0, height: 1.82, activity: 'stand' },
 ]
 
 export const courthouse: Space = {

@@ -57,8 +57,11 @@ const rest = (joints: readonly string[], hipsY = 1): Rest => ({
   joints: [],
 })
 
-test('a joint missing from either rig fails the run, naming it', () => {
+test('a joint missing from either rig fails the run, naming it, while terminal *_end leaf bones on the target are allowed', () => {
   assert.doesNotThrow(() => checkJoints(rest(['Hips', 'Spine']), rest(['Hips', 'Spine']), 'idle', 'hank'))
+  assert.doesNotThrow(() =>
+    checkJoints(rest(['Hips', 'Spine']), rest(['Hips', 'Spine', 'LeftHand_End', 'LeftToe_end']), 'idle', 'eli'),
+  )
   assert.throws(() => checkJoints(rest(['Hips', 'Spine', 'Tail']), rest(['Hips', 'Spine']), 'idle', 'hank'), /idle.*hank.*Tail/)
   assert.throws(() => checkJoints(rest(['Hips']), rest(['Hips', 'Spine']), 'idle', 'hank'), /Spine/)
 })

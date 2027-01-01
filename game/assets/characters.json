@@ -36,6 +36,41 @@
       "job": "a4e25813-90d0-4b3a-b76f-65d56559a222",
       "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261109_013318_a4e25813-90d0-4b3a-b76f-65d56559a222.glb"
     },
+    "eli": {
+      "name": "Eli",
+      "heightMeters": 1.8,
+      "image": "5818678d-bd06-4254-a9d3-dca3a33f8452",
+      "job": "1e1972a4-02fa-45f4-afdf-3700d45d2976",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261230_223110_1e1972a4-02fa-45f4-afdf-3700d45d2976.glb"
+    },
+    "joan": {
+      "name": "Joan Halvorsen",
+      "heightMeters": 1.66,
+      "image": "0cfabe1b-5ad9-4cf6-a5f5-4e82e1329229",
+      "job": "c4a36787-4457-4488-b884-f164a12df94c",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261230_223111_c4a36787-4457-4488-b884-f164a12df94c.glb"
+    },
+    "lucy": {
+      "name": "Lucy",
+      "heightMeters": 1.66,
+      "image": "1966e26b-9a12-4df8-953b-0056bd467353",
+      "job": "294106aa-123d-42ae-b28b-36b32218bc49",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261230_223111_294106aa-123d-42ae-b28b-36b32218bc49.glb"
+    },
+    "barnette": {
+      "name": "Investigator Vernon Barnette",
+      "heightMeters": 1.82,
+      "image": "56a204b5-a8cc-4b01-ba8c-5e2071b9ac3a",
+      "job": "d82ab998-04a6-409f-abfd-c217184a6292",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261230_223110_d82ab998-04a6-409f-abfd-c217184a6292.glb"
+    },
+    "ashby": {
+      "name": "Franklin Ashby",
+      "heightMeters": 1.8,
+      "image": "ad692887-10af-4376-a7fe-b81c8ee44aea",
+      "job": "ab53b768-74d4-438c-8e9e-668a4c12fa55",
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3JyApdPqTkmzK3IxQU07hA7IP4v/hf_20261230_223512_ab53b768-74d4-438c-8e9e-668a4c12fa55.glb"
+    },
     "jake": {
       "name": "Jake Bueller",
       "heightMeters": 2.01,

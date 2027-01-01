@@ -14,6 +14,7 @@ import { applyPose, holdArms, inFrame, oneHandedOn, slingOf } from './slingRig.t
 
 // The one-handed poses on Wade's own rig and clips, read from the files the game ships: no canvas, only the bones.
 
+await MeshoptDecoder.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
 const read = (url: string) => io.read(fileURLToPath(new URL(`../public${url}`, import.meta.url)))
 

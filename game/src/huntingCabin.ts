@@ -145,12 +145,10 @@ const cruiserProps: readonly Prop[] = [
   { box: { x: CRUISER_AT.x - 2.6, z: CRUISER_AT.z + 0.5, w: 0.22, d: 0.22 }, h: 0.22, y: 0.22, color: '#e4e8ea', shape: 'cylinder' },
 ]
 
-const BARNETTE_LOOK = { coat: '#3a3a30', skin: '#d9b08a', hair: '#5a4a3a', height: 1.85 } as const
-
 export const cabinFigures: readonly Figure[] = [
   { id: OFFICER, ...OFFICER_LOOK, at: OFFICER_AT, facing: -Math.PI * 0.75, activity: 'stand' },
   { id: 'curly', cast: 'curly', at: CURLY_AT, facing: 0.35, height: 1.75, activity: 'stand', when: (s) => variantOf(s) !== 'ignore' },
-  { id: 'barnette', ...BARNETTE_LOOK, at: BARNETTE_AT, facing: Math.PI * 0.85, activity: 'stand', when: (s) => variantOf(s) === 'ignore' },
+  { id: 'barnette', cast: 'barnette', at: BARNETTE_AT, facing: Math.PI * 0.85, height: 1.82, activity: 'stand', when: (s) => variantOf(s) === 'ignore' },
 ]
 
 export const huntingCabin: Omit<Space, 'id'> = {

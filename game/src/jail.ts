@@ -67,15 +67,12 @@ const bars: readonly Prop[] = [
   { box: { x: BARS_X, z: 0, w: 0.08, d: D }, h: 0.06, y: 1.1, color: iron },
 ]
 
-const police = { coat: '#27304a', skin: '#e0b48f', hair: '#3a2c20', height: 1.85 } as const
-const eli = { coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76 } as const
-
 const figures: readonly Figure[] = [
-  { id: 'barnette', at: BARNETTE_AT_BARS, facing: -Math.PI / 2, ...police, when: (s) => !answered(s) },
-  { id: 'barnetteDesk', at: vec(3.2, -2.4), facing: 0, ...police, when: answered },
-  { id: 'ashby', at: ASHBY_AT, facing: -Math.PI / 2, coat: '#3b3a3e', skin: '#e6c0a0', hair: '#9a9590', height: 1.8, when: answered },
-  { id: 'eli', at: vec(-2.6, -2.9), facing: Math.PI / 2, ...eli, activity: 'sit', when: (s) => !answered(s) || eliStays(s) },
-  { id: 'eliOut', at: vec(0.4, 3.2), facing: Math.PI, ...eli, when: (s) => answered(s) && !eliStays(s) },
+  { id: 'barnette', cast: 'barnette', at: BARNETTE_AT_BARS, facing: -Math.PI / 2, height: 1.82, when: (s) => !answered(s) },
+  { id: 'barnetteDesk', cast: 'barnette', at: vec(3.2, -2.4), facing: 0, height: 1.82, when: answered },
+  { id: 'ashby', cast: 'ashby', at: ASHBY_AT, facing: -Math.PI / 2, height: 1.8, when: answered },
+  { id: 'eli', cast: 'eli', at: vec(-2.6, -2.9), facing: Math.PI / 2, height: 1.8, activity: 'sit', when: (s) => !answered(s) || eliStays(s) },
+  { id: 'eliOut', cast: 'eli', at: vec(0.4, 3.2), facing: Math.PI, height: 1.8, when: (s) => answered(s) && !eliStays(s) },
   { id: 'curly', cast: 'curly', at: vec(-4.3, -1.6), facing: Math.PI / 2, height: 1.75, activity: 'sit', when: (s) => !curlyClaps(s) },
   { id: 'curlyOut', cast: 'curly', at: vec(-0.9, 2.4), facing: -0.6, height: 1.75, when: curlyClaps },
 ]

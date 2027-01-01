@@ -151,11 +151,9 @@ export const LUCY_ID = 'lucy'
 // Up through the hatch from the chest, as the menu's Lucy is; out on the ground from the splint on.
 export const lucyFigure: Figure = {
   id: LUCY_ID,
+  cast: 'lucy',
   at: HATCH,
   facing: 0,
-  coat: '#6a3b33',
-  skin: '#a8754f',
-  hair: '#16130f',
   height: 1.62,
   when: atWreck,
 }

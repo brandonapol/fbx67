@@ -11,9 +11,10 @@ import { add, angleBetween, angleTo, distance, scale, vec } from './world.ts'
 // back. Here Wade turns with every shove, often with his back to the bar, so it settles on the heading that keeps the
 // arm out and Eli and the men near Wade in the frame.
 
-// A gray-box man is drawn shorter than his height (render.ts, addFigure): this is his hair, less the last of it. Wade's
-// eye, and the arm level with it, clears that, so the arm swings over the crowd's heads instead of folding on them.
-const grayTop = (height: number): number => height * 0.62 + 0.38
+// A fighter's shoulders, below Wade's eye (bodies.wade.eye) minus camera.ts's MARGIN, so a level arm swings over the
+// crowd's heads instead of folding on the man beside Wade — whether he wears a cast rig or a gray box — while a
+// pitched-down arm still stops against his torso.
+const fighterTop = (height: number): number => height * 0.62 + 0.38
 
 // The top of a man sitting it out.
 const SITTING = 1.35
@@ -32,7 +33,7 @@ export const fightBlocks = (b: Brawl, s: Space): readonly Block[] => {
   const around = men.filter((x) => x.id !== PLAYER && x.heldBy !== PLAYER && x.stance !== 'down' && distance(x.pos, wade(b).pos) > ON_TOP)
   const topOf = (id: string): number => {
     const f = s.figures.find((x) => x.id === id)
-    return f === undefined ? 0 : f.cast === undefined ? grayTop(f.height) : f.height
+    return f === undefined ? 0 : fighterTop(f.height)
   }
   const figures = s.figures.filter((f) => !inIt.has(f.id) && !f.when)
   return [
