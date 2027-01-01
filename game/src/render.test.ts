@@ -22,6 +22,7 @@ import {
 } from './render.ts'
 import { createSling } from './slingView.ts'
 import { CRUISER_EXHAUST, cruiser } from './officerStop.ts'
+import { HOSPITAL_LOT_EXHAUST } from './winterHospital.ts'
 import { PLANE_EXHAUST, winter as winterProps } from './owensCamp.ts'
 import { RISE, TREAD, handrail } from './landoffice.ts'
 import { headless } from './headless.ts'
@@ -136,9 +137,10 @@ test('cruiser and winter plane replace static exhaust cylinders with layered ris
 
   assert.deepEqual(exhaustSourcesFor('street'), [CRUISER_EXHAUST])
   assert.deepEqual(exhaustSourcesFor('owensCamp'), [PLANE_EXHAUST])
+  assert.deepEqual(exhaustSourcesFor('hospitalLot'), HOSPITAL_LOT_EXHAUST)
   assert.deepEqual(exhaustSourcesFor('bar'), [])
 
-  for (const src of [CRUISER_EXHAUST, PLANE_EXHAUST]) {
+  for (const src of [CRUISER_EXHAUST, PLANE_EXHAUST, ...HOSPITAL_LOT_EXHAUST]) {
     const t0 = exhaustAt(src, 0, false)
     const t1 = exhaustAt(src, 0.6, false)
     assert.equal(t0.length, EXHAUST_PUFFS)

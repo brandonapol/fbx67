@@ -4,6 +4,7 @@ import { endOf, missions } from '../../text-game/src/missions.ts'
 import { initialState } from '../../text-game/src/state.ts'
 import { sceneIds } from '../../text-game/src/sceneIds.ts'
 import { offers, place } from '../../text-game/src/story.ts'
+import { placeVehicle, sedan1967 } from './vehicles.ts'
 import type { Figure, Prop, Space } from './levels.ts'
 import type { Box, Interactable, Vec } from './world.ts'
 import { blocked, distance, sees, vec } from './world.ts'
@@ -150,9 +151,11 @@ export const rashBarracks: Space = {
   spawnFacing: UP_AT.facing,
   props: [
     ...base.filter((p) => p.while === undefined),
-    { box: { x: CAR_AT.x, z: CAR_AT.z, w: 4.8, d: 1.8 }, h: 0.95, y: 0.2, color: dark, solid: true },
-    { box: { x: CAR_AT.x - 0.3, z: CAR_AT.z, w: 2.4, d: 1.6 }, h: 0.5, y: 1.15, color: dark },
-    { box: { x: CAR_AT.x + 2.42, z: CAR_AT.z, w: 0.06, d: 1.5 }, h: 0.18, y: 0.65, color: '#ffe2ae', glow: true },
+    ...placeVehicle(
+      sedan1967({ paint: dark, length: 4.8, width: 1.8, solid: true, snowCap: true, lightsOn: true }),
+      CAR_AT,
+      'east',
+    ),
     { box: { x: -8.5, z: 11.8, w: 0.5, d: 0.25 }, h: 0.8, y: 1.0, color: '#3a4a5a' },
     { box: { x: -8.5, z: 11.7, w: 0.4, d: 0.2 }, h: 0.08, y: 1.9, color: '#ffe2ae', glow: true },
     // The work on the bunk: the kit's satchel, the lunchbox open beside it.

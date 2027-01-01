@@ -2,6 +2,7 @@ import type { Place, SceneId, State } from '../../text-game/src/types.ts'
 import type { Prop, Space } from './levels.ts'
 import type { Box, Interactable, Vec } from './world.ts'
 import { blocked, vec } from './world.ts'
+import { placeVehicle, sedan1967 } from './vehicles.ts'
 import { scenesAt } from './actTransitions.ts'
 import type { Rect } from './downtown.ts'
 import { gaps } from './downtown.ts'
@@ -192,7 +193,7 @@ const squadron: readonly Prop[] = [
 const squadronLot: readonly Prop[] = [
   flat([130, 190, -38, -8], 0.02, color.lot),
   ...Array.from({ length: 20 }, (_, i) => low([131.5 + 3 * i - 0.08, 131.5 + 3 * i + 0.08, -37.08, -36.92], 1.1, color.metal, 0)),
-  low([185, 187, -32.3, -27.7], 1.4, '#2f3a48', 0),
+  ...placeVehicle(sedan1967({ paint: '#2f3a48', length: 4.6, width: 2.0, solid: true }), vec(186, -30), 'north'),
 ]
 
 // The photo lab, x 130..190, z 30..70: the counter inside the front door, the darkrooms west, the lab hall east, the

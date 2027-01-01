@@ -1,6 +1,8 @@
 import type { Place } from '../../text-game/src/types.ts'
 import type { Interactable, Vec } from './world.ts'
 import { vec } from './world.ts'
+import { PERIOD_PAINTS, pickup1967, placeVehicle, sedan1967, trooperCruiser1967 } from './vehicles.ts'
+import type { Heading } from './vehicles.ts'
 
 // Downtown Fairbanks, summer 1967, as a gray box: streets, walks, block massing, the river edge and the Cushman
 // Street bridge, in the meters of docs/town-map.md. Every coordinate here is a world coordinate off that map:
@@ -22,10 +24,13 @@ export type Piece = Readonly<{
   occludes?: boolean
   flat?: boolean
   glow?: boolean
+  shape?: 'box' | 'cylinder' | 'cone'
+  texture?: string
+  tile?: readonly [number, number]
   roughness?: number
   metalness?: number
   rot?: readonly [number, number, number]
-  shape?: 'box' | 'cylinder' | 'cone'
+  opacity?: number
   mesh?: Readonly<{
     id: string
     yawDeg?: number
@@ -36,14 +41,32 @@ export type Piece = Readonly<{
 
 const box = (r: Rect) => ({ x: (r[0] + r[1]) / 2, z: (r[2] + r[3]) / 2, w: r[1] - r[0], d: r[3] - r[2] })
 
-const piece = (r: Rect, h: number, color: string, kind: Kind, y?: number): Piece => ({
-  box: box(r),
-  h,
-  color,
-  ...(y === undefined ? {} : { y }),
-  ...(kind === 'ground' ? { flat: true } : { solid: true }),
-  ...(kind === 'solid' ? { occludes: true } : {}),
-})
+// Tile count scaled cleanly from piece dimensions so repeated PBR albedos hold uniform texel density across blocks.
+const tileFor = (w: number, d: number, step: number): readonly [number, number] => [
+  Math.max(1, Math.round(w / step)),
+  Math.max(1, Math.round(d / step)),
+]
+
+const piece = (
+  r: Rect,
+  h: number,
+  color: string,
+  kind: Kind,
+  y?: number,
+  mat?: Readonly<{ texture?: string; tileStep?: number; roughness?: number }>,
+): Piece => {
+  const b = box(r)
+  return {
+    box: b,
+    h,
+    color,
+    ...(y === undefined ? {} : { y }),
+    ...(kind === 'ground' ? { flat: true } : { solid: true }),
+    ...(kind === 'solid' ? { occludes: true } : {}),
+    ...(mat?.roughness === undefined ? {} : { roughness: mat.roughness }),
+    ...(mat?.texture ? { texture: mat.texture, tile: tileFor(b.w, b.d, mat.tileStep ?? 4) } : {}),
+  }
+}
 
 export const PLAY: Rect = [-55, 195, -60, 140]
 
@@ -108,32 +131,47 @@ export const streets: readonly Street[] = [
 const inX = (s: Street, a: Avenue): boolean => s.row[0] < a.x[1] && s.row[1] > a.x[0]
 const inZ = (a: Avenue, s: Street): boolean => a.row[0] < s.z[1] && a.row[1] > s.z[0]
 
+const TEX = {
+  concrete: { texture: 'textures/flood-concrete-albedo.webp', tileStep: 4, roughness: 0.84 },
+  boards: { texture: 'textures/wood-floor-albedo.webp', tileStep: 3, roughness: 0.82 },
+  siding: { texture: 'textures/plank-siding-albedo.webp', tileStep: 5, roughness: 0.80 },
+  asphalt: { roughness: 0.86 },
+  gravel: { roughness: 0.90 },
+} as const
+
 // Avenue roadways run unbroken; cross-street roadways stop at them. Avenue walks run to the cross street's roadway, so
 // they cover the corners; cross-street walks stop at the avenue's right of way. No two pieces overlap.
 const avenuePieces = (a: Avenue): readonly Piece[] => {
   const cuts = streets.filter((s) => inX(s, a)).map((s) => s.road)
   const walks = gaps(a.x[0], a.x[1], cuts).flatMap(([x0, x1]): Piece[] => [
-    piece([x0, x1, a.row[0], a.road[0]], WALK, color.walk, 'ground'),
-    piece([x0, x1, a.road[1], a.row[1]], WALK, color.walk, 'ground'),
+    piece([x0, x1, a.row[0], a.road[0]], WALK, color.walk, 'ground', undefined, TEX.concrete),
+    piece([x0, x1, a.road[1], a.row[1]], WALK, color.walk, 'ground', undefined, TEX.concrete),
     ...(a.name !== 'Fourth Avenue'
       ? [
-          piece([x0, x1, a.road[0] - 0.18, a.road[0]], CURB, '#7b7770', 'ground'),
-          piece([x0, x1, a.road[1], a.road[1] + 0.18], CURB, '#7b7770', 'ground'),
+          piece([x0, x1, a.road[0] - 0.18, a.road[0]], CURB, '#7b7770', 'ground', undefined, TEX.concrete),
+          piece([x0, x1, a.road[1], a.road[1] + 0.18], CURB, '#7b7770', 'ground', undefined, TEX.concrete),
         ]
       : []),
   ])
-  return [piece([a.x[0], a.x[1], a.road[0], a.road[1]], ROAD, color.paved, 'ground'), ...walks]
+  return [piece([a.x[0], a.x[1], a.road[0], a.road[1]], ROAD, color.paved, 'ground', undefined, TEX.asphalt), ...walks]
 }
 
 const streetPieces = (s: Street): readonly Piece[] => {
   const crossing = avenues.filter((a) => inZ(a, s) && inX(s, a))
   const road = gaps(s.z[0], s.z[1], crossing.map((a) => a.road)).map(([z0, z1]) =>
-    piece([s.road[0], s.road[1], z0, z1], ROAD, s.surface === 'paved' ? color.paved : color.gravel, 'ground'),
+    piece(
+      [s.road[0], s.road[1], z0, z1],
+      ROAD,
+      s.surface === 'paved' ? color.paved : color.gravel,
+      'ground',
+      undefined,
+      s.surface === 'paved' ? TEX.asphalt : TEX.gravel,
+    ),
   )
-  const [h, c] = s.walks === 'boards' ? [BOARDS, color.boards] : [WALK, color.walk]
+  const [h, c, mat] = s.walks === 'boards' ? [BOARDS, color.boards, TEX.boards] : [WALK, color.walk, TEX.concrete]
   const walks = gaps(s.z[0], s.z[1], crossing.map((a) => a.row)).flatMap(([z0, z1]): Piece[] => [
-    piece([s.row[0], s.road[0], z0, z1], h, c, 'ground'),
-    piece([s.road[1], s.row[1], z0, z1], h, c, 'ground'),
+    piece([s.row[0], s.road[0], z0, z1], h, c, 'ground', undefined, mat),
+    piece([s.road[1], s.row[1], z0, z1], h, c, 'ground', undefined, mat),
   ])
   return [...road, ...walks]
 }
@@ -157,17 +195,19 @@ const boardwalks: readonly Piece[] = [
     [7, 74, 0.2, 1.9],
     [88, 116.8, 0.2, 1.9],
     [120.2, 154, 0.2, 1.9],
-  ] as const).map((r) => piece(r, BOARDS, color.boards, 'ground')),
+  ] as const).map((r) => piece(r, BOARDS, color.boards, 'ground', undefined, TEX.boards)),
   // Older frame-block wooden boardwalk strips along Blanchfield Lane and the Dockside lane.
-  piece([39.0, 39.9, 32, 48], BOARDS, color.boards, 'ground'),
-  piece([43.1, 44.0, 16, 48], BOARDS, color.boards, 'ground'),
-  piece([120.5, 121.5, 16, 48], BOARDS, color.boards, 'ground'),
+  piece([39.0, 39.9, 32, 48], BOARDS, color.boards, 'ground', undefined, TEX.boards),
+  piece([43.1, 44.0, 16, 48], BOARDS, color.boards, 'ground', undefined, TEX.boards),
+  piece([120.5, 121.5, 16, 48], BOARDS, color.boards, 'ground', undefined, TEX.boards),
 ]
 
 const lanes: readonly Piece[] = [
-  piece(LANE, ROAD, color.gravel, 'ground'),
-  ...PASSAGES.map((r) => piece(r, ROAD, color.gravel, 'ground')),
-  ...gaps(7, PLAY[1], streets.map((s) => s.row)).map(([x0, x1]) => piece([x0, x1, ALLEY[0], ALLEY[1]], ROAD, color.gravel, 'ground')),
+  piece(LANE, ROAD, color.gravel, 'ground', undefined, TEX.gravel),
+  ...PASSAGES.map((r) => piece(r, ROAD, color.gravel, 'ground', undefined, TEX.gravel)),
+  ...gaps(7, PLAY[1], streets.map((s) => s.row)).map(([x0, x1]) =>
+    piece([x0, x1, ALLEY[0], ALLEY[1]], ROAD, color.gravel, 'ground', undefined, TEX.gravel),
+  ),
   ...boardwalks,
 ]
 
@@ -304,11 +344,11 @@ const river: readonly Piece[] = [
     [FLOAT[0], FLOAT[1], PLAY[2], FLOAT[2]],
     [FLOAT[1], PLAY[1], PLAY[2], WATER_EDGE],
   ] as const).map((r) => piece(r, 0.01, color.water, 'blocker')),
-  piece([BRIDGE[0], BRIDGE[1], BRIDGE[2], BRIDGE[3]], BOARDS, color.deck, 'ground'),
+  piece([BRIDGE[0], BRIDGE[1], BRIDGE[2], BRIDGE[3]], BOARDS, color.deck, 'ground', undefined, TEX.concrete),
   piece([BRIDGE[0] - 0.4, BRIDGE[0], BRIDGE[2], 0], 1.0, color.rail, 'solid'),
   piece([BRIDGE[1], BRIDGE[1] + 0.4, BRIDGE[2], 0], 1.0, color.rail, 'solid'),
-  piece(FLOAT, 0.12, color.boards, 'ground'),
-  piece(GANGWAY, BOARDS, color.boards, 'ground'),
+  piece(FLOAT, 0.12, color.boards, 'ground', undefined, TEX.boards),
+  piece(GANGWAY, BOARDS, color.boards, 'ground', undefined, TEX.boards),
   ...[24, 31, 38, 52, 61].map((x) => piece([x, x + 1.4, -9.5, -5.5], 0.5, color.boards, 'solid')),
   { box: box([97, 110, -17.5, -15.5]), h: 1.4, y: 0.9, color: '#c9c4b5' },
   { box: box([101, 104, -22, -11]), h: 0.15, y: 2.4, color: '#c9c4b5' },
@@ -335,7 +375,8 @@ const KIT_SIZE = {
 } as const
 
 const buildingPiece = (b: Building): Piece => {
-  const base = piece(b.rect, b.h, b.color, 'solid')
+  const mat = b.color === color.slab ? TEX.concrete : b.color === color.named ? TEX.siding : { roughness: 0.84 }
+  const base = piece(b.rect, b.h, b.color, 'solid', undefined, mat)
   const [x0, x1, z0, z1] = b.rect
   const facesSouth = b.door?.z === z1
   const facesNorth = b.door?.z === z0
@@ -435,9 +476,72 @@ const secondAveKit: readonly Piece[] = [
   ...secondAveVehicles.map(vehiclePiece),
 ]
 
+// Period 1967 street vehicles (sedans, bush pickups, and an Alaska State Trooper cruiser) parked along First Ave,
+// Third Ave, and Cushman St (#599), clear of cross-streets, sidewalks, doors, spawns, legs, and Cushman's southbound lane.
+export type StreetVehiclePlacement = Readonly<{
+  id: string
+  at: Vec
+  heading: Heading
+  kind: 'sedan' | 'pickup' | 'trooperCruiser'
+  props: readonly Piece[]
+}>
+
+export const downtownStreetVehicles: readonly StreetVehiclePlacement[] = [
+  {
+    id: 'firstAveSedan',
+    at: vec(18, 6.12),
+    heading: 'west',
+    kind: 'sedan',
+    props: placeVehicle(sedan1967({ paint: PERIOD_PAINTS.teal, solid: true }), vec(18, 6.12), 'west'),
+  },
+  {
+    id: 'firstAvePickupNorth',
+    at: vec(56, 6.14),
+    heading: 'west',
+    kind: 'pickup',
+    props: placeVehicle(pickup1967({ paint: PERIOD_PAINTS.rustRed, load: 'lumber', solid: true }), vec(56, 6.14), 'west'),
+  },
+  {
+    id: 'firstAvePickupSouth',
+    at: vec(104, 11.86),
+    heading: 'east',
+    kind: 'pickup',
+    props: placeVehicle(pickup1967({ paint: PERIOD_PAINTS.forestGreen, load: 'tarp', solid: true }), vec(104, 11.86), 'east'),
+  },
+  {
+    id: 'thirdAveSedan',
+    at: vec(42, 100.12),
+    heading: 'west',
+    kind: 'sedan',
+    props: placeVehicle(sedan1967({ paint: PERIOD_PAINTS.cream, solid: true }), vec(42, 100.12), 'west'),
+  },
+  {
+    id: 'thirdAvePickup',
+    at: vec(112, 100.14),
+    heading: 'west',
+    kind: 'pickup',
+    props: placeVehicle(pickup1967({ paint: PERIOD_PAINTS.slateBlue, load: 'jerrycan', solid: true }), vec(112, 100.14), 'west'),
+  },
+  {
+    id: 'cushmanTrooperCruiser',
+    at: vec(2.87, 30),
+    heading: 'north',
+    kind: 'trooperCruiser',
+    props: placeVehicle(trooperCruiser1967({ solid: true }), vec(2.87, 30), 'north'),
+  },
+  {
+    id: 'cushmanSedan',
+    at: vec(-2.88, 117),
+    heading: 'south',
+    kind: 'sedan',
+    props: placeVehicle(sedan1967({ paint: PERIOD_PAINTS.ochre, solid: true }), vec(-2.88, 117), 'south'),
+  },
+]
+
 const furniture: readonly Piece[] = [
   piece([POST_BOX.x - 0.25, POST_BOX.x + 0.25, POST_BOX.z - 0.25, POST_BOX.z + 0.25], 1.2, '#2d4f86', 'solid'),
   ...secondAveKit,
+  ...downtownStreetVehicles.flatMap((v) => v.props),
 ]
 
 // Distinct 1967 Fairbanks landmark facades: overhead awnings (at y = 2.95, clearing 2.2 m doors and sitting beneath
@@ -689,8 +793,8 @@ export const pieces: readonly Piece[] = [
   ...avenues.flatMap(avenuePieces),
   ...streets.flatMap(streetPieces),
   ...lanes,
-  ...blocks.map((b) => piece(inset(b.rect), BLOCK_H, color.block, 'solid')),
-  ...backdrops.map((r) => piece(inset(r), BLOCK_H, color.backdrop, 'solid')),
+  ...blocks.map((b) => piece(inset(b.rect), BLOCK_H, color.block, 'solid', undefined, TEX.siding)),
+  ...backdrops.map((r) => piece(inset(r), BLOCK_H, color.backdrop, 'solid', undefined, TEX.siding)),
   ...infill,
   ...buildings.map(buildingPiece),
   ...buildings.flatMap(doorPiece),

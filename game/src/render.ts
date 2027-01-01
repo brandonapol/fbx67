@@ -35,6 +35,7 @@ import { buildIceJam } from './iceJamView.ts'
 import { DUSK_STEPS, PLANE_EXHAUST, SEASON as CAMP_WINTER, lightSpent } from './owensCamp.ts'
 import { EMBERS, EMBER_SIZE, GLOW_HEIGHT, GLOW_RANGE, emberAt, firelight } from './fireGlow.ts'
 import { CRUISER_EXHAUST } from './officerStop.ts'
+import { HOSPITAL_LOT_EXHAUST } from './winterHospital.ts'
 import type { DrawPrimitive, SkisView, SkylineView, SpotterPlaneView } from './skiView.ts'
 import { attachSkis, buildPlume, buildSkyline, buildSlope, buildSpotterPlane, skiPose } from './skiView.ts'
 import { gradeAt, terrainOf } from './skiing.ts'
@@ -526,7 +527,13 @@ export const EXHAUST_PUFFS = 6
 export const EXHAUST_CYCLE = 2.8
 
 export const exhaustSourcesFor = (id: Space['id']): readonly ExhaustSource[] =>
-  id === 'street' ? [CRUISER_EXHAUST] : id === 'owensCamp' ? [PLANE_EXHAUST] : []
+  id === 'street'
+    ? [CRUISER_EXHAUST]
+    : id === 'owensCamp'
+      ? [PLANE_EXHAUST]
+      : id === 'hospitalLot'
+        ? HOSPITAL_LOT_EXHAUST
+        : []
 
 // Layered billowing exhaust puffs for an idling engine in sub-zero air: staggered along a continuous rise-and-expand
 // cycle so the plume reads as soft rising vapor. Under reduced motion the puffs hold steady in a softer fixed trail.

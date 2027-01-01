@@ -3,6 +3,7 @@ import { initialState } from '../../text-game/src/state.ts'
 import { place } from '../../text-game/src/story.ts'
 import { afterConfessionScenes, confessionScenes } from '../../text-game/src/scenes/act3.ts'
 import type { Figure, Prop, Space } from './levels.ts'
+import { pickup1967, placeVehicle } from './vehicles.ts'
 import type { Interactable, Vec } from './world.ts'
 import { add, angleTo, scale, vec } from './world.ts'
 import { eielson, spawnAt } from './eielson.ts'
@@ -102,8 +103,11 @@ const can = (x: number, z: number): Prop => ({ box: { x, z, w: 0.24, d: 0.24 }, 
 const cabinSet: readonly Prop[] = [
   ...banks(CABIN_X),
   ...[-0.8, 0.8].map((dx): Prop => ({ box: { x: CABIN_X + dx, z: 0, w: 0.35, d: SET_D - 2 }, h: 0.02, color: '#aeb6bc', flat: true })),
-  { box: { x: CABIN_X, z: -5.6, w: 1.9, d: 4.4 }, h: 0.8, y: 0.45, color: '#46584f', solid: true },
-  { box: { x: CABIN_X, z: -4.9, w: 1.7, d: 1.5 }, h: 0.7, y: 1.25, color: '#38473f' },
+  ...placeVehicle(
+    pickup1967({ paint: '#46584f', length: 4.4, width: 1.9, solid: true, snowCap: true, load: 'tarp' }),
+    vec(CABIN_X, -5.6),
+    'south',
+  ),
   can(CABIN_X + 1.4, -4.4),
   can(CABIN_X - 0.6, -1.8),
   ...[[-3.4, -3], [-4.2, 0.6], [-3, 3], [3.6, -2.2], [4.4, 1.4], [3, 3.2]].flatMap(([dx, z]) => spruce(CABIN_X + dx!, z!)),
