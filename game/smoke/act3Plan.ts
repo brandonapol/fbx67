@@ -23,9 +23,10 @@ export const NIGHT_WAIT = 1
 
 // What a player does next: Act 2's planner (act2Plan.ts), but on the long night the button its steady player presses
 // next (survivalPlay.ts, nextPress) as that button's key, or a wait while it lets the night run (to the end of the task
-// under way); and on skis, steering for the next point along the route (skiBot.ts). The run still takes every first
-// choice: fire first, smoke, and the ridge. The crash before the night plays out: a wait to its end, nothing in it is
-// played (engineOut.ts). So do Wade's fall at the wreck and the splint (brokenArm.ts). On a rash plan it is the plan's own player (rashBot.ts).
+// under way); and on skis, steering for the next point along the route (skiBot.ts), past the panel at the first smell of
+// smoke. The run still takes every first choice: fire first, smoke, and the ridge. The crash before the night plays out:
+// a wait to its end, nothing in it is played (engineOut.ts). So do Wade's fall at the wreck and the splint (brokenArm.ts).
+// On a rash plan it is the plan's own player (rashBot.ts).
 export const nextStep = (g: Game): Step => {
   if (g.crash !== undefined) return { kind: 'wait', seconds: Math.max(CRASH_TIME - g.crash, 1 / 30) }
   if (playing(g.arm)) return { kind: 'wait', seconds: Math.max(timeOf(g.arm.beat) - g.arm.t, 1 / 30) }
@@ -34,7 +35,7 @@ export const nextStep = (g: Game): Step => {
     const i = id === undefined ? -1 : (g.panel?.buttons.findIndex((b) => b.id === id) ?? -1)
     return i >= 0 ? { kind: 'key', key: String(i + 1) } : { kind: 'wait', seconds: g.night.doing ? Math.max(g.night.doing.left, 1 / 30) : NIGHT_WAIT }
   }
-  if (g.ski) {
+  if (g.ski && !g.panel) {
     const to = skiTarget(g.ski.route, g.pos)
     return { kind: 'steer', x: to.x, z: to.z, getUp: false }
   }
@@ -112,6 +113,12 @@ export const poseFor: Readonly<Partial<Record<SpaceId, string>>> = {
   rashBarracks: 'rashBarracks',
   cushman: 'cushman',
   huntingCabin: 'huntingCabin',
+}
+
+// More frames of a space the run visits, by pose, each in every band: the smoke Wade follows, from both of the search's
+// routes. The visit is from the Act 3 start, before Lucy's signal, so it is the least there ever is to see: the thread.
+export const alsoFor: Readonly<Partial<Record<SpaceId, readonly string[]>>> = {
+  search: ['search_smoke_ridge', 'search_smoke_creek'],
 }
 
 // The beats of the run, in order: the first scene at each place on the path, by its beat's name (act2Plan.ts, beatName),

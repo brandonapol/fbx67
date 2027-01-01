@@ -36,8 +36,9 @@ import { DUSK_STEPS, PLANE_EXHAUST, SEASON as CAMP_WINTER, lightSpent } from './
 import { EMBERS, EMBER_SIZE, GLOW_HEIGHT, GLOW_RANGE, emberAt, firelight } from './fireGlow.ts'
 import { CRUISER_EXHAUST } from './officerStop.ts'
 import type { DrawPrimitive, SkisView, SkylineView, SpotterPlaneView } from './skiView.ts'
-import { attachSkis, buildSkyline, buildSlope, buildSpotterPlane, skiPose } from './skiView.ts'
+import { attachSkis, buildPlume, buildSkyline, buildSlope, buildSpotterPlane, skiPose } from './skiView.ts'
 import { gradeAt, terrainOf } from './skiing.ts'
+import { SIGHT, plumes } from './searchSmoke.ts'
 import type { GuitarPose } from './rhythmView.ts'
 import { guitarPose, tolliverYaw } from './rhythmView.ts'
 import type { WinterOpticsView } from './winterOpticsView.ts'
@@ -1028,7 +1029,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
   const light = (l: Lighting, space: Space): void => {
     sky.painting = undefined
     applyLighting(app, sun, lamp, frame, l, !space.interior)
-    if (camera.camera) camera.camera.farClip = farClipFor(l)
+    if (camera.camera) camera.camera.farClip = space.id === 'search' ? Math.max(SIGHT, farClipFor(l)) : farClipFor(l)
     state.built?.skyline?.setLighting(l)
     const showSkyline = !space.interior && space.id !== 'search' && skylineMode(l) !== 'hidden'
     skylineRoot.enabled = showSkyline
@@ -1108,7 +1109,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     else if (space.id !== 'camp' && space.id !== 'owensCamp' && space.id !== 'iceJam') primitive(root, 'box', space.ground, [c.x, -0.05, c.z], [space.size.w + 40, 0.1, space.size.d + 40], { shadows: false })
     const spaceProps = propsIn(space, t.season, t.clock)
     const shafts: { mat: pc.StandardMaterial; base: number; phase: number }[] = []
-    const toggles = spaceProps.flatMap((p) => {
+    const props = spaceProps.flatMap((p) => {
       if (isFloodwaterProp(p)) {
         const e = new pc.Entity('floodwater')
         const m = waterMaterial(l, p.box.w, p.box.d, textures)
@@ -1143,6 +1144,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       e.setLocalScale(o.box.w, o.h, o.box.d)
       root.addChild(e)
     })
+    const toggles = space.id === 'search' ? [...props, ...plumes.map((p) => [buildPlume(app, root, p), p.mark] as const)] : props
     const figures = new Map(space.figures.map((f) => [f.id, addFigure(root, space, f, cast, app.graphicsDevice, t.season)] as const))
     if (space.id === 'wreck') {
       const lucy = figures.get(LUCY_ID)

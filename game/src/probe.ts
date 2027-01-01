@@ -12,7 +12,10 @@ import { vec } from './world.ts'
 import { KNOT_SHOT } from './knot.ts'
 import { LINE_MATCH_SHOT } from './curlysHangar.ts'
 import { COUNTER_SHOT, startOf } from './recordsSearch.ts'
+import { EYE } from './camera.ts'
 import { OWEN_SEAT, planeAt, seatAt } from './flight.ts'
+import type { RouteId } from './skiing.ts'
+import { ROUTES, WRECK, heightAt } from './skiing.ts'
 
 const FLIGHT_SHOT = 22
 
@@ -37,6 +40,20 @@ export const fightAt = (seconds: number): Brawl =>
     (b) => play(b, idle, FIGHT_DT),
     begin('gotUp', roomOf(spaces.pan.props, spaces.pan.figures)),
   )
+
+// What Wade sees on a route's last leg, SHORT of the top of the slope, past the first smell of the fire: the wreck's
+// smoke over the edge ahead (searchSmoke.ts). The player stands BEHIND the shot, out of it.
+const SHORT = 11
+const BEHIND = 4
+
+const smokeFrom = (route: RouteId): Pose => {
+  const [a, b] = ROUTES[route].slice(-2) as [(typeof ROUTES)[RouteId][number], (typeof ROUTES)[RouteId][number]]
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const back = (m: number): Vec => vec(b[0] + ((a[0] - b[0]) * m) / len, b[1] + ((a[1] - b[1]) * m) / len)
+  const pos = back(SHORT + BEHIND)
+  const eye = back(SHORT)
+  return { space: 'search', pos, facing: Math.atan2(b[0] - a[0], b[1] - a[1]), t: 0, shot: { eye: [eye.x, heightAt(eye) + EYE, eye.z], at: [WRECK.x, 5, WRECK.z] } }
+}
 
 export const poses: Readonly<Record<string, Pose>> = {
   bar: { space: 'bar', pos: vec(0, 3.9), facing: Math.PI, t: 0, shot: { eye: [0, 9.5, 9.5], at: [0, 0.9, 0] } },
@@ -108,6 +125,9 @@ export const poses: Readonly<Record<string, Pose>> = {
   // The ski search (skiing.ts): Wade where the team split at the top of the ridge, the run down it ahead between the
   // spruce, the flats and the creek's drainage beyond.
   search: { space: 'search', pos: vec(-40, 40), facing: Math.PI, t: 0, shot: { eye: [-37, 29.5, 47], at: [-38, 12, -10] } },
+  // The thread of smoke from each route's last leg (the smoke frames, act3.test.ts).
+  search_smoke_ridge: smokeFrom('ridge'),
+  search_smoke_creek: smokeFrom('creek'),
   // The wreck's hillside (engineOut.ts): from up the slope past the fire ring, the fuselage on its side in the snow
   // below the stand of black spruce it went into, Lucy at the cabin door over Jake.
   wreck: { space: 'wreck', pos: vec(-0.4, 0.5), facing: Math.PI, t: 0, shot: { eye: [7.5, 3.4, 9.5], at: [-1.5, 0.8, -2.5] } },

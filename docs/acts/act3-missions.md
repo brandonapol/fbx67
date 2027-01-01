@@ -234,7 +234,13 @@ near the last known heading. Playing Wade, two-handed.
   Act 3 smoke run skis the ridge (`skiBot.ts`), `act3Play.test.ts` skis both routes through the wired game, and the parity ratchet sends both
   notes. When Lucy stamped an X (`nightSignal === 'stampX'`), `spotterPlane.ts` and `skiView.ts` draw a high-wing bush
   spotter plane banking in a slow circle high above the wreck clearing (holding a steady glide pose under reduced
-  motion), and hide it on `smoke` and `saveFire`. Still to do: the smoke at the follow-the-smoke signal.
+  motion), and hide it on `smoke` and `saveFire`.
+- **The smoke (#189).** `game/src/searchSmoke.ts` places it and `skiView.ts` (`buildPlume`) draws it. The wreck's fire
+  always burns: 60 m out (`SMELL`), on the last leg of either route, Wade smells it. He stops once for the route scene's
+  own text, which is worded for Lucy's signal, and from there the thread of its smoke shows over the edge ahead, then
+  the wreck. Reading it sends nothing; the top of the slope still sends `follow`. If she burned her rags (`nightSignal`
+  is `smoke`), the black column stands over the haze from where the team splits. Smoke frames of the thread from both
+  routes, in each band, are in the Act 3 smoke run.
 
 ## 4. The wreck
 
