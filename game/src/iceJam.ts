@@ -424,8 +424,8 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
 
 export const props: readonly Prop[] = [...edges, ...Object.values(pieces).flat()]
 
-const eliLook = { coat: '#4a4f3a', skin: '#a8754f', hair: '#1e1a17', height: 1.76 } as const
-const majorLook = { coat: '#46513a', skin: '#d8ae8c', hair: '#8c8a84', height: 1.84 } as const
+const eliLook = { cast: 'eli', height: 1.76 } as const
+const majorLook = { cast: 'dekker', height: 1.84 } as const
 
 const atBoat = (s: State): boolean => {
   const stage = iceJamStage(s)
