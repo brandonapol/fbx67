@@ -42,11 +42,11 @@ const run = (g: Game, input: Input, n: number): Game => Array.from({ length: n }
 
 const holding: Input = { dir: vec(0, 0), hold: true }
 
-test('the door only opens after a conversation, and Hank only sells the round before one', () => {
+test('the door only opens after a conversation, and bar choices close once talked', () => {
   const g = press(start(), 'close')
-  assert.deepEqual(available(g).map((i) => i.id).sort(), ['curly', 'hank', 'jukebox', 'wade'])
+  assert.deepEqual(available(g).map((i) => i.id).sort(), ['hank', 'jukebox', 'munitions', 'wade'])
   const after = talk(start(), 'texas')
-  assert.deepEqual(available(after).map((i) => i.id).sort(), ['curly', 'door', 'jukebox', 'wade'])
+  assert.deepEqual(available(after).map((i) => i.id).sort(), ['door', 'jukebox'])
 })
 
 test('the letter is read in the room, the walk to the dock follows, and no hiding note is sent before the camp', () => {
@@ -62,11 +62,12 @@ test('the letter is read in the room, the walk to the dock follows, and no hidin
   const dock = walkLeg(morning)
   assert.equal(dock.space, 'downtown')
   assert.equal(dock.story.scene, 'p_dock')
-  assert.equal(dock.panel?.title, 'Owen: The Float Dock')
-  assert.deepEqual(dock.panel?.buttons.map((b) => b.id), ['note:fly'])
+  assert.equal(dock.panel, undefined)
+  assert.equal(dock.cutscene?.id, 'p_dock_greeting')
   const camp = flyNorth(dock)
   assert.equal(camp.space, 'camp')
   assert.equal(camp.panel, undefined)
+  assert.equal(camp.cutscene, undefined)
   assert.equal(camp.story.scene, 'p_camp')
   assert.deepEqual(camp.path, [2, 1, 1, 1])
   assert.equal(camp.story.owenCache, undefined)
@@ -227,7 +228,8 @@ test('buying the round is a hold at the bar, and a tap alone buys nothing', () =
   const bought = hold(at)
   assert.equal(bought.story.scene, 'p_talk_round')
   assert.deepEqual(bought.path, [3])
-  assert.equal(bought.panel?.kind, 'story')
+  assert.equal(bought.panel, undefined)
+  assert.equal(bought.cutscene?.id, 'p_talk_round')
 })
 
 test('note-backed prompts read the story label', () => {
@@ -244,10 +246,13 @@ test('note-backed prompts read the story label', () => {
   assert.equal(label(after, door), menu(after.story).options.find((o) => o.note === 'goodnight')?.label)
 })
 
-test('talking to Wade is a tap that opens the menu', () => {
+test('talking to Wade at the table sends texas directly and plays the table-talk cutscene', () => {
   const at = walk(press(start(), 'close'), [[1.6, 3.2]])
   assert.equal(focus(at)?.id, 'wade')
-  assert.deepEqual(interact(at).panel?.buttons.map((b) => b.id), ['note:texas', 'note:munitions', 'close'])
+  const talked = interact(at)
+  assert.equal(talked.panel, undefined)
+  assert.equal(talked.story.scene, 'p_talk_texas')
+  assert.equal(talked.cutscene?.id, 'p_talk_texas')
 })
 
 test('the camera, not only the facing, decides the target', () => {
@@ -401,7 +406,7 @@ test('Continue as Wade on the end card puts Wade on the sandbag line, with no me
   assert.equal(textBuildHash(g), `#path=${g.path.join(',')}`)
 })
 
-test('the float dock, a prologue scene with no space, is the end of the morning walk: its menu opens on the float', () => {
+test('the float dock, a prologue scene with no space, is the end of the morning walk: Curly greets Owen on the float', () => {
   const morning = toBed(writeLetter(toRoom(talk(start(), 'texas'))))
   assert.equal(morning.story.scene, 'p_dock')
   assert.equal(morning.space, 'downtown')
@@ -409,7 +414,8 @@ test('the float dock, a prologue scene with no space, is the end of the morning 
   const dock = walkLeg(morning)
   assert.equal(dock.space, 'downtown')
   assert.equal(handedOff(dock), false)
-  assert.deepEqual(dock.panel?.buttons.map((b) => b.id), ['note:fly'])
+  assert.equal(dock.panel, undefined)
+  assert.equal(dock.cutscene?.id, 'p_dock_greeting')
   const camp = flyNorth(dock)
   assert.equal(camp.space, 'camp')
   assert.equal(handedOff(camp), false)

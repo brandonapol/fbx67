@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
 import type { Game } from './prologue.ts'
-import { available, ended, focus, footY, handedOff, heldBehind, inWorld, interact, label, playerMotion, press, shows, tick } from './prologue.ts'
+import { available, ended, focus, footY, handedOff, heldBehind, inWorld, interact, label, playerMotion, press, shows, skipActiveCutscene, tick } from './prologue.ts'
 import {
   DT,
   aboardPlane,
@@ -48,7 +48,7 @@ const hold = (g: Game): Game => {
 const fromCamp = (camp: Game): Game => {
   const hidden = holdWhenSafe(walk(camp, routes.stove))
   const home = interact(walk(hidden, back('stove')))
-  return press(rideOut(press(toSkiff(wadeOut(downstairs(home))), 'note:continue')), 'continue')
+  return press(rideOut(toSkiff(wadeOut(downstairs(home)))), 'continue')
 }
 
 test('the letter goes in the post box on the way, a hold that takes it out of his jacket and sends nothing yet', () => {
@@ -76,19 +76,19 @@ test("the dock's note is how the walk down ended: the letter in the mail, or sti
 // The text build's path with the letter kept: `node src/cli.ts --choices 1,1,1,2,1,1` ends on a1_flood.
 const KEPT = [1, 1, 1, 2, 1, 1] as const
 
-test('walking past the post box leaves the letter in his jacket: the dock offers only keep, as the text build does', () => {
+test('walking past the post box leaves the letter in his jacket: the dock sends keep on handoff, as the text build does', () => {
   const g = morning()
   const dock = interact(walk(g, legs[1]!.route))
   assert.equal(dock.mailed, undefined)
   assert.equal(dock.story.scene, 'p_dock')
-  assert.deepEqual(dock.panel?.buttons.map((b) => b.id), ['note:keep'])
-  assert.match(dock.panel?.buttons[0]?.label ?? '', /still in your jacket/)
+  assert.equal(dock.panel, undefined)
+  assert.equal(dock.cutscene?.id, 'p_dock_greeting')
   const aloft = aboardPlane(dock)
   assert.equal(aloft.story.scene, 'p_camp')
   assert.equal(aloft.story.owenLetter, 'kept')
   assert.deepEqual(aloft.path, KEPT.slice(0, 4))
   assert.deepEqual(aloft.story, replay(KEPT.slice(0, 4)).at(-1))
-  const flood = fromCamp(interact(aloft))
+  const flood = fromCamp(skipActiveCutscene(interact(aloft)))
   assert.equal(flood.story.scene, 'a1_flood')
   assert.deepEqual(flood.path, KEPT)
   assert.deepEqual(flood.story, replay(KEPT).at(-1))
@@ -133,11 +133,12 @@ test('climbing in takes off from the float: no panel, the story already at the c
 test('the flight ends on the ground at the camp, the same as skipping it, and nothing is sent on the way', () => {
   const aloft = aboardPlane(walkLeg(morning()))
   const watched = landAtCamp(aloft)
-  const skipped = interact(tick(aloft, still, DT))
+  const skipped = skipActiveCutscene(interact(tick(aloft, still, DT)))
   ;[watched, skipped].forEach((g) => {
     assert.equal(g.space, 'camp')
     assert.equal(g.flight, undefined)
     assert.equal(g.panel, undefined)
+    assert.equal(g.cutscene, undefined)
     assert.deepEqual(g.pos, spaces.camp.spawn)
     assert.deepEqual(g.story, aloft.story)
     assert.deepEqual(g.path, aloft.path)
@@ -158,10 +159,11 @@ test('the camp plane is drawn parked only once the flight is down', () => {
 test('the end of the prologue plays through the dock, the flight and the flood into Act 1, as the text build path does', () => {
   const dock = interact(walk(hold(toPostBox(morning())), legs[1]!.route.slice(2)))
   assert.equal(dock.story.scene, 'p_dock')
-  assert.deepEqual(dock.panel?.buttons.map((b) => b.id), ['note:fly'])
+  assert.equal(dock.panel, undefined)
+  assert.equal(dock.cutscene?.id, 'p_dock_greeting')
   assert.equal(aboardPlane(dock).story.owenLetter, 'mailed')
   const watched = fromCamp(landAtCamp(aboardPlane(dock)))
-  const skipped = fromCamp(interact(aboardPlane(dock)))
+  const skipped = fromCamp(skipActiveCutscene(interact(aboardPlane(dock))))
   ;[watched, skipped].forEach((g) => {
     assert.equal(g.story.scene, 'a1_flood')
     assert.equal(g.space, 'line')

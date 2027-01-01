@@ -5,7 +5,7 @@ import type { SceneId } from '../../text-game/src/types.ts'
 import { ACT2_PATH } from '../smoke/act2Plan.ts'
 import { CABIN_SPOT } from './huntingCabin.ts'
 import { clampPace, stepAtPace } from './pace.ts'
-import { interact, press, still, tick } from './prologue.ts'
+import { interact, press, start, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { angleTo, distance, sub } from './world.ts'
 
@@ -54,4 +54,17 @@ test('stepAtPace at 0 freezes Mama’s letter at a3_hangar in its space while no
   }
   assert.equal(running.space, 'curlysHangar', 'restoring pace finishes the letter and enters Curly’s hangar')
   assert.equal(running.home, undefined)
+})
+
+test('stepAtPace runs only one tick per frame while a cutscene is active (#587)', () => {
+  const intro = start()
+  assert.equal(intro.cutscene?.id, 'p_bar_intro')
+  let calls = 0
+  const stepped = stepAtPace(intro, 4, (g) => {
+    calls += 1
+    return tick(g, still, 0.1)
+  })
+  assert.equal(calls, 1, 'cutscenes do not fast-forward at FAST pace')
+  assert.equal(stepped.cutscene?.id, 'p_bar_intro')
+  assert.ok(Math.abs((stepped.cutscene?.t ?? 0) - 0.1) < 1e-9)
 })

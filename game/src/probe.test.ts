@@ -309,3 +309,34 @@ test('holding capture across bands at a3_hangar freezes Mama’s letter in its s
   for (let i = 0; i < 5; i++) frame()
   assert.equal(state.g.space, 'curlysHangar')
 })
+
+test('posed and visit clear any active cutscene so static baselines and probe-visited spaces do not inherit actor tracks (#587)', async () => {
+  const intro = start()
+  assert.equal(intro.cutscene?.id, 'p_bar_intro')
+  const captured = posed(intro, poses.bar!)
+  assert.equal(captured.cutscene, undefined, 'posed clears an active cutscene before capturing a static baseline')
+
+  const { view, emit } = page()
+  const state: { g: Game; camera: Placed } = {
+    g: intro,
+    camera: { rig: rigFor(0, ARM.interior), key: 'bar|0' },
+  }
+  installProbe(view, {
+    get: () => state.g,
+    set: (g) => {
+      state.g = g
+    },
+    camera: {
+      get: () => state.camera,
+      set: (c) => {
+        state.camera = c as Placed
+      },
+    },
+  })
+  const probe = (globalThis as unknown as { window: { __prologue: { visit: (at: string) => Promise<void> } } }).window.__prologue
+  const pending = probe.visit('hotelBar')
+  emit('frameend')
+  await pending
+  assert.equal(state.g.space, 'hotelBar')
+  assert.equal(state.g.cutscene, undefined, 'visit clears p_bar_intro so Owen does not walk through hotelBar')
+})

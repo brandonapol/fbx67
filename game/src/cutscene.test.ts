@@ -324,8 +324,8 @@ describe('cutscene runtime stepping, skip, handoff, and preview hooks', () => {
       const g0 = beginCutscene(start(), spec.id)
       assert.equal(g0.story.scene, 'p_bar')
       const handed = handoffCutscene(g0)
-      assert.equal(handed.cutscene, undefined)
       assert.equal(handed.story.scene, 'p_talk_texas')
+      assert.equal(handed.cutscene?.id, 'p_talk_texas')
     })
   })
 
@@ -365,7 +365,9 @@ describe('cutscene runtime stepping, skip, handoff, and preview hooks', () => {
     assert.deepEqual(storyboardTimestamps(spec), [0, 1, 2, 3, 4, 5, 6])
   })
 
-  test('cutscenes registry remains empty by default so existing gameplay is untouched', () => {
-    assert.equal(cutscenes.size, 0)
+  test('cutscenes registry loads the Prologue cutscenes by default', () => {
+    assert.ok(cutscenes.size >= 9)
+    assert.equal(hasCutscene('p_bar_intro'), true)
+    assert.equal(hasCutscene('p_end_porch'), true)
   })
 })

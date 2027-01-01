@@ -194,7 +194,8 @@ test('the morning walk runs from the boarding house past the post box and over F
   assert.ok(distance(atBox.pos, spawnAt('postBox')) < 1)
   const dock = walkLeg(morning)
   assert.equal(dock.story.scene, 'p_dock')
-  assert.deepEqual(dock.panel?.buttons.map((b) => b.id), ['note:fly'])
+  assert.equal(dock.panel, undefined)
+  assert.equal(dock.cutscene?.id, 'p_dock_greeting')
 })
 
 test('on the night walk only the boarding house door and the locked land office answer; the Silver Pan has closed behind Owen', () => {
