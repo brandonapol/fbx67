@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { ImageUtils } from '@gltf-transform/core'
 import { EXTTextureWebP, KHRTextureBasisu } from '@gltf-transform/extensions'
-import { MAX_EDGE, TRANSCODER } from './textures.ts'
+import { MAX_EDGE, TRANSCODER, isColor } from './textures.ts'
 
 EXTTextureWebP.register()
 KHRTextureBasisu.register()
@@ -87,6 +87,7 @@ export const memory = (i: Image, mime = i.mime): number => texels(i.width, i.hei
 const sum = (assets: readonly Asset[], f: (i: Image) => number): number => assets.flatMap((a) => a.images).reduce((n, i) => n + f(i), 0)
 export const totalMemory = (assets: readonly Asset[]): number => sum(assets, (i) => memory(i))
 export const ktx2Memory = (assets: readonly Asset[]): number => sum(assets, (i) => memory(i, 'image/ktx2'))
+export const rgbaMemory = (assets: readonly Asset[]): number => sum(assets, (i) => memory(i, 'image/webp'))
 export const totalBytes = (assets: readonly Asset[]): number => assets.reduce((n, a) => n + a.bytes, 0)
 
 export type Limits = Readonly<{ textureMB: number; downloadMB: number; characterMB: number; clipMB: number; propMB: number; buildingMB: number }>
@@ -119,8 +120,9 @@ const kindOf = (path: string, buildings: readonly string[]): Kind => {
 }
 
 const edgeLimit = (kind: Kind, i: Image): number => {
-  if (kind === 'character') return i.slots.includes('baseColorTexture') ? MAX_EDGE.characterColor : MAX_EDGE.character
-  return kind === 'atlas' ? MAX_EDGE.atlas : kind === 'loose' ? MAX_EDGE.loose : MAX_EDGE.prop
+  if (kind === 'character') return isColor(i.slots) ? MAX_EDGE.characterColor : MAX_EDGE.characterData
+  if (kind === 'prop' || kind === 'building') return isColor(i.slots) ? MAX_EDGE.propColor : MAX_EDGE.propData
+  return kind === 'atlas' ? MAX_EDGE.atlas : MAX_EDGE.loose
 }
 
 const NEEDS_UASTC = /^(normal|occlusion|metallicRoughness)Texture$/

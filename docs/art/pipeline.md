@@ -31,20 +31,20 @@ and "Shipped" are whole files, textures included; "Gzipped" is what GitHub Pages
 
 | Asset | Route | Time | Source | No meshopt | Shipped | Gzipped | Triangles |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `crate` | CC0 `wooden_crate_02`, 1k | 0.7 s | 2184 KB | 420 KB | 329 KB | 315 KB | 5,176 |
-| `jerrycan` | CC0 `metal_jerrycan`, 1k | 0.8 s | 2963 KB | 886 KB | 570 KB | 533 KB | 20,022 |
-| `storefront` | procedural false front + CC0 `weathered_plank_siding`, 512 px | 0.2 s | 1607 KB | 70 KB | 58 KB | 50 KB | 264 |
+| `crate` | CC0 `wooden_crate_02`, 1k color / 512 px normal & ARM | 10.1 s | 2184 KB | 916 KB | 825 KB | 811 KB | 5,176 |
+| `jerrycan` | CC0 `metal_jerrycan`, 1k color / 512 px normal & ARM | 9.4 s | 2963 KB | 1286 KB | 969 KB | 931 KB | 20,022 |
+| `storefront` | procedural false front + CC0 `weathered_plank_siding`, 512 px | 2.8 s | 1607 KB | 591 KB | 579 KB | 570 KB | 264 |
 
 In engine (`make test/assets`, `game/viewer.html`: the three assets above plus the whole core cast loaded, Curly
 spawned):
 
 | Measure | Value |
 | --- | --- |
-| Load, from request to usable asset | storefront 425–549 ms, crate 555–597 ms, jerrycan 571–583 ms, cast 656–746 ms (two runs, local dev server) |
-| Bytes fetched | props 0.98 MB (3 files); cast 8.22 MB (44 files) |
+| Load, from request to usable asset | storefront 1384 ms, crate 1585 ms, jerrycan 1737 ms, cast 2362 ms (local dev server, with Basis transcoding) |
+| Bytes fetched | props 2.43 MB (3 files); cast 10.44 MB (44 files) |
 | Draw calls | 18 |
 | Triangles | 56,688 |
-| Texture memory | 188.8 MB |
+| Texture memory | 34.47 MB (81.7% less than the 188.8 MB uncompressed WebP baseline) |
 
 Human time, from this spike: a CC0 prop took about 10 minutes, almost all of it choosing the asset and pinning its
 files; after that it is one manifest entry. The procedural storefront took about an hour of authoring for the first
@@ -92,42 +92,37 @@ December credits or goes CC0 or procedural.
     `bufferView.processAsync` hook, and every model in the game, characters included, loads through its
     `loadContainer`.
   - On the cast it took the characters from 1.9–2.6 MB to 1.4–1.9 MB and the clips from 16–131 KB to 16–77 KB.
-- **Textures today: WebP** inside the `.glb` (`EXT_texture_webp`). It shrinks the download, not GPU memory.
-- **Textures next: KTX2 with Basis Universal**, as the Materials rules require: built and tested, not switched on. See
-  [KTX2](#ktx2).
-- **Texture sizes:** prop sets at 1k (hero density, 512 px/m or more); tiling architecture materials at 512 px
-  (about 330 px/m on the 1.57 m siding tile, against the 256 px/m rule); characters as below.
+- **Textures: KTX2 with Basis Universal** (`KHR_texture_basisu`) inside the `.glb`, with mipmaps: ETC1S for albedo
+  (sRGB) and 512 px UASTC+zstd for normal and packed ORM/ARM maps (linear). See [KTX2](#ktx2).
+- **Texture sizes:** hero prop albedo at 1k (512 px/m or more) with normal and ARM maps at 512 px; tiling architecture
+  materials at 512 px (about 330 px/m on the 1.57 m siding tile, against the 256 px/m rule); characters at 2k albedo
+  and 512 px normal and metal-roughness.
 
 ### KTX2
 
-`make generate/assets TEXTURES=ktx2` and `make generate/characters TEXTURES=ktx2` write KTX2 with mipmaps
-(`KHR_texture_basisu`): ETC1S for albedo, UASTC for normals and the packed map (`toktxArgs` in
-`game/tools/textures.ts`). It needs two things the repo does not have:
+`make generate/assets` and `make generate/characters` write KTX2 with mipmaps (`KHR_texture_basisu`) by default: ETC1S
+(`--encode etc1s --clevel 4 --qlevel 192`) for color maps (`baseColor`, `emissive`) and 512 px UASTC+zstd
+(`--encode uastc --uastc_quality 2 --zcmp 18`) for data maps (`normal`, `occlusion`, `metallicRoughness`), in
+`toktxArgs` (`game/tools/textures.ts`).
 
-- **The encoder**, `toktx` from [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.x, on the PATH.
-- **The transcoder**, `basis.wasm.js` and `basis.wasm.wasm` in `game/public/basis/`. PlayCanvas keeps a matching pair
-  in its engine repo under `examples/assets/wasm/basis/` (use the tag of the installed version); its npm package does
-  not include them.
+- **The encoder** at build time is `toktx` from [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases)
+  4.x on the PATH.
+- **The transcoder** ships in `game/public/basis/` (`basis.wasm.js` and `basis.wasm.wasm`, from PlayCanvas `v2.23.3`
+  under `examples/assets/wasm/basis/`).
 
-If either is missing the build prints what it lacks and writes WebP. WebP is also the default when both are there, so
-the committed files never depend on what a machine has installed. The game already calls `basisInitialize`
-(`basisConfig` in `game/src/props.ts`) with `lazyInit`, so it fetches the transcoder at the first KTX2 texture and
-never for WebP. The budget test fails if a KTX2 texture ships without the transcoder.
+If `toktx` or the transcoder is missing, or when `TEXTURES=webp` is passed, the generators fall back to WebP and print
+what is lacking. The game calls `basisInitialize` (`basisConfig` in `game/src/props.ts`) with `lazyInit`, so it
+fetches the transcoder only when a KTX2 texture loads. The budget test fails if a KTX2 texture ships without the
+transcoder, without mipmaps, or with ETC1S on a data map.
 
-Measured with toktx 4.4.2 and the PlayCanvas 2.23.3 transcoder, neither committed, in `make test/assets`:
+Measured with toktx 4.4.2 and the PlayCanvas 2.23.3 transcoder in `make test/assets`:
 
-| | WebP | KTX2 |
-| --- | ---: | ---: |
-| Texture memory, viewer scene | 188.8 MB | 47.1 MB (75% less) |
-| All models and textures on disk | 11.5 MB | 26.7 MB |
-| One character | 1.4–1.9 MB | 3.5–3.9 MB |
-| One 1k prop | 0.3–0.6 MB | 2.5–2.8 MB |
-
-**Open, for the owner:** UASTC keeps its quality by staying large, about 1 MB for one 1k map, so characters and props go
-over the per-asset ceilings below and the budget test fails. Rate-distortion optimization is not enough: at lambda 4,
-far past the 0.75 advised for normals, a 1k map is still 0.7–0.9 MB. Before switching, choose one: raise the ceilings
-(the total is already near its 30 MB), allow ETC1S for the packed map or normals (about 0.2 MB per 1k map, with
-visible blocks in the light), or drop those maps to 512 px. Then commit the transcoder and regenerate.
+| | WebP (1k data) | KTX2 (1k UASTC data) | KTX2 (ETC1S color + 512 px UASTC data, shipped) |
+| --- | ---: | ---: | ---: |
+| Texture memory, viewer scene | 188.8 MB | 47.1 MB (75% less) | 34.47 MB (81.7% less) |
+| All models and textures on disk | 11.5 MB | 26.7 MB | 15.68 MB |
+| One character | 1.4–1.9 MB | 3.5–3.9 MB | 2.00–2.34 MB (ceiling 2.5 MB) |
+| One hero prop | 0.3–0.6 MB | 2.5–2.8 MB | 0.84–0.99 MB (ceiling 1.0 MB) |
 
 ### Shared atlases
 
@@ -170,9 +165,9 @@ Within them, a space's assets are budgeted as follows (gzipped bytes on the wire
 breaks its ceiling, when all models and textures together pass 30 MB or 512 MB of texture memory (an upper bound for any
 one space), when a model is not meshopt-compressed, or when a texture is not WebP or KTX2, has an edge over its limit
 (`MAX_EDGE` in `game/tools/textures.ts`) or an edge that is not a multiple of 4. `make test/assets` prints the table:
-today 11.5 MB, 205.5 MB of texture memory, about 51 MB as KTX2.
+today 15.68 MB on disk, 36.70 MB of texture memory across all shipped models and textures.
 
-Today the prologue's spaces load the cast (8.2 MB) and no art assets besides; the storefront, crate and jerrycan
+Today the prologue's spaces load the cast (10.44 MB) and no art assets besides; the storefront, crate and jerrycan
 are in the viewer only.
 
 ## Where source files live
@@ -229,8 +224,8 @@ rigged model whose face and clothes read clearly at gameplay distance, in about 
 4. **Process.** `make generate/characters` runs `game/tools/characters.ts`, which reads `game/assets/characters.json`
    and writes `game/public/characters/`:
    - downloads each source once into `game/.cache/characters/` (ignored by git);
-   - characters: drops the emissive map and the bind-pose clip, resizes base color to 2048 px and the other maps to
-     1024 px as WebP, compresses geometry with meshopt;
+   - characters: drops the emissive map and the bind-pose clip, resizes base color to 2048 px (ETC1S) and the normal
+     and metal-roughness maps to 512 px (UASTC+zstd) as KTX2 with mipmaps, compresses geometry with meshopt;
    - clips: drops the mesh, keeps rotations plus the `Hips` translation (other bones' translations encode the
      source's bone lengths and would stretch everyone to Curly's proportions), pins root motion in place for clips
      that walk forward, then retargets to each character (below).
@@ -274,9 +269,9 @@ About 25 characters share one skeleton and one clip library:
 
 | | Raw | Processed |
 | --- | --- | --- |
-| One character | 13.8 MB | 1.4–1.9 MB |
-| Nine clips, one character | 9 × 13.8 MB | about 650 KB |
-| Whole cast (4 characters × 9 clips) | | about 11 MB on disk |
+| One character | 13.8 MB | 2.0–2.3 MB |
+| Nine clips, one character | 9 × 13.8 MB | about 450 KB |
+| Whole cast (5 characters × 10 clips) | | about 13 MB on disk |
 
 Cost on the Higgsfield Starter plan (about 270 credits a month): reference image 0.25, character 35, clip 8.
 The core cast and the first nine clips cost about 215 credits.
@@ -284,8 +279,8 @@ The core cast and the first nine clips cost about 215 credits.
 ### Known limits
 
 - One texture set per character at 2k base color. Close-up dialogue gets a sharper head set later (#40).
-- Textures are WebP, which shrinks the download but not GPU memory. KTX2 is built but not
-  switched on (above).
+- Normal and metal-roughness maps are 512 px UASTC+zstd to keep characters under the 2.5 MB ceiling while cutting
+  GPU texture memory by >80%.
 - No mesh LODs yet (#40). No props in hands yet: drinking clips need a glass on the hand bone.
 - `heightMeters` in the manifest is the model's rest height (the mesh bounds in bind pose: Wade 1.82 m). In the
   idle a figure stands about 5 cm shorter than that (the idle bends the knees and drops the hips about 6 cm), so
@@ -321,6 +316,5 @@ in [`assets.md`](assets.md).
 
 ## Follow-ups
 
-- Settle the KTX2 sizes ([KTX2](#ktx2)), commit the Basis transcoder, then regenerate every texture as KTX2.
 - Place the storefront, props and dressing in the real spaces, which also moves the smoke-test baselines.
 - Dressing props, on shared atlases.

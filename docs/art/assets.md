@@ -12,15 +12,15 @@ attribution required; credited here anyway. Rebuilt by `make generate/assets` in
 
 | Id | Asset | Author | License | Source | Changes |
 | --- | --- | --- | --- | --- | --- |
-| `crate` | [Wooden Crate 02](https://polyhaven.com/a/wooden_crate_02) | James Ray Cock (modeling), Jurita Burger (graphic design) | CC0-1.0 | glTF, 1k | WebP textures, meshopt |
-| `jerrycan` | [Metal Jerrycan](https://polyhaven.com/a/metal_jerrycan) | Sean Buckley | CC0-1.0 | glTF, 1k | WebP textures, meshopt |
+| `crate` | [Wooden Crate 02](https://polyhaven.com/a/wooden_crate_02) | James Ray Cock (modeling), Jurita Burger (graphic design) | CC0-1.0 | glTF, 1k | KTX2 textures (1k ETC1S color, 512 px UASTC normal/ARM), meshopt |
+| `jerrycan` | [Metal Jerrycan](https://polyhaven.com/a/metal_jerrycan) | Sean Buckley | CC0-1.0 | glTF, 1k | KTX2 textures (1k ETC1S color, 512 px UASTC normal/ARM), meshopt |
 
 ## Materials (CC0)
 
 | Id | Asset | Author | License | Source | Used by |
 | --- | --- | --- | --- | --- | --- |
-| `siding` | [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) | Dimitrios Savva | CC0-1.0 | diffuse, GL normal, ARM jpg, 1k | `storefront`, `powerPole`, at 512 px WebP |
-| `brick` | [Red Brick 03](https://polyhaven.com/a/red_brick_03) | Poly Haven | CC0-1.0 | diffuse, GL normal, ARM jpg, 1k | `brickBlock`, at 512 px WebP |
+| `siding` | [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) | Dimitrios Savva | CC0-1.0 | diffuse, GL normal, ARM jpg, 1k | `storefront`, `powerPole`, at 512 px KTX2 |
+| `brick` | [Red Brick 03](https://polyhaven.com/a/red_brick_03) | Poly Haven | CC0-1.0 | diffuse, GL normal, ARM jpg, 1k | `brickBlock`, at 512 px KTX2 |
 
 ## Procedural (ours)
 

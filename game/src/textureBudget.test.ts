@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseBudgets } from '../smoke/budget.ts'
 import type { Asset, Image, Limits } from '../tools/textureBudget.ts'
-import { MB, ktx2Memory, memory, problems, readAsset, readLimits, readShipped, totalMemory } from '../tools/textureBudget.ts'
+import { MB, memory, problems, readAsset, readLimits, readShipped, rgbaMemory, totalMemory } from '../tools/textureBudget.ts'
 import { MAX_EDGE, TRANSCODER } from '../tools/textures.ts'
 import { bodies, coreCastIds } from './cast.ts'
 import { spaces } from './levels.ts'
@@ -36,8 +36,13 @@ test('every shipped model and texture is within budget and compressed', () => {
   assert.deepEqual(problems(shipped, limits, buildings, spaceCastSets), [])
 })
 
-test('as KTX2 the shipped textures would take at least 60% less memory', () => {
-  assert.ok(ktx2Memory(shipped.assets) <= 0.4 * totalMemory(shipped.assets))
+test('shipped model textures are KTX2 and cut GPU memory by at least 60% against RGBA8', () => {
+  const glbs = shipped.assets.filter((a) => a.path.endsWith('.glb'))
+  const images = glbs.flatMap((a) => a.images)
+  assert.ok(images.length > 0, 'found no model textures under game/public')
+  assert.ok(images.every((i) => i.mime === 'image/ktx2'), 'expected every shipped model texture to be KTX2')
+  assert.ok(totalMemory(glbs) <= 0.4 * rgbaMemory(glbs))
+  assert.ok(totalMemory(shipped.assets) <= 0.4 * rgbaMemory(shipped.assets))
 })
 
 const image = (over: Partial<Image> = {}): Image => ({ slots: ['baseColorTexture'], mime: 'image/webp', width: 1024, height: 1024, ...over })
@@ -61,11 +66,16 @@ test('each rule reports the file that breaks it', () => {
   assert.match(check(prop({ images: [image({ height: 1022 })] })), /multiples of 4/)
 })
 
-test('a character gets 2k albedo only; an atlas gets 2k for every map', () => {
-  const at = (path: string, slot: string): string => check(prop({ path, images: [image({ slots: [slot], width: MAX_EDGE.atlas, height: MAX_EDGE.atlas })] }))
-  assert.equal(at('characters/owen.glb', 'baseColorTexture'), '')
-  assert.match(at('characters/owen.glb', 'normalTexture'), /over the 1024 px limit/)
-  assert.equal(at('props/atlas-dressing.glb', 'normalTexture'), '')
+test('color maps stay at full resolution while data maps cap at 512 px; an atlas gets 2k for every map', () => {
+  const at = (path: string, slot: string, size: number): string =>
+    check(prop({ path, images: [image({ slots: [slot], width: size, height: size })] }))
+  assert.equal(at('characters/owen.glb', 'baseColorTexture', MAX_EDGE.characterColor), '')
+  assert.match(at('characters/owen.glb', 'normalTexture', 1024), /over the 512 px limit/)
+  assert.equal(at('characters/owen.glb', 'normalTexture', MAX_EDGE.characterData), '')
+  assert.equal(at('props/crate.glb', 'baseColorTexture', MAX_EDGE.propColor), '')
+  assert.match(at('props/crate.glb', 'normalTexture', 1024), /over the 512 px limit/)
+  assert.equal(at('props/crate.glb', 'normalTexture', MAX_EDGE.propData), '')
+  assert.equal(at('props/atlas-dressing.glb', 'normalTexture', MAX_EDGE.atlas), '')
 })
 
 test('KTX2 must bring its transcoder, its mipmaps, and UASTC for data maps', () => {
@@ -74,7 +84,7 @@ test('KTX2 must bring its transcoder, its mipmaps, and UASTC for data maps', () 
   assert.equal(check(ktx2({}), files), '')
   assert.match(check(ktx2({})), /without the transcoder file basis\/basis\.wasm\.js/)
   assert.match(check(ktx2({ levels: 1 }), files), /without mipmaps/)
-  assert.match(check(ktx2({ slots: ['normalTexture'], uastc: false }), files), /UASTC, not ETC1S/)
+  assert.match(check(ktx2({ slots: ['normalTexture'], width: 512, height: 512, uastc: false }), files), /UASTC, not ETC1S/)
   assert.equal(check(ktx2({ uastc: false }), files), '')
 })
 
@@ -90,12 +100,16 @@ test('per-space cast sets bound lazy-loaded characters per space without exempti
     path: `characters/${id}.glb`,
     bytes: 2 * MB,
     meshopt: true,
-    images: [image({ width: 2048, height: 2048 }), image({ slots: ['normalTexture'] }), image({ slots: ['metallicRoughnessTexture'] })],
+    images: [
+      image({ width: 2048, height: 2048 }),
+      image({ slots: ['normalTexture'], width: 512, height: 512 }),
+      image({ slots: ['metallicRoughnessTexture'], width: 512, height: 512 }),
+    ],
   })
-  const roster = Array.from({ length: 16 }, (_, i) => `c${i}`)
+  const roster = Array.from({ length: 22 }, (_, i) => `c${i}`)
   const assets = roster.map(char)
   assert.match(problems({ assets, files: [] }, limits, buildings).join('\n'), /of texture memory is over 512 MB/)
-  const split = [new Set(roster.slice(0, 8)), new Set(roster.slice(8))]
+  const split = [new Set(roster.slice(0, 11)), new Set(roster.slice(11))]
   assert.deepEqual(problems({ assets, files: [] }, limits, buildings, split), [])
   const crowded = [new Set(roster)]
   assert.match(problems({ assets, files: [] }, limits, buildings, crowded).join('\n'), /of texture memory is over 512 MB/)

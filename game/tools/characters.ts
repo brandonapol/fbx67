@@ -88,7 +88,7 @@ const character = async (id: string, c: Character): Promise<string> => {
   const doc = cleanNeckWeights(dropEmissive(await io.read(raw)))
   doc.getRoot().listAnimations().forEach((a) => a.dispose())
   await doc.transform(
-    textureCompress({ encoder: sharp, targetFormat: stillFormat(format), resize: [MAX_EDGE.character, MAX_EDGE.character], slots: /^(?!baseColor)/ }),
+    textureCompress({ encoder: sharp, targetFormat: stillFormat(format), resize: [MAX_EDGE.characterData, MAX_EDGE.characterData], slots: /^(?!baseColor)/ }),
     textureCompress({ encoder: sharp, targetFormat: stillFormat(format), resize: [MAX_EDGE.characterColor, MAX_EDGE.characterColor], slots: /^baseColor/ }),
     prune(),
     dedup(),
