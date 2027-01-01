@@ -216,15 +216,50 @@ test("Owen's cot stays bare of dressing, so the tarp is the only thing on it", (
   assert.deepEqual(onCot, [])
 })
 
-test('every texture referenced by the help tent exists under game/public/', () => {
+const luma = (hex: string): number => {
+  const n = parseInt(hex.slice(1), 16)
+  return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
+}
+
+test('every texture referenced by the help tent exists under game/public/ and PBR roughness and luma floors hold', () => {
   const all = [...tent.props, ...Object.values(dressing).flat()]
   const textured = all.filter((p) => p.texture !== undefined)
-  assert.ok(textured.length >= 7, `expected canvas walls, flap, plank floor, and duckboards to be textured; got ${textured.length}`)
+  assert.ok(textured.length >= 20, `expected canvas shell, cots, crates, plank floor, ridge timber, and duckboards to be textured; got ${textured.length}`)
   const paths = new Set(textured.map((p) => p.texture))
-  assert.ok(paths.has('textures/help-tent-canvas-albedo.webp'), 'canvas texture is wired')
-  assert.ok(paths.has('textures/wood-floor-albedo.webp'), 'wood floor texture is wired')
+  for (const expected of [
+    'textures/help-tent-canvas-albedo.webp',
+    'textures/wood-floor-albedo.webp',
+    'textures/plank-siding-albedo.webp',
+  ]) {
+    assert.ok(paths.has(expected), `expected ${expected} to be wired in hospital.ts`)
+  }
   for (const p of textured) {
     const file = new URL(`../public/${p.texture}`, import.meta.url)
     assert.ok(existsSync(file), `missing texture ${p.texture}`)
+  }
+  for (const p of all) {
+    if (p.roughness !== undefined) assert.ok(p.roughness >= 0.35, `roughness floor violated (${p.roughness}) at ${p.box.x}, ${p.box.z}`)
+    if (p.rough !== undefined) assert.ok(p.rough >= 0.35, `rough floor violated (${p.rough}) at ${p.box.x}, ${p.box.z}`)
+    assert.ok(luma(p.color) >= 16, `Rec.709 luma floor violated (${p.color}) at ${p.box.x}, ${p.box.z}`)
+  }
+})
+
+test('help tent art pass (#469): ridge poles, eaves framing, medicine table dressing, and warm/cool practical lights are present without blocking paths', () => {
+  // Timber ridge pole and central uprights.
+  assert.ok(tent.props.some((p) => (p.y ?? 0) >= 3.0 && p.box.w >= 10), 'ridge pole spans the tent')
+  assert.ok(tent.props.filter((p) => p.shape === 'cylinder' && p.h >= 2.5 && p.box.w <= 0.14).length >= 10, 'central uprights and perimeter eaves posts are present')
+  // Hanging 2700 K warm bare-bulb drop lamps + cool overcast flap daylight fill.
+  const practicals = tent.props.filter((p) => p.light !== undefined)
+  assert.ok(practicals.length >= 6, `expected drop lamps, upright lanterns, and cool flap fill; got ${practicals.length}`)
+  assert.ok(practicals.some((p) => p.light!.color === '#ffb877' && (p.y ?? 0) >= 2.0), 'hanging 2700 K warm bare-bulb drop lamps are wired')
+  assert.ok(practicals.some((p) => p.light!.color === '#b8ccdc'), 'cool overcast daylight fill at the open flap is wired')
+  // Medicine table dressing: enamel washbasin, glass amber/clear bottles, folded towels, clipboard, and table lamp.
+  assert.ok(pieces.joansTable.length >= 15, `expected full medicine table dressing (basin, bottles, towels, clipboard, lamp); got ${pieces.joansTable.length}`)
+  assert.ok(pieces.joansTable.some((p) => p.shape === 'cylinder' && p.box.w >= 0.38), 'enamel washbasin on Joan\'s table')
+  assert.ok(pieces.joansTable.filter((p) => p.shape === 'cylinder' && p.box.w <= 0.08 && (p.y ?? 0) >= 0.78).length >= 4, 'amber and clear glass medicine bottles on Joan\'s table')
+  assert.ok(pieces.joansTable.some((p) => p.light !== undefined), 'practical table lamp on Joan\'s table')
+  // Every practical light prop is non-solid.
+  for (const l of [...practicals, ...pieces.joansTable.filter((p) => p.light !== undefined)]) {
+    assert.equal(l.solid, undefined, 'practical light fixtures are non-solid')
   }
 })

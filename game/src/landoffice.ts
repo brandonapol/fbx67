@@ -52,6 +52,7 @@ export const wall = (x: number, z: number, w: number, d: number, color: string):
   color,
   solid: true,
   occludes: true,
+  roughness: 0.88,
 })
 
 export const plaster = '#a49c88'
@@ -65,7 +66,13 @@ const RAIL_X = STAIR_X - 0.56
 const RAIL_UP = 0.9
 const RAIL_THICK = 0.06
 const railTop = (z: number): number => RAIL_UP + RISE * ((z - STAIR_FOOT_Z) / TREAD + 0.5)
-const railPost = (z: number, base: number, w: number): Prop => ({ box: { x: RAIL_X, z, w, d: w }, y: base, h: railTop(z) - base, color: '#3e2f20' })
+const railPost = (z: number, base: number, w: number): Prop => ({
+  box: { x: RAIL_X, z, w, d: w },
+  y: base,
+  h: railTop(z) - base,
+  color: '#3e2f20',
+  roughness: 0.68,
+})
 const RAIL_FOOT = STAIR_FOOT_Z + 0.05
 const RAIL_HEAD = STAIR_FOOT_Z + TREAD * STEPS + 0.05
 
@@ -81,6 +88,7 @@ export const handrail: Prop = {
   y: railTop((RAIL_FOOT + RAIL_HEAD) / 2) - RAIL_THICK / 2,
   pitch: Math.atan2(RISE, TREAD),
   color: '#3e2f20',
+  roughness: 0.62,
 }
 
 export const stairs: readonly Prop[] = [
@@ -93,42 +101,73 @@ export const stairs: readonly Prop[] = [
     solid: true,
     texture: 'textures/wood-floor-albedo.webp',
     tile: [1, 1],
+    roughness: 0.72,
   })),
   // The dry floor the stair comes up to.
-  { box: { x: STAIR_X - 0.4, z: STAIR_FOOT_Z + TREAD * STEPS + 0.7, w: 2.6, d: 1.4 }, h: 0.15, y: RISE * STEPS, color: '#b8a48a', texture: 'textures/wood-floor-albedo.webp', tile: [2, 1] },
+  {
+    box: { x: STAIR_X - 0.4, z: STAIR_FOOT_Z + TREAD * STEPS + 0.7, w: 2.6, d: 1.4 },
+    h: 0.15,
+    y: RISE * STEPS,
+    color: '#b8a48a',
+    texture: 'textures/wood-floor-albedo.webp',
+    tile: [2, 1],
+    roughness: 0.72,
+  },
 ]
 
 const stair: readonly Prop[] = [
   ...stairs,
   // Ledgers already carried up, stacked on the treads where she sets them down.
-  { box: { x: STAIR_X + 0.3, z: STAIR_FOOT_Z + TREAD * 3.5, w: 0.4, d: 0.32 }, h: 0.14, y: RISE * 4, color: ledger },
-  { box: { x: STAIR_X + 0.3, z: STAIR_FOOT_Z + TREAD * 6.5, w: 0.4, d: 0.32 }, h: 0.2, y: RISE * 7, color: ledger },
+  { box: { x: STAIR_X + 0.3, z: STAIR_FOOT_Z + TREAD * 3.5, w: 0.4, d: 0.32 }, h: 0.14, y: RISE * 4, color: ledger, roughness: 0.62 },
+  { box: { x: STAIR_X + 0.3, z: STAIR_FOOT_Z + TREAD * 6.5, w: 0.4, d: 0.32 }, h: 0.2, y: RISE * 7, color: ledger, roughness: 0.62 },
 ]
 
 const pile: readonly Prop[] = [
-  { box: { x: PILE_AT.x, z: PILE_AT.z, w: 1.0, d: 0.8 }, h: 0.5, color: '#4e3426', solid: true },
-  { box: { x: PILE_AT.x + 0.1, z: PILE_AT.z - 0.05, w: 0.5, d: 0.36 }, h: 0.18, y: 0.5, color: ledger },
-  { box: { x: PILE_AT.x - 0.2, z: PILE_AT.z + 0.15, w: 0.45, d: 0.34 }, h: 0.12, y: 0.68, color: '#6a4632' },
+  { box: { x: PILE_AT.x, z: PILE_AT.z, w: 1.0, d: 0.8 }, h: 0.5, color: '#4e3426', solid: true, roughness: 0.58 },
+  { box: { x: PILE_AT.x + 0.1, z: PILE_AT.z - 0.05, w: 0.5, d: 0.36 }, h: 0.18, y: 0.5, color: ledger, roughness: 0.56 },
+  { box: { x: PILE_AT.x - 0.2, z: PILE_AT.z + 0.15, w: 0.45, d: 0.34 }, h: 0.12, y: 0.68, color: '#6a4632', roughness: 0.58 },
+  { box: { x: PILE_AT.x + 0.12, z: PILE_AT.z + 0.12, w: 0.42, d: 0.3 }, h: 0.08, y: 0.68, color: '#b7ae94', roughness: 0.72 },
 ]
 
 // The dressing, piece by piece, named the way #174 asks for the room: wet ledgers, a 1967 government office after the
 // water. The public side in front of the counter took the river through the door: the sandbags that did not hold, the
 // waiting bench and its chairs, papers floating. Behind the counter the clerks' side: desks, the plat table, the file
 // cabinets and the safe, the wet records hung up to dry and the ledgers still on the upper shelves, above the water.
-// Gray-box primitives only (docs/art/assets.md); nothing carries lettering. The big furniture is solid; everything
-// stands off every way Wade walks, to the pile, to Lucy at the stair and out the door (landoffice.test.ts holds it to
-// that).
+// Grounded 1967 PBR materials and period dressing (#469); nothing carries lettering, real trademarks, or agency seals.
+// The big furniture is solid; everything stands off every way Wade walks, to the pile, to Lucy at the stair and out
+// the door (landoffice.test.ts holds it to that).
 
-export const on = (x: number, z: number, w: number, d: number, y: number, h: number, color: string, shape?: 'cylinder'): Prop => ({
+export const on = (
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  y: number,
+  h: number,
+  color: string,
+  shape?: 'cylinder',
+  roughness = 0.8,
+  metalness?: number,
+): Prop => ({
   box: { x, z, w, d },
   h,
   y,
   color,
   ...(shape ? { shape } : {}),
+  roughness,
+  ...(metalness !== undefined ? { metalness } : {}),
 })
-export const can = (x: number, z: number, r: number, h: number, color: string, y = 0): Prop => on(x, z, r, r, y, h, color, 'cylinder')
+export const can = (x: number, z: number, r: number, h: number, color: string, y = 0, roughness = 0.72, metalness?: number): Prop =>
+  on(x, z, r, r, y, h, color, 'cylinder', roughness, metalness)
 export const solid = (p: Prop): Prop => ({ ...p, solid: true })
-export const flat = (x: number, z: number, w: number, d: number, color: string, y = 0): Prop => ({ box: { x, z, w, d }, h: 0.01, y, color, flat: true })
+export const flat = (x: number, z: number, w: number, d: number, color: string, y = 0, roughness = 0.78): Prop => ({
+  box: { x, z, w, d },
+  h: 0.01,
+  y,
+  color,
+  flat: true,
+  roughness,
+})
 
 export const COUNTER_TOP = 1.05
 export const DESK_TOP = 0.76
@@ -230,77 +269,127 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     { ...flat(WEST + 0.01, 0, 0.02, D - 0.32, '#a8a294', 0), h: 0.62, texture: 'textures/flood-concrete-albedo.webp', tile: [5, 1] },
     { ...flat(EAST - 0.01, 0, 0.02, D - 0.32, '#a8a294', 0), h: 0.62, texture: 'textures/flood-concrete-albedo.webp', tile: [5, 1] },
   ],
+  // Wainscot wood paneling above the flood-silt foundation trim along all four walls, with an oak chair-rail cap.
+  wainscoting: [
+    // North wall wainscoting (split around the front doorway).
+    { ...on(-3.22, NORTH + 0.02, 5.1, 0.04, 0.62, 0.58, '#8a7458', undefined, 0.74), texture: 'textures/plank-siding-albedo.webp', tile: [3, 1] },
+    { ...on(3.22, NORTH + 0.02, 5.1, 0.04, 0.62, 0.58, '#8a7458', undefined, 0.74), texture: 'textures/plank-siding-albedo.webp', tile: [3, 1] },
+    on(-3.22, NORTH + 0.03, 5.1, 0.05, 1.18, 0.05, oak, undefined, 0.66),
+    on(3.22, NORTH + 0.03, 5.1, 0.05, 1.18, 0.05, oak, undefined, 0.66),
+    // South wall wainscoting and chair rail.
+    { ...on(0, SOUTH - 0.02, 11.6, 0.04, 0.62, 0.58, '#8a7458', undefined, 0.74), texture: 'textures/plank-siding-albedo.webp', tile: [6, 1] },
+    on(0, SOUTH - 0.03, 11.6, 0.05, 1.18, 0.05, oak, undefined, 0.66),
+    // West and east wall wainscoting and chair rails.
+    { ...on(WEST + 0.02, 0, 0.04, 9.6, 0.62, 0.58, '#8a7458', undefined, 0.74), texture: 'textures/plank-siding-albedo.webp', tile: [5, 1] },
+    on(WEST + 0.03, 0, 0.05, 9.6, 1.18, 0.05, oak, undefined, 0.66),
+    { ...on(EAST - 0.02, 0, 0.04, 9.6, 0.62, 0.58, '#8a7458', undefined, 0.74), texture: 'textures/plank-siding-albedo.webp', tile: [5, 1] },
+    on(EAST - 0.03, 0, 0.05, 9.6, 1.18, 0.05, oak, undefined, 0.66),
+  ],
+  // Wooden counter railing along the public counter, leaving the east clerk window open, plus a satin oak top lip and brass kickplate.
+  counterRail: [
+    { ...on(-2.1, 0.6, 7.26, 0.76, COUNTER_TOP - 0.04, 0.05, '#725638', undefined, 0.62), texture: 'textures/wood-floor-albedo.webp', tile: [4, 1] },
+    on(-2.1, 0.24, 7.1, 0.02, 0.02, 0.14, brass, undefined, 0.42, 0.68),
+    ...[-5.5, -4.5, -3.5, -2.5, -1.5, -0.5, 1.35].map((x) => on(x, 0.3, 0.05, 0.05, COUNTER_TOP, 0.22, '#4a3624', undefined, 0.66)),
+    on(-3.0, 0.3, 5.1, 0.06, COUNTER_TOP + 0.2, 0.05, '#4a3624', undefined, 0.62),
+  ],
   // The public counter: ledgers opened to dry, the wire trays, the stamp rack, the bell, a kerosene lamp, the power off.
   counter: [
-    ...[-5.0, -4.3, -3.6, -2.9].map((x, i) => on(x, 0.6, 0.5, 0.36, COUNTER_TOP, 0.03 + (i % 2) * 0.02, i % 2 ? wetPaper : paper)),
-    ...[-5.0, -4.3, -3.6, -2.9].map((x, i) => on(x, 0.6, 0.06, 0.38, COUNTER_TOP, 0.05, leather[i % leather.length])),
-    on(-1.9, 0.55, 0.36, 0.28, COUNTER_TOP, 0.1, steel),
-    on(-1.9, 0.55, 0.3, 0.22, COUNTER_TOP + 0.03, 0.06, paper),
-    on(-1.3, 0.55, 0.36, 0.28, COUNTER_TOP, 0.12, steel),
-    on(-0.6, 0.75, 0.26, 0.14, COUNTER_TOP, 0.18, '#3e2f20'),
-    can(0.2, 0.5, 0.1, 0.06, brass, COUNTER_TOP),
-    { ...can(1.1, 0.6, 0.16, 0.3, '#ffc27a', COUNTER_TOP), glow: true, light: { color: '#ffb877', intensity: 1.1, range: 4.5 } },
-    on(0.5, 0.65, 0.42, 0.3, COUNTER_TOP, 0.2, cardboard),
+    ...[-5.0, -4.3, -3.6, -2.9].map((x, i) => on(x, 0.6, 0.5, 0.36, COUNTER_TOP, 0.03 + (i % 2) * 0.02, i % 2 ? wetPaper : paper, undefined, 0.82)),
+    ...[-5.0, -4.3, -3.6, -2.9].map((x, i) => on(x, 0.6, 0.06, 0.38, COUNTER_TOP, 0.05, leather[i % leather.length], undefined, 0.64)),
+    on(-1.9, 0.55, 0.36, 0.28, COUNTER_TOP, 0.1, steel, undefined, 0.48, 0.5),
+    on(-1.9, 0.55, 0.3, 0.22, COUNTER_TOP + 0.03, 0.06, paper, undefined, 0.86),
+    on(-1.3, 0.55, 0.36, 0.28, COUNTER_TOP, 0.12, steel, undefined, 0.48, 0.5),
+    on(-0.6, 0.75, 0.26, 0.14, COUNTER_TOP, 0.18, '#3e2f20', undefined, 0.68),
+    can(0.2, 0.5, 0.1, 0.06, brass, COUNTER_TOP, 0.4, 0.72),
+    { ...can(1.1, 0.6, 0.16, 0.3, '#ffc27a', COUNTER_TOP, 0.36), glow: true, light: { color: '#ffb877', intensity: 1.1, range: 4.5 } },
+    on(0.5, 0.65, 0.42, 0.3, COUNTER_TOP, 0.2, cardboard, undefined, 0.88),
   ],
-  // The ledgers still on the upper shelves, above the water, and the empty lower shelves streaked with silt.
-  shelfLedgers: SHELF_ROWS.flatMap((y, row) =>
-    RUNS.filter((_, i) => (i + row) % 3 !== 0).map(([z, len], i) => on(SHELF_FACE, z, 0.2, len, y, 0.34, leather[(i + row) % leather.length])),
-  ),
-  silt: [{ ...flat(SHELF_FACE + 0.02, 1.5, 0.02, 5.2, '#8a8272', 0.5), h: 0.2, texture: 'textures/flood-concrete-albedo.webp', tile: [3, 1] }],
-  // The clerk's desk behind the counter: the chair, the typewriter, the telephone, the blotter, the trays, and a desk lamp.
+  // The bound county ledgers packed on the upper shelves above the water, with timber shelf planks and brass spine bands.
+  shelfLedgers: [
+    ...[0.52, 0.98, 1.43, 1.88, 2.34].map((y): Prop => ({
+      ...on(-5.5, 1.5, 0.46, 5.3, y, 0.04, '#6a5238', undefined, 0.74),
+      texture: 'textures/wood-floor-albedo.webp',
+      tile: [1, 3],
+    })),
+    ...SHELF_ROWS.flatMap((y, row) =>
+      RUNS.filter((_, i) => (i + row) % 3 !== 0).flatMap(([z, len], i) => [
+        on(SHELF_FACE, z, 0.22, len, y, 0.34, leather[(i + row) % leather.length], undefined, 0.76),
+        on(SHELF_FACE + 0.11, z, 0.02, len - 0.04, y + 0.24, 0.03, brass, undefined, 0.45, 0.55),
+      ]),
+    ),
+  ],
+  silt: [{ ...flat(SHELF_FACE + 0.02, 1.5, 0.02, 5.2, '#8a8272', 0.5, 0.84), h: 0.2, texture: 'textures/flood-concrete-albedo.webp', tile: [3, 1] }],
+  // The clerk's desk behind the counter: chair, typewriter, telephone, blotter, wet ledger stack, and brass banker's lamp.
   clerkDesk: [
     ...chair(-2.5, 3.5, 1),
-    on(-2.5, 2.7, 0.45, 0.35, DESK_TOP, 0.18, '#3a3c38'),
-    on(-3.0, 2.85, 0.22, 0.2, DESK_TOP, 0.1, '#1e1e1c'),
-    on(-2.0, 2.65, 0.32, 0.26, DESK_TOP, 0.08, steel),
-    on(-2.0, 3.0, 0.32, 0.26, DESK_TOP, 0.12, '#5b3a2a'),
-    flat(-2.5, 3.0, 0.6, 0.4, '#3d4a3a', DESK_TOP + 0.005),
-    can(-3.6, 3.3, 0.28, 0.32, steel),
-    can(-3.05, 2.55, 0.14, 0.04, brass, DESK_TOP),
-    can(-3.05, 2.55, 0.03, 0.32, brass, DESK_TOP + 0.04),
-    on(-3.05, 2.55, 0.22, 0.14, DESK_TOP + 0.34, 0.09, '#4a644e'),
-    { ...can(-3.05, 2.55, 0.1, 0.08, '#ffb877', DESK_TOP + 0.27), glow: true, light: { color: '#ffb877', intensity: 1.2, range: 4.5 } },
+    on(-2.5, 2.7, 0.45, 0.35, DESK_TOP, 0.18, '#3a3c38', undefined, 0.48, 0.45),
+    on(-3.0, 2.85, 0.22, 0.2, DESK_TOP, 0.1, '#262624', undefined, 0.44, 0.15),
+    on(-2.0, 2.65, 0.32, 0.26, DESK_TOP, 0.08, steel, undefined, 0.48, 0.5),
+    on(-2.0, 3.0, 0.32, 0.26, DESK_TOP, 0.12, '#5b3a2a', undefined, 0.58),
+    flat(-2.5, 3.0, 0.6, 0.4, '#3d4a3a', DESK_TOP + 0.005, 0.86),
+    can(-3.6, 3.3, 0.28, 0.32, steel, 0, 0.48, 0.55),
+    can(-3.05, 2.55, 0.14, 0.04, brass, DESK_TOP, 0.38, 0.72),
+    can(-3.05, 2.55, 0.03, 0.32, brass, DESK_TOP + 0.04, 0.38, 0.72),
+    on(-3.05, 2.55, 0.24, 0.15, DESK_TOP + 0.34, 0.09, '#3c6248', undefined, 0.38),
+    { ...can(-3.05, 2.55, 0.1, 0.08, '#ffb877', DESK_TOP + 0.27, 0.35), glow: true, light: { color: '#ffb877', intensity: 1.2, range: 4.5 } },
   ],
   // The second desk, toward the counter gap, and its chair.
   secondDesk: [
-    solid(on(-0.2, 2.0, 1.5, 0.75, 0, DESK_TOP, '#4e3826')),
+    { ...solid(on(-0.2, 2.0, 1.5, 0.75, 0, DESK_TOP, '#624a34', undefined, 0.72)), texture: 'textures/wood-floor-albedo.webp', tile: [2, 1] },
     ...chair(-0.2, 2.75, 1),
-    on(-0.6, 1.95, 0.34, 0.28, DESK_TOP, 0.14, '#4a3324'),
-    on(-0.6, 1.95, 0.34, 0.28, DESK_TOP + 0.14, 0.1, '#5a2e26'),
-    on(0.2, 1.9, 0.3, 0.24, DESK_TOP, 0.06, paper),
-    on(0.3, 2.2, 0.18, 0.18, DESK_TOP, 0.3, '#3a3a36'),
-    can(-0.2, 2.25, 0.16, 0.12, '#6e6a5e', DESK_TOP),
+    on(-0.6, 1.95, 0.34, 0.28, DESK_TOP, 0.14, '#4a3324', undefined, 0.6),
+    on(-0.6, 1.95, 0.34, 0.28, DESK_TOP + 0.14, 0.1, '#5a2e26', undefined, 0.62),
+    on(0.2, 1.9, 0.3, 0.24, DESK_TOP, 0.06, paper, undefined, 0.86),
+    on(0.3, 2.2, 0.18, 0.18, DESK_TOP, 0.3, '#3a3a36', undefined, 0.5, 0.45),
+    can(-0.2, 2.25, 0.16, 0.12, '#6e6a5e', DESK_TOP, 0.48, 0.4),
   ],
-  // The plat table under the window light from the counter gap, a sheet spread on it, its stool, and a drafting lamp.
+  // The wide wooden drafting/plat table under the window light, with the township plat pinned flat, brass weights, T-square, stool, and drafting lamp.
   platTable: [
-    solid(on(2.6, 2.4, 1.4, 1.0, 0, 0.95, '#6b5a42')),
-    { ...on(2.6, 2.4, 1.1, 0.8, 0.95, 0.02, '#f0ebe0'), texture: 'textures/land-office-plat.webp' },
-    on(2.3, 2.2, 0.5, 0.04, 0.96, 0.02, '#8a7e66'),
-    can(2.6, 3.25, 0.36, 0.65, '#3e2f20'),
-    can(3.1, 2.05, 0.14, 0.04, '#3a3a36', 0.95),
-    can(3.1, 2.05, 0.03, 0.38, '#5a5a54', 0.99),
-    on(3.02, 2.1, 0.22, 0.14, 1.35, 0.09, '#4a644e'),
-    { ...can(3.02, 2.1, 0.1, 0.08, '#ffb877', 1.28), glow: true, light: { color: '#ffb877', intensity: 1.2, range: 4.5 } },
+    { ...solid(on(2.6, 2.4, 1.4, 1.0, 0, 0.95, '#7c664a', undefined, 0.7)), texture: 'textures/wood-floor-albedo.webp', tile: [2, 2] },
+    { ...on(2.6, 2.4, 1.1, 0.8, 0.95, 0.02, '#f0ebe0', undefined, 0.85), texture: 'textures/land-office-plat.webp' },
+    ...[
+      [2.12, 2.06],
+      [3.08, 2.06],
+      [2.12, 2.74],
+      [3.08, 2.74],
+    ].map(([x, z]) => can(x, z, 0.05, 0.025, brass, 0.97, 0.42, 0.68)),
+    on(2.3, 2.2, 0.5, 0.04, 0.97, 0.02, '#8a7e66', undefined, 0.68),
+    can(2.6, 3.25, 0.36, 0.65, '#3e2f20', 0, 0.68),
+    can(3.1, 2.05, 0.14, 0.04, brass, 0.95, 0.4, 0.7),
+    can(3.1, 2.05, 0.03, 0.38, brass, 0.99, 0.4, 0.7),
+    on(3.02, 2.1, 0.24, 0.15, 1.35, 0.09, '#3c6248', undefined, 0.38),
+    { ...can(3.02, 2.1, 0.1, 0.08, '#ffb877', 1.28, 0.35), glow: true, light: { color: '#ffb877', intensity: 1.2, range: 4.5 } },
   ],
-  // The file cabinets along the south wall, their bottom drawers pulled to drain, boxes of records on top.
+  // Heavy olive/steel filing cabinets along the south wall with brass label holders & drawer pulls, bottom drawers pulled to drain, and archive boxes on top.
   cabinets: [
-    ...CABINETS.map((x) => solid(on(x, SOUTH - 0.33, 0.7, 0.65, 0, 1.32, steel))),
-    ...CABINETS.map((x) => on(x, SOUTH - 0.85, 0.6, 0.4, 0.1, 0.28, '#5e605a')),
-    ...CABINETS.map((x, i) => on(x, SOUTH - 0.33, 0.55, 0.42, 1.32, 0.28 + (i % 2) * 0.06, cardboard)),
+    ...CABINETS.map((x, i) => solid(on(x, SOUTH - 0.33, 0.7, 0.65, 0, 1.32, i % 2 === 0 ? olive : steel, undefined, 0.48, 0.42))),
+    ...CABINETS.flatMap((x) =>
+      [0.44, 0.74, 1.04].flatMap((y) => [
+        on(x, SOUTH - 0.67, 0.58, 0.02, y, 0.24, '#4c5244', undefined, 0.5, 0.4),
+        on(x, SOUTH - 0.69, 0.14, 0.02, y + 0.14, 0.05, brass, undefined, 0.4, 0.72),
+        on(x, SOUTH - 0.69, 0.12, 0.03, y + 0.06, 0.03, brass, undefined, 0.4, 0.72),
+      ]),
+    ),
+    ...CABINETS.map((x) => on(x, SOUTH - 0.85, 0.6, 0.4, 0.1, 0.28, '#555a4e', undefined, 0.5, 0.42)),
+    ...CABINETS.map((x) => on(x, SOUTH - 1.06, 0.14, 0.02, 0.22, 0.04, brass, undefined, 0.4, 0.72)),
+    ...CABINETS.map((x, i) => on(x, SOUTH - 0.33, 0.55, 0.42, 1.32, 0.28 + (i % 2) * 0.06, cardboard, undefined, 0.88)),
   ],
-  safe: [solid(on(-1.0, SOUTH - 0.38, 0.8, 0.7, 0, 1.1, '#3d4a3a')), can(-1.0, SOUTH - 0.74, 0.14, 0.03, brass, 0.6)],
+  safe: [
+    solid(on(-1.0, SOUTH - 0.38, 0.8, 0.7, 0, 1.1, '#3d4a3a', undefined, 0.48, 0.5)),
+    can(-1.0, SOUTH - 0.74, 0.14, 0.03, brass, 0.6, 0.4, 0.72),
+  ],
   // The wet records strung up to dry on a line across the back of the room.
   dryingLine: [
-    on(-1.9, 4.0, 5.6, 0.02, 2.05, 0.02, '#c8c0aa'),
-    ...Array.from({ length: 12 }, (_, i) => on(-4.5 + i * 0.47, 4.0, 0.22, 0.01, 1.72 + (i % 3) * 0.04, 0.3 - (i % 3) * 0.04, i % 2 ? wetPaper : paper)),
+    on(-1.9, 4.0, 5.6, 0.02, 2.05, 0.02, '#c8c0aa', undefined, 0.88),
+    ...Array.from({ length: 12 }, (_, i) => on(-4.5 + i * 0.47, 4.0, 0.22, 0.01, 1.72 + (i % 3) * 0.04, 0.3 - (i % 3) * 0.04, i % 2 ? wetPaper : paper, undefined, 0.86)),
   ],
   // The township plat and the office's framed aerial survey photographs on the south wall, over the cabinets.
   southWall: [
-    on(-4.05, SOUTH - 0.01, 2.2, 0.03, 1.9, 1.0, '#3e2f20'),
-    { ...on(-4.05, SOUTH - 0.03, 2.0, 0.02, 1.95, 0.9, '#f0ebe0'), texture: 'textures/land-office-plat.webp' },
+    on(-4.05, SOUTH - 0.01, 2.2, 0.03, 1.9, 1.0, '#3e2f20', undefined, 0.64),
+    { ...on(-4.05, SOUTH - 0.03, 2.0, 0.02, 1.95, 0.9, '#f0ebe0', undefined, 0.82), texture: 'textures/land-office-plat.webp' },
     ...[-2.0, -1.2, 0.4, 1.2].flatMap((x) => [
-      on(x, SOUTH - 0.01, 0.44, 0.03, 1.68, 0.54, '#2e2a24'),
-      { ...on(x, SOUTH - 0.03, 0.36, 0.02, 1.72, 0.46, '#e8e2d4'), texture: 'textures/land-office-survey-photo.webp' },
+      on(x, SOUTH - 0.01, 0.44, 0.03, 1.68, 0.54, '#2e2a24', undefined, 0.62),
+      { ...on(x, SOUTH - 0.03, 0.36, 0.02, 1.72, 0.46, '#e8e2d4', undefined, 0.58), texture: 'textures/land-office-survey-photo.webp' },
     ]),
   ],
   // Boxes of records carried in from the vault, stacked off the floor on the clerk's side.
@@ -334,12 +423,12 @@ export const room: readonly Prop[] = [
   wall(-W / 2, 0, 0.3, D, plaster),
   wall(W / 2, 0, 0.3, D, plaster),
   // Second Avenue through the open door, so the room does not end in black.
-  { box: { x: 0, z: -D / 2 - 0.6, w: DOOR + 0.6, d: 0.6 }, h: 0.02, color: '#6c665a', flat: true },
+  { box: { x: 0, z: -D / 2 - 0.6, w: DOOR + 0.6, d: 0.6 }, h: 0.02, color: '#6c665a', flat: true, roughness: 0.86 },
   // The public counter, the shelves the ledgers came off, a file cabinet, the clerk's desk behind the counter.
-  { box: { x: -2.1, z: 0.6, w: 7.2, d: 0.7 }, h: 1.05, color: oak, solid: true, occludes: true },
-  { box: { x: -5.6, z: 1.5, w: 0.5, d: 5.4 }, h: 2.4, color: '#4e3f2c', solid: true, occludes: true },
-  { box: { x: 1.0, z: 3.9, w: 0.9, d: 0.7 }, h: 1.4, color: '#6e706a', solid: true },
-  { box: { x: -2.5, z: 2.8, w: 1.6, d: 0.8 }, h: 0.76, color: '#4e3826', solid: true },
+  { box: { x: -2.1, z: 0.6, w: 7.2, d: 0.7 }, h: 1.05, color: '#6e563c', solid: true, occludes: true, texture: 'textures/plank-siding-albedo.webp', tile: [4, 1], roughness: 0.72 },
+  { box: { x: -5.6, z: 1.5, w: 0.5, d: 5.4 }, h: 2.4, color: '#5c4a34', solid: true, occludes: true, texture: 'textures/plank-siding-albedo.webp', tile: [3, 2], roughness: 0.76 },
+  { box: { x: 1.0, z: 3.9, w: 0.9, d: 0.7 }, h: 1.4, color: olive, solid: true, roughness: 0.48, metalness: 0.42 },
+  { box: { x: -2.5, z: 2.8, w: 1.6, d: 0.8 }, h: 0.76, color: '#5c4430', solid: true, texture: 'textures/wood-floor-albedo.webp', tile: [2, 1], roughness: 0.7 },
   ...stair,
 ]
 
@@ -365,22 +454,22 @@ export const office: Space = {
     wall(-W / 2, 0, 0.3, D, plaster),
     wall(W / 2, 0, 0.3, D, plaster),
     // Silt-tracked linoleum on the ground floor beneath the standing river water.
-    { box: { x: 0, z: 0, w: W - 0.3, d: D - 0.3 }, h: 0.02, color: '#c8c4b4', flat: true, texture: 'textures/flooded-linoleum-albedo.webp', tile: [6, 5] },
+    { box: { x: 0, z: 0, w: W - 0.3, d: D - 0.3 }, h: 0.02, color: '#c8c4b4', flat: true, texture: 'textures/flooded-linoleum-albedo.webp', tile: [6, 5], roughness: 0.58 },
     // Second Avenue through the open door, so the room does not end in black.
-    { box: { x: 0, z: -D / 2 - 0.6, w: DOOR + 0.6, d: 0.6 }, h: 0.02, color: '#b8b2a4', flat: true, texture: 'textures/flood-concrete-albedo.webp', tile: [2, 1] },
+    { box: { x: 0, z: -D / 2 - 0.6, w: DOOR + 0.6, d: 0.6 }, h: 0.02, color: '#b8b2a4', flat: true, texture: 'textures/flood-concrete-albedo.webp', tile: [2, 1], roughness: 0.84 },
     // The public counter, the shelves the ledgers came off, a file cabinet, the clerk's desk behind the counter.
-    { box: { x: -2.1, z: 0.6, w: 7.2, d: 0.7 }, h: 1.05, color: oak, solid: true, occludes: true },
-    { box: { x: -5.6, z: 1.5, w: 0.5, d: 5.4 }, h: 2.4, color: '#4e3f2c', solid: true, occludes: true },
-    { box: { x: 1.0, z: 3.9, w: 0.9, d: 0.7 }, h: 1.4, color: '#6e706a', solid: true },
-    { box: { x: -2.5, z: 2.8, w: 1.6, d: 0.8 }, h: 0.76, color: '#4e3826', solid: true },
+    { box: { x: -2.1, z: 0.6, w: 7.2, d: 0.7 }, h: 1.05, color: '#6e563c', solid: true, occludes: true, texture: 'textures/plank-siding-albedo.webp', tile: [4, 1], roughness: 0.72 },
+    { box: { x: -5.6, z: 1.5, w: 0.5, d: 5.4 }, h: 2.4, color: '#5c4a34', solid: true, occludes: true, texture: 'textures/plank-siding-albedo.webp', tile: [3, 2], roughness: 0.76 },
+    { box: { x: 1.0, z: 3.9, w: 0.9, d: 0.7 }, h: 1.4, color: olive, solid: true, roughness: 0.48, metalness: 0.42 },
+    { box: { x: -2.5, z: 2.8, w: 1.6, d: 0.8 }, h: 0.76, color: '#5c4430', solid: true, texture: 'textures/wood-floor-albedo.webp', tile: [2, 1], roughness: 0.7 },
     ...stair,
     ...pile,
     // The river in the room, flat at the water line, and the window light off Second.
-    { box: { x: 0, z: 0, w: W - 0.3, d: D - 0.3 }, h: 0.02, y: WATER - 0.02, color: '#4f5446', flat: true },
-    { box: { x: 3.4, z: -D / 2 + 0.2, w: 1.6, d: 0.08 }, h: 1.2, y: 0.9, color: '#d8d4c4', glow: true },
+    { box: { x: 0, z: 0, w: W - 0.3, d: D - 0.3 }, h: 0.02, y: WATER - 0.02, color: '#4f5446', flat: true, roughness: 0.36 },
+    { box: { x: 3.4, z: -D / 2 + 0.2, w: 1.6, d: 0.08 }, h: 1.2, y: 0.9, color: '#d8d4c4', glow: true, roughness: 0.5 },
     ...Object.values(pieces).flat(),
     // The cigarette Lucy dropped, floating where she let go of it.
-    { box: { x: LUCY_AT.x - 0.5, z: LUCY_AT.z + 0.3, w: 0.08, d: 0.02 }, h: 0.02, y: WATER + 0.01, color: '#f2efe6', while: 'doused' },
+    { box: { x: LUCY_AT.x - 0.5, z: LUCY_AT.z + 0.3, w: 0.08, d: 0.02 }, h: 0.02, y: WATER + 0.01, color: '#f2efe6', while: 'doused', roughness: 0.85 },
   ],
   figures,
   spots: [

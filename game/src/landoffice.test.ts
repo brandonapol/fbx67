@@ -140,8 +140,8 @@ const room = spaces.office
 test('the office is dressed with everything on the list, inside its walls, at 1.5 props a square meter', () => {
   const list = [
     'sandbags', 'bench', 'rug', 'ashStand', 'chairs', 'coatTree', 'mapCase', 'radiator', 'bulletin', 'clock', 'plats', 'cooler',
-    'flags', 'extinguisher', 'mop', 'floating', 'waterline', 'counter', 'shelfLedgers', 'silt', 'clerkDesk', 'secondDesk',
-    'platTable', 'cabinets', 'safe', 'dryingLine', 'southWall', 'boxes', 'lights', 'fan', 'carried', 'boots',
+    'flags', 'extinguisher', 'mop', 'floating', 'waterline', 'wainscoting', 'counterRail', 'counter', 'shelfLedgers', 'silt',
+    'clerkDesk', 'secondDesk', 'platTable', 'cabinets', 'safe', 'dryingLine', 'southWall', 'boxes', 'lights', 'fan', 'carried', 'boots',
   ]
   assert.deepEqual(Object.keys(pieces).sort(), [...list].sort())
   for (const id of list) assert.ok(pieces[id]?.length, `${id} is in the office`)
@@ -201,7 +201,12 @@ test('collision: the furniture is solid, and Wade still walks to the ledgers, th
   for (const f of room.figures) assert.deepEqual(room.props.filter((p) => p.solid && hits(f.at, p.box, RADIUS / 2)).map((p) => p.box), [], f.id)
 })
 
-test('every texture referenced by the land office exists under game/public/ and covers plats, survey photos, floors, and silt trim', () => {
+const luma = (hex: string): number => {
+  const n = parseInt(hex.slice(1), 16)
+  return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
+}
+
+test('every texture referenced by the land office exists under game/public/ and covers plats, survey photos, floors, wainscot siding, and silt trim', () => {
   const textured = room.props.filter((p) => p.texture !== undefined)
   const paths = new Set(textured.map((p) => p.texture!))
   for (const expected of [
@@ -209,6 +214,7 @@ test('every texture referenced by the land office exists under game/public/ and 
     'textures/land-office-survey-photo.webp',
     'textures/flooded-linoleum-albedo.webp',
     'textures/wood-floor-albedo.webp',
+    'textures/plank-siding-albedo.webp',
     'textures/flood-concrete-albedo.webp',
   ]) {
     assert.ok(paths.has(expected), `expected ${expected} to be wired in landoffice.ts`)
@@ -217,6 +223,21 @@ test('every texture referenced by the land office exists under game/public/ and 
     const file = new URL(`../public/${p.texture}`, import.meta.url)
     assert.ok(existsSync(file), `missing texture ${p.texture}`)
   }
+  for (const p of room.props) {
+    if (p.roughness !== undefined) assert.ok(p.roughness >= 0.35, `roughness floor violated (${p.roughness}) at ${p.box.x}, ${p.box.z}`)
+    if (p.rough !== undefined) assert.ok(p.rough >= 0.35, `rough floor violated (${p.rough}) at ${p.box.x}, ${p.box.z}`)
+    assert.ok(luma(p.color) >= 16, `Rec.709 luma floor violated (${p.color}) at ${p.box.x}, ${p.box.z}`)
+  }
+})
+
+test('land office art pass (#469): wainscoting, counter railing, brass-pull filing cabinets, drafting table, plat map, and survey photos are present', () => {
+  assert.ok(pieces.wainscoting.some((p) => p.texture === 'textures/plank-siding-albedo.webp'), 'wainscot paneling uses plank-siding albedo')
+  assert.ok(pieces.counterRail.length >= 9, 'wooden counter railing posts, rail, and kickplate are present')
+  assert.ok(pieces.cabinets.some((p) => p.solid), 'heavy olive/steel filing cabinets are solid')
+  assert.ok(pieces.cabinets.filter((p) => (p.metalness ?? 0) >= 0.7).length >= 12, 'filing cabinets have brass label holders and pulls')
+  assert.ok(pieces.platTable.some((p) => p.solid && p.texture === 'textures/wood-floor-albedo.webp'), 'wide wooden drafting/plat table is textured and solid')
+  assert.ok(pieces.platTable.some((p) => p.texture === 'textures/land-office-plat.webp'), 'plat map is pinned flat on the drafting table')
+  assert.ok(pieces.southWall.some((p) => p.texture === 'textures/land-office-survey-photo.webp'), 'framed survey photos hang on the south wall')
 })
 
 test('practical warm desk lamps illuminate Lucy\'s desk, the plat table, and the counter without adding solid collision', () => {
