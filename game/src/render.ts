@@ -64,7 +64,9 @@ import type { CrowdView } from './crowdView.ts'
 import { crowdFor, syncCrowd } from './crowdView.ts'
 import { figuresOf, walkers } from './photoLab.ts'
 import { poseAt as dutyPose } from './majorsCabinet.ts'
-import { SKYLINE_FAR, SKYLINE_NEAR, haloSpec, horizonRidgeCards, skylineColor, skylineMode } from './skyline.ts'
+import { haloSpec } from './skyline.ts'
+import type { HorizonLayerId } from './horizon.ts'
+import { horizonAnchor, horizonMeshData, horizonVertexColors, shouldRenderHorizon } from './horizon.ts'
 import { custodianAt, pageShot } from './recordsSearch.ts'
 import type { Chimney } from './atmosphere.ts'
 import { SMOKE_PUFFS_PER_CHIMNEY, breathPuff, chimneysFor, smokePuffAt } from './atmosphere.ts'
@@ -960,37 +962,62 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
   breathEntity.enabled = false
   app.root.addChild(breathEntity)
 
-  // Two-pass distant skyline & terrain shell beyond the play area (docs/art/README.md, #471): drawn on its own layer
-  // by a child camera with near=50 m and far=6000 m so 3+ km ridges never z-fight against the world camera's 0.05 m near plane.
-  const distantSkylineLayer = new pc.Layer({ name: 'DistantSkyline' })
-  const skyboxIdx = app.scene.layers.getOpaqueIndex(app.scene.layers.getLayerById(pc.LAYERID_SKYBOX)!)
-  app.scene.layers.insert(distantSkylineLayer, Math.max(0, skyboxIdx + 1))
-  const skyCamera = new pc.Entity('skyCamera')
-  skyCamera.addComponent('camera', {
-    fov: FOV,
-    nearClip: SKYLINE_NEAR,
-    farClip: SKYLINE_FAR,
-    priority: -1,
-    clearColorBuffer: false,
-    clearDepthBuffer: true,
-    layers: [distantSkylineLayer.id],
-  })
-  camera.addChild(skyCamera)
+  // Distant Fairbanks mountain range horizon (#597): Delta Range / Alaska Range on south (+z) and White Mountains
+  // on north (-z), plus a nearer foothill layer (2 draw calls total, rendered on skylineLayer before the world).
+  const horizonMat = new pc.StandardMaterial()
+  horizonMat.diffuse = new pc.Color(0, 0, 0)
+  horizonMat.emissive = new pc.Color(1, 1, 1)
+  horizonMat.emissiveVertexColor = true
+  horizonMat.useLighting = false
+  horizonMat.useFog = false
+  horizonMat.depthTest = false
+  horizonMat.depthWrite = false
+  horizonMat.cull = pc.CULLFACE_NONE
+  horizonMat.update()
 
-  const skylineMat = material('#3d4a44', { unlit: true })
-  skylineMat.useFog = false
-  skylineMat.update()
-  const skylineRoot = new pc.Entity('skyline')
-  horizonRidgeCards().forEach((c, i) => {
-    const card = new pc.Entity(`ridge-${i}`)
-    card.addComponent('render', { type: 'box', castShadows: false, receiveShadows: false, layers: [distantSkylineLayer.id] })
-    if (card.render) card.render.material = skylineMat
-    card.setLocalPosition(c.x, c.y, c.z)
-    card.setLocalEulerAngles(0, c.yawDeg, 0)
-    card.setLocalScale(c.w, c.h, 80)
-    skylineRoot.addChild(card)
+  const horizonLayers: readonly HorizonLayerId[] = ['mountains', 'foothills']
+  const horizonMeshes = horizonLayers.map((layer, idx) => {
+    const data = horizonMeshData(layer)
+    const mesh = new pc.Mesh(app.graphicsDevice)
+    mesh.setPositions([...data.positions])
+    mesh.setNormals([...data.normals])
+    mesh.setColors([...data.colors], 4)
+    mesh.setIndices([...data.indices])
+    mesh.update()
+    const mi = new pc.MeshInstance(mesh, horizonMat)
+    mi.cull = false
+    // Draw far mountains first (-2), then foothills (-1), behind search's SKYLINE_RINGS (0..2) and world pass.
+    mi.drawOrder = idx - 2
+    return { layer, data, mesh, mi }
   })
-  app.root.addChild(skylineRoot)
+  const horizonRoot = new pc.Entity('horizon')
+  horizonRoot.addComponent('render', {
+    meshInstances: horizonMeshes.map((h) => h.mi),
+    castShadows: false,
+    receiveShadows: false,
+    layers: [skylineLayer.id],
+  })
+  horizonRoot.enabled = false
+  app.root.addChild(horizonRoot)
+
+  const syncHorizonLighting = (l: Lighting, space: Space): void => {
+    const show = shouldRenderHorizon(space)
+    horizonRoot.enabled = show
+    if (!show) return
+    for (const h of horizonMeshes) {
+      h.mesh.setPositions([...h.data.positions])
+      h.mesh.setNormals([...h.data.normals])
+      h.mesh.setColors([...horizonVertexColors(h.layer, l, h.data.segments)], 4)
+      h.mesh.setIndices([...h.data.indices])
+      h.mesh.update()
+    }
+  }
+
+  const syncHorizonPos = (eye: readonly [number, number, number]): void => {
+    if (!horizonRoot.enabled) return
+    const [hx, hy, hz] = horizonAnchor(eye)
+    horizonRoot.setLocalPosition(hx, hy, hz)
+  }
   const cast = await loadCast(app, base, season)
   // Cache loaded procedural / CC0 prop .glb containers so each kit piece downloads once per session.
   const propAssets = new Map<string, Promise<pc.Asset>>()
@@ -1082,15 +1109,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     applyLighting(app, sun, lamp, frame, l, !space.interior)
     if (camera.camera) camera.camera.farClip = space.id === 'search' ? Math.max(SIGHT, farClipFor(l)) : farClipFor(l)
     state.built?.skyline?.setLighting(l)
-    const showSkyline = !space.interior && space.id !== 'search' && skylineMode(l) !== 'hidden'
-    skylineRoot.enabled = showSkyline
-    skyCamera.enabled = showSkyline
-    if (showSkyline) {
-      const c = color(skylineColor(l))
-      skylineMat.diffuse = c
-      skylineMat.emissive = c
-      skylineMat.update()
-    }
+    syncHorizonLighting(l, space)
     const halo = haloSpec(l)
     lampHalo.enabled = halo !== undefined
     if (halo) {
@@ -1279,6 +1298,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
   const place = (shot: Shot): void => {
     camera.setPosition(shot.eye[0], shot.eye[1], shot.eye[2])
     camera.lookAt(shot.at[0], shot.at[1], shot.at[2])
+    syncHorizonPos(shot.eye)
     state.built?.skyline?.sync(shot.eye)
     state.built?.winterOptics?.sync(shot.eye, 0, 0, state.reduced)
     syncCeilings(state.built, shot.eye)
@@ -1352,6 +1372,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     else if (!rebuild && here.spent !== spent) {
       const l = lightOf(g, t, spent)
       applyTones(app, sun, l)
+      syncHorizonLighting(l, space)
       sky.painting = { l, face: 0 }
     }
     paintNext()
@@ -1629,6 +1650,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     else {
       camera.setPosition(cam.eye[0], cam.eye[1], cam.eye[2])
       camera.lookAt(cam.target[0], cam.target[1], cam.target[2])
+      syncHorizonPos(cam.eye)
       b.skyline?.sync(cam.eye)
       b.winterOptics?.sync(cam.eye, footY(g), g.t, state.reduced)
       syncCeilings(b, cam.eye)
