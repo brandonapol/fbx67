@@ -5,7 +5,7 @@ import { clipIds, clipUrl, coreCastIds, extraRigs, modelUrl, rigFor } from './ca
 import { loadContainer } from './props.ts'
 
 export type Cast = Readonly<{
-  spawn: (rig: RigId) => pc.Entity
+  spawn: (rig: RigId, onAttach?: (root: pc.Entity) => void) => pc.Entity
   // Starts loading the season's clothes, once; safe to call every frame.
   dress: (season: Season) => void
   // The rig a cast member wears in a season, or their own if its clothes failed to load.
@@ -57,6 +57,7 @@ const loadOne = async (app: pc.AppBase, base: string, rig: RigId): Promise<Loade
 
 const playing = new WeakMap<pc.Entity, ClipId>()
 const wanted = new WeakMap<pc.Entity, Readonly<{ clip: ClipId; rate: number }>>()
+const bodies = new WeakMap<pc.Entity, pc.Entity>()
 const destroyed = new WeakSet<pc.Entity>()
 
 export const loadCast = async (
@@ -74,10 +75,12 @@ export const loadCast = async (
   const failed = new Set<RigId>()
   const motion = { reduced: false }
 
-  const attach = (root: pc.Entity, l: LoadedRig): void => {
-    if (destroyed.has(root) || root.children.length > 0) return
+  const attach = (root: pc.Entity, l: LoadedRig, onAttach?: (root: pc.Entity) => void): void => {
+    if (destroyed.has(root) || bodies.has(root)) return
     const body = (l.model.resource as pc.ContainerResource).instantiateRenderEntity({ castShadows: true, receiveShadows: true })
     root.addChild(body)
+    bodies.set(root, body)
+    onAttach?.(root)
     body.addComponent('anim', { activate: true })
     l.clips.forEach((track, clip) => body.anim?.assignAnimation(clip, track))
     const want = wanted.get(root) ?? { clip: 'idle', rate: 1 }
@@ -143,7 +146,7 @@ export const loadCast = async (
     return failed.has(rig) ? who : rig
   }
 
-  const spawn = (rig: RigId): pc.Entity => {
+  const spawn = (rig: RigId, onAttach?: (root: pc.Entity) => void): pc.Entity => {
     const root = new pc.Entity(rig)
     root.tags.add('cast')
     let live = mounted.get(rig)
@@ -159,14 +162,14 @@ export const loadCast = async (
     })
     wanted.set(root, { clip: 'idle', rate: 1 })
     const l = loaded.get(rig)
-    if (l) attach(root, l)
-    else void ensure(rig).then((got) => attach(root, got))
+    if (l) attach(root, l, onAttach)
+    else void ensure(rig).then((got) => attach(root, got, onAttach))
     return root
   }
 
   const play = (e: pc.Entity, clip: ClipId, rate: number): void => {
     wanted.set(e, { clip, rate })
-    const body = e.children[0] as pc.Entity | undefined
+    const body = bodies.get(e)
     const anim = body?.anim
     if (!anim) return
     crossfade(anim, playing.get(e), clip, rate, motion.reduced)

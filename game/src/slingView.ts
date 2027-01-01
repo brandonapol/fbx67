@@ -41,9 +41,13 @@ export const createSling = (root: pc.Entity, draw: Draw): SlingView => {
   const [splint, cloth, front, back] = [box(ALLOY), box(CLOTH), box(CLOTH), box(CLOTH)] as const
 
   const sync = (player: pc.Entity | undefined, hurt: Hurt | undefined): void => {
-    if (player) hurt?.limbs.forEach((l) => aim(player, l.bone, l.dir, l.weight))
-    holder.enabled = Boolean(player?.enabled && hurt !== undefined && (hurt.splint || hurt.sling))
-    if (!holder.enabled || !player || !hurt) return
+    if (!player || !player.findByName('RightArm')) {
+      holder.enabled = false
+      return
+    }
+    hurt?.limbs.forEach((l) => aim(player, l.bone, l.dir, l.weight))
+    holder.enabled = Boolean(player.enabled && hurt !== undefined && (hurt.splint || hurt.sling))
+    if (!holder.enabled || !hurt) return
     splint.enabled = hurt.splint
     ;[cloth, front, back].forEach((e) => {
       e.enabled = hurt.sling

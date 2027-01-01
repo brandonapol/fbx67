@@ -1,7 +1,10 @@
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as pc from 'playcanvas'
-import type { Cast } from './characters.ts'
+import type { Cast, LoadedRig } from './characters.ts'
+import { loadCast } from './characters.ts'
+import type { RigId } from './cast.ts'
+import { clipUrl, modelUrl } from './cast.ts'
 import type { Figure, Space } from './levels.ts'
 import { spaces, standAt } from './levels.ts'
 import {
@@ -9,6 +12,7 @@ import {
   RAIN_STYLE,
   addFigure,
   addProp,
+  createPlayers,
   createRainMaterial,
   exhaustAt,
   exhaustSourcesFor,
@@ -16,6 +20,7 @@ import {
   initRainDrops,
   stepRainDrop,
 } from './render.ts'
+import { createSling } from './slingView.ts'
 import { CRUISER_EXHAUST, cruiser } from './officerStop.ts'
 import { PLANE_EXHAUST, winter as winterProps } from './owensCamp.ts'
 import { RISE, TREAD, handrail } from './landoffice.ts'
@@ -176,4 +181,108 @@ test('the land office rail is drawn sloped, up toward the landing', () => {
   const up = e.getRotation().transformVector(new pc.Vec3(0, 0, 1))
   assert.ok(Math.abs(up.y / up.z - RISE / TREAD) < 1e-6 && up.z > 0)
   assert.ok(Math.abs(e.getLocalScale().z * up.z - handrail.box.d) < 1e-6, 'as long as the stair it runs over')
+})
+
+const makeWadeSkeleton = (): pc.Entity => {
+  const body = new pc.Entity('wade-body')
+  const spine = new pc.Entity('Spine')
+  spine.setLocalPosition(0, 1.1, 0)
+  body.addChild(spine)
+  const neck = new pc.Entity('neck')
+  neck.setLocalPosition(0, 0.4, 0)
+  spine.addChild(neck)
+  const head = new pc.Entity('Head')
+  head.setLocalPosition(0, 0.15, 0)
+  neck.addChild(head)
+  for (const [side, x] of [['Left', 0.18], ['Right', -0.18]] as const) {
+    const shoulder = new pc.Entity(`${side}Shoulder`)
+    shoulder.setLocalPosition(x, 0.3, 0)
+    spine.addChild(shoulder)
+    const arm = new pc.Entity(`${side}Arm`)
+    arm.setLocalPosition(x * 0.5, -0.05, 0)
+    shoulder.addChild(arm)
+    const forearm = new pc.Entity(`${side}ForeArm`)
+    forearm.setLocalPosition(0, -0.28, 0)
+    arm.addChild(forearm)
+    const hand = new pc.Entity(`${side}Hand`)
+    hand.setLocalPosition(0, -0.25, 0)
+    forearm.addChild(hand)
+  }
+  return body
+}
+
+// #539: switching into story/hidden-player spaces evicts players without leaving any enabled entity,
+// and reloading an evicted Wade rig asynchronously never throws, orphans a clone at (0,0,0), or drops his body.
+test('createPlayers hides players on story/evict and reloads evicted Wade rigs asynchronously without orphans', async (t) => {
+  const local = headless()
+  t.after(() => local.app.destroy())
+  const loadCounts = new Map<RigId, number>()
+  let releaseReload: (() => void) | undefined
+
+  const makeAsset = (name: string, rig: RigId): pc.Asset => {
+    const asset = new pc.Asset(name, 'container', { url: name })
+    asset.loaded = true
+    asset.resource = {
+      instantiateRenderEntity: () => (rig === 'wade' || rig === 'wadeWinter' ? makeWadeSkeleton() : new pc.Entity(`${rig}-body`)),
+      destroy: () => {},
+    } as unknown as pc.ContainerResource
+    local.app.assets.add(asset)
+    return asset
+  }
+
+  const cast = await loadCast(local.app, '/', 'winter', async (_app, _base, rig) => {
+    const count = (loadCounts.get(rig) ?? 0) + 1
+    loadCounts.set(rig, count)
+    if (rig === 'wadeWinter' && count > 1) {
+      await new Promise<void>((resolve) => {
+        releaseReload = resolve
+      })
+    }
+    const model = makeAsset(modelUrl('/', rig), rig)
+    const clipAsset = makeAsset(clipUrl('/', rig, 'idle'), rig)
+    return { model, clipAssets: [clipAsset], clips: new Map() }
+  })
+
+  const pool = createPlayers(local.app, cast)
+
+  // Spawn Wade in winter (already preloaded) and enable him in a playable space.
+  const first = pool.forWho('wade', 'winter')
+  assert.ok(first)
+  assert.equal(first.enabled, false, 'newly spawned player starts disabled until visibility is applied')
+  assert.ok(pool.wade.carry && pool.wade.arms && pool.wade.fight && pool.wade.guitar && pool.wade.skis)
+  first.enabled = true
+
+  // Switch into story / non-world space: incoming player is undefined, so Wade is destroyed and evicted.
+  const storyKeep = new Set<RigId>()
+  pool.evict(undefined, 'winter', storyKeep)
+  cast.evictUnusedRigs(storyKeep)
+  assert.equal(pool.forWho(undefined, 'winter'), undefined)
+  assert.equal(pool.entities.size, 0)
+  const enabledCastInStory = local.app.root.children.filter((c) => c.tags.has('cast') && c.enabled)
+  assert.equal(enabledCastInStory.length, 0, 'no cast player entity left enabled in story space')
+
+  // Switch back to a Wade winter space: wadeWinter reloads asynchronously without throwing or orphaning.
+  const reloaded = pool.forWho('wade', 'winter')
+  assert.ok(reloaded)
+  assert.equal(reloaded.enabled, false, 'async-reloading player starts disabled')
+  assert.equal(pool.wade.carry, undefined, 'bone-dependent rigs wait for skeleton attachment')
+  assert.equal(pool.wade.arms, undefined)
+  assert.equal(pool.forWho('wade', 'winter'), reloaded, 'subsequent frames reuse the same pending player entity')
+  assert.equal(local.app.root.children.filter((c) => c.tags.has('cast')).length, 1, 'no orphan duplicate on app.root')
+
+  // Sling view also tolerates a pending player whose bones have not attached yet.
+  const sling = createSling(local.app.root, (parent) => {
+    const e = new pc.Entity('box')
+    parent.addChild(e)
+    return e
+  })
+  assert.doesNotThrow(() => sling.sync(reloaded, { splint: true, sling: true, limbs: [{ bone: 'RightArm', dir: [0, -1, 0], weight: 1 }] }))
+
+  // Complete the async reload: Wade's body attaches alongside guitar/skis and initializes carry/arms/fight.
+  assert.ok(releaseReload)
+  releaseReload()
+  await cast.ready()
+  assert.ok(reloaded.findByName('wade-body'), 'model body attached even though guitar/skis were already children')
+  assert.ok(pool.wade.carry && pool.wade.arms && pool.wade.fight, 'Wade bone-dependent rigs attached on reload')
+  assert.equal(reloaded.enabled, false, 'completing async reload does not flip a disabled player back to enabled')
 })

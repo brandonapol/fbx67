@@ -813,6 +813,73 @@ const buildRoadside = (root: pc.Entity) => {
   return { truck, cruiser, red: lamp(LIGHT_BAR.red), blue: lamp(LIGHT_BAR.blue) }
 }
 
+export type WadeRigs = {
+  arms?: ArmsView
+  carry?: CarryView
+  guitar?: GuitarView
+  skis?: SkisView
+  fight?: FightArms
+}
+
+export type PlayerPool = Readonly<{
+  wade: WadeRigs
+  entities: ReadonlyMap<CastId, Readonly<{ rig: RigId; e: pc.Entity }>>
+  evict: (incoming: CastId | undefined, season: LitSeason, keep: Set<RigId>) => void
+  forWho: (who: CastId | undefined, season: LitSeason) => pc.Entity | undefined
+}>
+
+// One entity per cast member the player has been; only the story's pov is in the world. When the season changes what
+// they wear, or an evicted rig reloads on demand, the entity is spawned disabled and Wade's bone-dependent rigs attach
+// once the skeleton arrives so a pending load never throws or orphans a visible entity at the origin.
+export const createPlayers = (app: pc.AppBase, cast: Cast, draw = primitive): PlayerPool => {
+  const players = new Map<CastId, Readonly<{ rig: RigId; e: pc.Entity }>>()
+  const wade: WadeRigs = {}
+  const clearWade = (): void => {
+    wade.arms = undefined
+    wade.carry = undefined
+    wade.guitar = undefined
+    wade.skis = undefined
+    wade.fight = undefined
+  }
+  const evict = (incoming: CastId | undefined, season: LitSeason, keep: Set<RigId>): void => {
+    const incomingRig = incoming ? cast.worn(incoming, season) : undefined
+    if (incomingRig) keep.add(incomingRig)
+    players.forEach(({ rig, e }, id) => {
+      if (id === incoming && rig === incomingRig) return
+      e.destroy()
+      players.delete(id)
+      if (id === 'wade') clearWade()
+    })
+  }
+  const forWho = (who: CastId | undefined, season: LitSeason): pc.Entity | undefined => {
+    players.forEach(({ e }, id) => {
+      if (id !== who) e.enabled = false
+    })
+    if (!who) return undefined
+    const rig = cast.worn(who, season)
+    const had = players.get(who)
+    if (had?.rig === rig) return had.e
+    had?.e.destroy()
+    if (who === 'wade') clearWade()
+    const attachWade = (root: pc.Entity): void => {
+      // The carry first: it reads the rig at rest and leaves it so.
+      wade.carry = createCarry(root, draw)
+      wade.fight = createFightArms(root)
+      wade.arms = createArms(app, root, draw)
+    }
+    const e = cast.spawn(rig, who === 'wade' ? attachWade : undefined)
+    e.enabled = false
+    app.root.addChild(e)
+    players.set(who, { rig, e })
+    if (who === 'wade') {
+      wade.guitar = attachGuitar(e, draw)
+      wade.skis = attachSkis(e, draw)
+    }
+    return e
+  }
+  return { wade, entities: players, evict, forWho }
+}
+
 export const createView = async (canvas: HTMLCanvasElement, base: string, season: LitSeason): Promise<View> => {
   const app = new pc.Application(canvas, {
     mouse: new pc.Mouse(canvas),
@@ -973,40 +1040,16 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       await Promise.all([...pendingProps, ...pendingTextures])
     }
   }
-  // One entity per cast member the player has been; only the story's pov is in the world. When the season changes what
-  // they wear, or its clothes arrive, the entity is spawned again on the other rig.
-  const players = new Map<CastId, Readonly<{ rig: RigId; e: pc.Entity }>>()
+  const playerPool = createPlayers(app, cast, primitive)
   // Wade's one-handed arms, held over his clips every drawn frame: the clips move on under the pause menu, where sync
   // does not run (slingRig.ts). Also his hotel-bar acoustic guitar and Act 3 cross-country skis (#542).
   // In the barfight both his hands are his own, and so are Curly's (fightBodies.ts).
-  const wade: { arms?: ArmsView; carry?: CarryView; guitar?: GuitarView; skis?: SkisView; fight?: FightArms } = {}
+  const { wade } = playerPool
   app.on('update', () => {
     wade.arms?.hold()
     wade.carry?.hold()
     state.built?.fight?.hold()
   })
-  const playerFor = (who: CastId | undefined, season: LitSeason): pc.Entity | undefined => {
-    players.forEach(({ e }, id) => {
-      if (id !== who) e.enabled = false
-    })
-    if (!who) return undefined
-    const rig = cast.worn(who, season)
-    const had = players.get(who)
-    if (had?.rig === rig) return had.e
-    had?.e.destroy()
-    const e = cast.spawn(rig)
-    app.root.addChild(e)
-    if (who === 'wade') {
-      // The carry first: it reads the rig at rest and leaves it so.
-      wade.carry = createCarry(e, primitive)
-      wade.fight = createFightArms(e)
-      wade.arms = createArms(app, e, primitive)
-      wade.guitar = attachGuitar(e, primitive)
-      wade.skis = attachSkis(e, primitive)
-    }
-    players.set(who, { rig, e })
-    return e
-  }
 
   // A sky being repainted in place, a face a frame, as the dig's light goes: a whole one at once would drop a frame.
   const sky: { painting?: Readonly<{ l: Lighting; face: number }> } = {}
@@ -1284,26 +1327,13 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       here.weather !== weather(g.story) ||
       here.time.season !== t.season ||
       stageOf(here.time.season, here.time.clock) !== stageOf(t.season, t.clock)
+    const visiblePlayer = inWorld(g) ? playerBody(g).cast : undefined
     if (rebuild) {
       dispose(state.built)
       const keep = new Set<RigId>()
-      const incomingPlayer = playerBody(g).cast
-      const incomingPlayerRig = incomingPlayer ? cast.worn(incomingPlayer, t.season) : undefined
-      if (incomingPlayerRig) keep.add(incomingPlayerRig)
+      playerPool.evict(visiblePlayer, t.season, keep)
       space.figures.forEach((f) => {
         if (f.cast !== undefined) keep.add(cast.worn(f.cast, t.season))
-      })
-      players.forEach(({ rig, e }, id) => {
-        if (id === incomingPlayer && rig === incomingPlayerRig) return
-        e.destroy()
-        players.delete(id)
-        if (id === 'wade') {
-          wade.arms = undefined
-          wade.carry = undefined
-          wade.guitar = undefined
-          wade.skis = undefined
-          wade.fight = undefined
-        }
       })
       cast.evictUnusedRigs(keep)
     }
@@ -1323,7 +1353,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     const cutsceneFrame = g.cutscene ? evaluateCutscene(getCutscene(g.cutscene.id), g.cutscene.t, { reduced }) : undefined
     // The clothes start loading as the story turns cold, over the panels before the first cold space.
     cast.dress(storySeason(g.story))
-    const player = playerFor(playerBody(g).cast, t.season)
+    const player = playerPool.forWho(visiblePlayer, t.season)
     // Hiding the notes at the camp, Owen kneels, climbs or digs (camp.ts, hidePose).
     const hid = hiding(g, state.reduced)
     const pClip = playerClip(g, state.reduced)
