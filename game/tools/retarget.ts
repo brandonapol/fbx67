@@ -219,16 +219,19 @@ const DEG = Math.PI / 180
 const clampVal = (lo: number, hi: number, x: number): number => Math.min(hi, Math.max(lo, x))
 
 // Extract intrinsic YXZ Euler angles (yaw about Y, pitch about X, roll about Z) from a unit quaternion, clamp to
-// anatomical cervical limits, and reconstruct the unit quaternion.
+// anatomical cervical limits, and reconstruct the unit quaternion. Extension (-X, tilting the head up to look forward
+// while leaning over a table in sit or leaning into a jog/run) has a wider natural range (~45 deg) than flexion (+X,
+// chin down, ~28 deg); symmetric +/-22 deg clamping forced seated/leaning heads down into the table (#581).
 export const clampCervicalDelta = (
   q: Quat,
-  maxPitchDeg = 22,
+  maxPitchDeg = 28,
   maxYawDeg = 34,
-  maxRollDeg = 12,
+  maxRollDeg = 22,
+  minPitchDeg = -45,
 ): Quat => {
   const [x, y, z, w] = qnorm(q)
   const sinPitch = clampVal(-1, 1, 2 * (w * x - y * z))
-  const pitch = clampVal(-maxPitchDeg * DEG, maxPitchDeg * DEG, Math.asin(sinPitch))
+  const pitch = clampVal(minPitchDeg * DEG, maxPitchDeg * DEG, Math.asin(sinPitch))
   const yaw = clampVal(
     -maxYawDeg * DEG,
     maxYawDeg * DEG,
