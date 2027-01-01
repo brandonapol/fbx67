@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { initialState } from './state.ts'
 import { sceneIds, sceneIndex } from './sceneIds.ts'
 import { scenes } from './scenes/index.ts'
-import { boughtRound, evidenceIds, notebook, oneHanded, pov, season, seasonOn } from './queries.ts'
+import { boughtRound, curlyEnd, evidenceIds, notebook, oneHanded, pov, season, seasonOn } from './queries.ts'
 import { replay } from './engine.ts'
 import * as story from './story.ts'
 import { lintText } from './storyLint.ts'
@@ -107,6 +107,14 @@ test('boughtRound holds only in the scene the round leads to', () => {
     ['p_letter', false],
   ])
   assert.equal(boughtRound(replay([1]).at(-1)!), false)
+})
+
+test('curlyEnd reports Decision 3 and defaults to ignore when unset', () => {
+  assert.equal(curlyEnd(at('a3_curly', { curlyPlan: 'warn' })), 'warn')
+  assert.equal(curlyEnd(at('a3_curly', { curlyPlan: 'confront' })), 'confront')
+  assert.equal(curlyEnd(at('a3_curly', { curlyPlan: 'ignore' })), 'ignore')
+  assert.equal(curlyEnd(at('a3_curly')), 'ignore')
+  assert.equal(story.curlyEnd(at('a3_curly', { curlyPlan: 'warn' })), 'warn')
 })
 
 // Like the scene lint, the name rule reads the source: rendered lines contain names.ts's placeholders by design.

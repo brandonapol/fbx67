@@ -73,6 +73,6 @@ export const clock = (s: State): Clock | undefined => sceneOf(s).clock
 
 export const goal = (s: State): string | undefined => sceneOf(s).goal
 
-export { ICE_JAM_SCENES, RECORDS_SEARCH, boughtRound, iceJamStage, notebook, oneHanded, pov, season } from './queries.ts'
-export type { IceJamStage, NotebookEntry, Pov, Season } from './queries.ts'
+export { CURLY_END_SCENE, ICE_JAM_SCENES, RECORDS_SEARCH, boughtRound, curlyEnd, iceJamStage, notebook, oneHanded, pov, season } from './queries.ts'
+export type { CurlyEnd, IceJamStage, NotebookEntry, Pov, Season } from './queries.ts'
 export type { Mission, MissionEnding } from './missions.ts'

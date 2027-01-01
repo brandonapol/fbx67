@@ -27,6 +27,7 @@ import { OFFICER, PLAYER as FIGHTER, placed } from './barfight.ts'
 import type { FightArms, FightView } from './fightBodies.ts'
 import { createFightArms, createFightView, stand } from './fightBodies.ts'
 import { tellFor } from './fightTells.ts'
+import { scufflePlaced } from './huntingCabin.ts'
 import type { CampView } from './campView.ts'
 import { buildCamp } from './campView.ts'
 import type { IceJamView } from './iceJamView.ts'
@@ -1312,9 +1313,9 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       const e = b.figures.get(f.id)
       if (!e) return
       e.enabled = present(f, g.story, g.path) || (f.id === 'curly' && flying(g.flight))
-      // In the barfight a man stands where the fight has him (barfight.ts), carrying himself as it goes for him
-      // (fightTells.ts); the officer is in the door once the law is in.
-      const fx = g.brawl && placed(g.brawl, f.id)
+      // In the barfight or hunting cabin scuffle a man stands where the fight has him (barfight.ts, fightTells.ts,
+      // huntingCabin.ts); in the barfight the officer is in the door once the law is in.
+      const fx = (g.brawl && placed(g.brawl, f.id)) || (g.scuffle && scufflePlaced(g.scuffle, f.id))
       // On a rash plan the runner is at the door while he has something to say, and Lucy where she stopped Wade.
       const out = figureAt(g.rashNight, f.id, g.panel !== undefined)
       if (out) {
@@ -1324,7 +1325,12 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       }
       if (g.brawl && f.id === OFFICER) e.enabled = fx !== undefined
       if (fx) {
-        stand(e, fx.at, standAt(space, fx.at), fx.facing, g.brawl && tellFor(g.brawl, f.id, reduced))
+        if (g.brawl) {
+          stand(e, fx.at, standAt(space, fx.at), fx.facing, tellFor(g.brawl, f.id, reduced))
+        } else {
+          e.setLocalPosition(fx.at.x, standAt(space, fx.at), fx.at.z)
+          e.setLocalEulerAngles(fx.down ? -80 : 0, (fx.facing * 180) / Math.PI, 0)
+        }
         settle(e, fx.seated)
         const c = clipFor({ speed: fx.speed, sneaking: false, activity: fx.seated ? 'sit' : 'stand', talking: false })
         if (f.cast !== undefined) cast.play(e, c, playbackRate(c, fx.speed))

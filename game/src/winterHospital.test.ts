@@ -116,13 +116,11 @@ test('a3_home (no leak): Eli in the ward opens tellEli and police, and both matc
   for (const opt of menu(start.story).options) {
     const after = press(talking, `note:${opt.note}`)
     assert.equal(after.story.scene, 'a3_curly')
-    assert.equal(after.space, 'hospital')
+    assert.equal(after.space, 'huntingCabin')
     assert.deepEqual(after.path, [...TO_HOME_CLEAN, opt.n])
     assert.deepEqual(after.story, textBuild(after), `a3_home:${opt.note} parity`)
-    // Mama's letter at the desk opens through the letters view.
-    assert.equal(after.home?.hand, 'wade')
-    assert.equal(after.panel?.kind, 'home')
-    assert.deepEqual(available(after), [])
+    // a3_curly now stages at Curly's hunting cabin (huntingCabin.ts).
+    assert.deepEqual(available(after).map((s) => s.id), ['cabin'])
 
     const next = finishLetter(after, 'continue')
     assert.equal(next.story.scene, 'a3_hangar')

@@ -66,6 +66,8 @@ export const starts: readonly Start[] = [
   // winterHospital.ts).
   { scene: 'a3_home', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1', pose: 'hospital' },
   { scene: 'a3_eli', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1', pose: 'hospitalLot' },
+  // The same path on to Curly's end at the hunting cabin (huntingCabin.ts).
+  { scene: 'a3_curly', path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1', pose: 'huntingCabin' },
   {
     scene: 'a4_news',
     path: '1,1,1,1,1,1,2,2,1,1,1,1,1,2,2,1,1,1,3,2,1,1,2,1,2,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1',

@@ -24,6 +24,7 @@ import { cracked } from './brokenArm.ts'
 import { PLANE } from './owensCamp.ts'
 import { CHARGES_AT } from './iceJam.ts'
 import { LAMP_AT } from './rashNight.ts'
+import { CRUISER_AT as CABIN_CRUISER } from './huntingCabin.ts'
 import type { AudioKnobs } from './audioTier.ts'
 
 export type Color = 'white' | 'pink' | 'brown'
@@ -612,8 +613,16 @@ const cushman: Soundscape = {
   events: [],
 }
 
+// The hunting cabin up the Chena Hot Springs road in deep winter (huntingCabin.ts): deep snow underfoot, quiet
+// spruce wind, and the cruiser idling on the clearing.
+const huntingCabin: Soundscape = {
+  ground: { surface: 'snow', regions: [], tempF: deepWinter },
+  layers: [...wind(0.14), { kind: 'noise', bus: 'ambience', color: 'brown', filter: 'lowpass', freq: 110, gain: 0.1, at: CABIN_CRUISER }],
+  events: [{ spot: 'snap', bus: 'ambience', every: [20, 50], spread: 14 }],
+}
+
 // The spaces built so far. An Act 1, 2 or 3 bed joins here when its space is added to levels.ts.
-export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, records, search: slope, wreck: crash, owensCamp, curlysHangar, iceJam, hall, letGo: kitchen, tollivers: icefog, winterKitchen: kitchen, barracks, post, hospital, hospitalLot: icefog, breakupTown, hotelLunch, courthouse, igloo, rashBarracks, cushman, story }
+export const soundscapes: Readonly<Record<SpaceId, Soundscape>> = { bar, pan: barfight, boarding, room, camp, flood, line, downtown, jail: cell, helpTent: hospital, office, eielson: airbase, cabin, kitchen, hotelBar: hotel, strip, steak: bar, hangar: strip, cafe, highway, street, records, search: slope, wreck: crash, owensCamp, curlysHangar, iceJam, hall, letGo: kitchen, tollivers: icefog, winterKitchen: kitchen, barracks, post, hospital, hospitalLot: icefog, breakupTown, hotelLunch, courthouse, igloo, rashBarracks, cushman, huntingCabin, story }
 
 // Curly's routine clock at the camp (curly.ts): refueling is its first beat.
 export const refueling = (t: number): boolean => beatOf(t) === 'refuel'

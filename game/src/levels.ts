@@ -42,8 +42,9 @@ import type { ConfessionSpace } from './confession.ts'
 import { confessionSpaces } from './confession.ts'
 import { breakupTown, courthouse, hotelLunch } from './act4Town.ts'
 import { cushman, igloo, rashBarracks } from './rashNight.ts'
+import { huntingCabin as huntingCabinSpace } from './huntingCabin.ts'
 
-export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'records' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | 'letGo' | ConfessionSpace | 'hospital' | 'hospitalLot' | 'breakupTown' | 'hotelLunch' | 'courthouse' | 'igloo' | 'rashBarracks' | 'cushman' | 'story'
+export type SpaceId = 'bar' | 'pan' | 'boarding' | 'room' | 'camp' | 'flood' | 'line' | 'downtown' | 'jail' | 'helpTent' | 'office' | 'eielson' | 'cabin' | 'kitchen' | 'hotelBar' | 'strip' | 'steak' | 'hangar' | 'cafe' | 'highway' | 'street' | 'records' | 'search' | 'wreck' | 'owensCamp' | 'curlysHangar' | 'iceJam' | 'hall' | 'letGo' | ConfessionSpace | 'hospital' | 'hospitalLot' | 'breakupTown' | 'hotelLunch' | 'courthouse' | 'igloo' | 'rashBarracks' | 'cushman' | 'huntingCabin' | 'story'
 
 export type PropLight = Readonly<{
   color: string
@@ -102,7 +103,7 @@ export type Prop = Readonly<{
 
 export type Letter = 'unfolded' | 'folded'
 
-export type Mark = Letter | 'doused' | 'posting' | 'parked' | 'mess' | 'pried' | 'roll' | 'wrecked' | 'burning' | 'stamped' | 'fuseLit' | 'racked' | RecordsMark | 'charge'
+export type Mark = Letter | 'doused' | 'posting' | 'parked' | 'mess' | 'pried' | 'roll' | 'wrecked' | 'burning' | 'stamped' | 'fuseLit' | 'racked' | RecordsMark | 'charge' | 'shroud'
 
 // A figure either wears a cast model (cast.ts), which it names even when its id is one, or is a gray box in a look.
 type Wears = Readonly<{ cast: CastId; coat?: never; skin?: never; hair?: never; hood?: never }>
@@ -443,7 +444,11 @@ const owensCamp: Space = { id: 'owensCamp', ...owensCampSpace }
 // comes down onto it, and the long night plays over it.
 const wreck: Space = { id: 'wreck', ...wreckSpace }
 
-export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, records, search, wreck, owensCamp, curlysHangar, iceJam, hall, letGo, ...confessionSpaces, hospital, hospitalLot, breakupTown, hotelLunch, courthouse, igloo, rashBarracks, cushman, story }
+// The hunting cabin up the Chena Hot Springs road in deep winter (huntingCabin.ts, #224): Curly's end in three
+// variants from Decision 3.
+const huntingCabin: Space = { id: 'huntingCabin', ...huntingCabinSpace }
+
+export const spaces: Readonly<Record<SpaceId, Space>> = { bar, pan, boarding, room, camp, flood, line, downtown, jail, helpTent, office, eielson, cabin, kitchen, hotelBar, strip, steak, hangar, cafe, highway, street, records, search, wreck, owensCamp, curlysHangar, iceJam, hall, letGo, ...confessionSpaces, hospital, hospitalLot, breakupTown, hotelLunch, courthouse, igloo, rashBarracks, cushman, huntingCabin, story }
 
 // What a space shows in a season: its own props, the town's seasonal layer (freezeup.ts) on downtown and on the
 // flooded streets and the officer's stop on Second (officerStop.ts) that are built from it, the help tent's dressing
