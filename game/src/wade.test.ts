@@ -5,12 +5,13 @@ import { replay } from '../../text-game/src/engine.ts'
 import { sceneIds } from '../../text-game/src/sceneIds.ts'
 import { menu, pov } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, handedOff, inWorld, interact, playerBody, press, still, tick } from './prologue.ts'
+import { available, focus, handedOff, inWorld, interact, playerBody, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { jailTalk, officeReach, prologueSteps, wait, walk } from './drive.ts'
 import { nextStop, start as onFoot } from './trailDrive.ts'
 import { bodies } from './cast.ts'
 import { spaces } from './levels.ts'
 import { playOut } from './barfightBot.ts'
+import { angleTo } from './world.ts'
 
 const prologue = prologueSteps('round', 'marker')
 const onLine = press(prologue.at(-1)!, 'continue')
@@ -38,22 +39,30 @@ test('Wade starts on the sandbag line with the woman from Minto in reach, no men
   assert.equal(focus(onLine)?.id, 'woman')
 })
 
-test('hearing her out opens the scene menu; going after Eli matches the text build on the same path', () => {
+const pickSpot = (g: Game, id: string): Game => {
+  const spot = available(g).find((s) => s.id === id)!
+  const yaw = angleTo(g.pos, spot)
+  return interact({ ...g, facing: yaw, view: yaw })
+}
+
+test('hearing her out plays a1_flood_plea; going after Eli matches the text build on the same path', () => {
   const heard = interact(onLine)
-  assert.equal(heard.panel?.title, menu(onLine.story).title)
-  assert.deepEqual(heard.panel?.buttons.map((b) => b.id), ['note:findEli', 'note:stayOnLine', 'close'])
-  const go = press(heard, 'note:findEli')
+  assert.equal(heard.panel, undefined)
+  assert.equal(heard.cutscene?.id, 'a1_flood_plea')
+  const staged = skipActiveCutscene(heard)
+  assert.deepEqual(available(staged).map((s) => s.id), ['findEli', 'stayOnLine'])
+  const go = pickSpot(staged, 'findEli')
   assert.deepEqual(go.story, textBuild(go))
   assert.equal(go.story.scene, 'a1_track')
   assert.equal(go.space, 'line')
   assert.equal(go.panel, undefined, 'he wades off after Eli')
   assert.deepEqual(available(go).map((i) => i.id), ['mattress'], 'the woman has said her piece; a1_track opens up the street')
-  const stay = press(heard, 'note:stayOnLine')
+  const stay = pickSpot(staged, 'stayOnLine')
   assert.deepEqual(stay.story, textBuild(stay))
   assert.equal(stay.story.scene, 'a1_body')
   assert.equal(stay.space, 'cabin', 'out to the cabin in the boat with Eli')
   assert.equal(stay.panel, undefined)
-  assert.equal(interact(wait(stay, (g) => focus(g)?.id === 'knot')).panel?.title, menu(stay.story).title, 'its menu at the knot, at the end of the ride')
+  assert.equal(interact(wait(stay, (g) => focus(g)?.id === 'knot')).cutscene?.id, 'a1_body_knot', 'its knot cutscene at the end of the ride')
 })
 
 // A letter home is written through the letter view (letters.ts): pick its first line and let the pen finish it.
@@ -63,41 +72,46 @@ const writeHome = (g: Game): Game => {
   return at
 }
 
-test('from the line, every Act 1 menu moves on until Act 2 opens in the engine, in step with the text build', () => {
+test('from the line, every Act 1 cutscene and diegetic action moves on until Act 2 opens in the engine, in step with the text build', () => {
   const play = (g: Game, n: number): Game => {
     if (menu(g.story).act === 'Act 2: Freeze-up') return g
-    assert.ok(n < 60, `no way out of ${g.story.scene}`)
-    // In the jail Wade walks to whoever is in play: Barnette at the bars, then the man at the desk.
-    if (g.space === 'jail' && !g.panel) return play(jailTalk(g, available(g)[0]!.id as 'barnette' | 'ashby'), n + 1)
-    // At the help tent Wade walks to whoever is in play: Joan, or the flap on his way out.
-    if (g.space === 'helpTent' && !g.panel) {
-      const spot = available(g)[0]!
-      return play(interact(walk(g, [[spot.x, spot.z + (spot.z > 0 ? -0.9 : 0.9)]])), n + 1)
+    assert.ok(n < 80, `no way out of ${g.story.scene}`)
+    if (g.cutscene) {
+      const next = skipActiveCutscene(g)
+      assert.deepEqual(next.story, textBuild(next), next.story.scene)
+      return play(next, n + 1)
     }
-    // In the flooded town Wade wades to whoever the story has him talk to next.
-    if (g.space === 'line' && !g.panel) return play(nextStop(onFoot(g)).game, n + 1)
     if (g.home) {
       const next = writeHome(g)
       assert.deepEqual(next.story, textBuild(next), next.story.scene)
       return play(next, n + 1)
     }
+    const firstNote = available(g).find((s) => s.note !== undefined)
+    if (firstNote) {
+      const next = pickSpot(g, firstNote.id)
+      assert.deepEqual(next.story, textBuild(next), next.story.scene)
+      return play(next, n + 1)
+    }
+    // In the jail Wade walks to whoever is in play: Barnette at the bars, then the man at the desk.
+    if (g.space === 'jail') return play(jailTalk(g, available(g)[0]!.id as 'barnette' | 'ashby'), n + 1)
+    // At the help tent Wade walks to whoever is in play: Joan, or the flap on his way out.
+    if (g.space === 'helpTent') {
+      const spot = available(g)[0]!
+      return play(interact(walk(g, [[spot.x, spot.z + (spot.z > 0 ? -0.9 : 0.9)]])), n + 1)
+    }
+    // In the flooded town Wade wades to whoever the story has him talk to next.
+    if (g.space === 'line') return play(nextStop(onFoot(g)).game, n + 1)
     // In the land office Wade walks over to Lucy at the foot of the stair to talk.
-    if (g.space === 'office' && !g.panel) return play(officeReach(g, 'lucy'), n + 1)
-    // Out to the cabin Wade rides in Eli's boat; when it stops he leans over to the knot and the scene's menu comes up.
-    if (g.space === 'cabin' && !g.panel) return play(interact(wait(g, (x) => focus(x)?.id === 'knot')), n + 1)
-    // At the Silver Pan Wade listens to Hank, gets up and fights at Eli's shoulder until the law comes in, and lets go when he sees the
-    // headlights: the fight's notes are each menu's first.
-    if (g.space === 'pan' && !g.panel) {
+    if (g.space === 'office') return play(officeReach(g, 'lucy'), n + 1)
+    // Out to the cabin Wade rides in Eli's boat; when it stops he leans over to the knot.
+    if (g.space === 'cabin') return play(interact(wait(g, (x) => focus(x)?.id === 'knot')), n + 1)
+    // At the Silver Pan Wade listens to Hank, gets up and fights at Eli's shoulder until the law comes in.
+    if (g.space === 'pan') {
       const next = playOut(g, { opened: 'gotUp', move: 'shove', stood: true, redHanded: false })
       assert.deepEqual(next.story, textBuild(next), next.story.scene)
       return play(next, n + 1)
     }
-    assert.equal(g.panel?.kind, 'story', `${g.story.scene} in ${g.space} has no menu`)
-    const note = g.panel.buttons.find((b) => b.id.startsWith('note:'))
-    assert.ok(note, `${g.story.scene} offers no note`)
-    const next = press(g, note.id)
-    assert.deepEqual(next.story, textBuild(next), next.story.scene)
-    return play(next, n + 1)
+    throw new Error(`unexpected state at ${g.story.scene} in ${g.space}`)
   }
   const last = play(interact(onLine), 0)
   assert.equal(handedOff(last), false)

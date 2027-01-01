@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu, place } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, handedOff, press, still, tick } from './prologue.ts'
+import { available, focus, handedOff, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
-import { jailTalk } from './drive.ts'
+import { jailTalk, walk } from './drive.ts'
 import { present, solids, spaces } from './levels.ts'
 import { CELL_SPAWN, inCell } from './jail.ts'
-import { blocked } from './world.ts'
+import { angleTo, blocked } from './world.ts'
 
 // The drunk tank and Ashby at the desk (#118): from the first choice of every Act 1 menu up to the cell, played in the
 // engine build's logic headless, and checked against the text build on the same `--choices` path.
@@ -23,7 +23,19 @@ const cell = startFrom(hash(TO_TANK), '')
 
 const answers = menu(cell.story).options.map((o) => o.note)
 
-const answer = (note: string): Game => press(jailTalk(cell, 'barnette'), `note:${note}`)
+const cellStand: Readonly<Record<string, readonly [number, number]>> = {
+  coverEli: [-2.1, 0.2],
+  blameEli: [-2.6, -2.0],
+  sideCurly: [-3.4, -1.4],
+}
+
+const answer = (note: string): Game => {
+  const staged = skipActiveCutscene(jailTalk(cell, 'barnette'))
+  const spot = available(staged).find((s) => s.id === note)!
+  const there = walk(staged, [cellStand[note]!])
+  const yaw = angleTo(there.pos, spot)
+  return interact({ ...there, facing: yaw, view: yaw })
+}
 
 const shown = (g: Game): readonly string[] =>
   spaces.jail.figures
@@ -50,21 +62,22 @@ test('the cell holds Wade: he cannot walk through the bars to the desk', () => {
   assert.ok(inCell(g.pos), `at ${g.pos.x},${g.pos.z}`)
 })
 
-test('Barnette at the bars is the only one to talk to, and he asks for a name with every answer the story offers', () => {
+test('Barnette at the bars plays a1_tank_barnette and hands off to three untimed diegetic Decision 1 cell spots', () => {
   assert.deepEqual(available(cell).map((i) => i.id), ['barnette'])
   const asked = jailTalk(cell, 'barnette')
-  assert.equal(asked.panel?.title, menu(cell.story).title)
-  assert.equal(asked.panel?.text, menu(cell.story).text)
-  assert.deepEqual(asked.panel?.buttons.map((b) => b.id), answers.map((n) => `note:${n}`), 'every decision 1 note, and no way to walk off')
+  assert.equal(asked.panel, undefined)
+  assert.equal(asked.cutscene?.id, 'a1_tank_barnette')
+  const staged = skipActiveCutscene(asked)
+  assert.deepEqual(available(staged).map((i) => i.id), answers, 'every decision 1 note as a physical cell spot')
 })
 
-test('decision 1 is held and not timed: ten minutes at the bars sends no note', () => {
-  const asked = jailTalk(cell, 'barnette')
-  const waited = Array.from({ length: 30 * 600 }).reduce<Game>((acc) => tick(acc, still, 1 / 30), asked)
-  assert.deepEqual(waited.path, asked.path)
-  assert.deepEqual(waited.story, asked.story)
-  assert.deepEqual(waited.panel, asked.panel)
-  assert.deepEqual(waited.pos, asked.pos)
+test('decision 1 is held and not timed: ten minutes in the cell after Barnette speaks sends no note', () => {
+  const staged = skipActiveCutscene(jailTalk(cell, 'barnette'))
+  const waited = Array.from({ length: 30 * 600 }).reduce<Game>((acc) => tick(acc, still, 1 / 30), staged)
+  assert.deepEqual(waited.path, staged.path)
+  assert.deepEqual(waited.story, staged.story)
+  assert.equal(waited.panel, undefined)
+  assert.deepEqual(waited.pos, staged.pos)
 })
 
 answers.forEach((note) =>
@@ -95,18 +108,16 @@ test("the text's variants play out from state: Eli stays when blamed, Curly clap
 })
 
 answers.forEach((note, i) =>
-  test(`${note}: Ashby at the desk, then parity at the letter home`, () => {
+  test(`${note}: Ashby at the desk plays a1_ashby_bail, then parity at the letter home`, () => {
     const desk = jailTalk(answer(note), 'ashby')
-    assert.equal(focus({ ...desk, panel: undefined })?.id, 'ashby')
-    assert.equal(desk.panel?.title, menu(desk.story).title)
-    assert.equal(desk.panel?.text, menu(desk.story).text, "the scene's own text: the torn charge sheet, the card")
-    const thanks = desk.panel!.buttons.find((b) => b.id.startsWith('note:'))!
-    const letter = press(desk, thanks.id)
+    assert.equal(desk.panel, undefined)
+    assert.equal(desk.cutscene?.id, 'a1_ashby_bail')
+    const letter = skipActiveCutscene(desk)
     assert.equal(place(letter.story), 'eielsonBarracks')
     assert.deepEqual(letter.path, [...TO_TANK, i + 1, 1], 'the same --choices path as the text build')
     assert.deepEqual(letter.story, textBuild(letter))
     assert.deepEqual(letter.story, startFrom(hash(letter.path), '').story)
     assert.equal(handedOff(letter), false)
-    assert.equal(letter.panel?.title, menu(letter.story).title, 'the letter plays as its menu')
+    assert.equal(letter.panel?.title, menu(letter.story).title, 'the letter plays as its tactile sheet')
   }),
 )

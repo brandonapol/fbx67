@@ -1,10 +1,10 @@
 import type { Game, Input } from './prologue.ts'
-import { interact, press, tick } from './prologue.ts'
+import { interact, skipActiveCutscene, tick } from './prologue.ts'
 import type { Brawl, Opened } from './barfight.ts'
-import { ENDS_AT, FACING_HANK, WADE_STOOL, wade, who } from './barfight.ts'
+import { ENDS_AT, FACING_HANK, STAND_UP_SPOT, STAY_SEATED_SPOT, WADE_STOOL, wade, who } from './barfight.ts'
 import { COUNTER, MOOSE_RACK, POOL_TABLE } from './silverPan.ts'
 import type { Vec } from './world.ts'
-import { distance, normalize, sub, vec } from './world.ts'
+import { angleTo, distance, normalize, sub, vec } from './world.ts'
 
 // A scripted player for the barfight: from the opening prompt, plays the whole fight through the game's own tick with
 // the inputs a player would give, aiming at one ending. The barfight's tests and the parity ratchet (notesRatchet.ts)
@@ -97,12 +97,24 @@ export const inputFor = (p: Plan, b: Brawl): Input => {
   return stand(p, b)
 }
 
-// On his stool, Wade turns to Hank and listens: the speech and the shove's prompt come up.
-export const listen = (g: Game): Game => (g.panel ? g : interact({ ...g, pos: WADE_STOOL, facing: FACING_HANK, view: FACING_HANK, vel: vec(0, 0) }))
+// On his stool, Wade turns to Hank and listens: his speech cutscene plays and hands off to the diegetic stool spots.
+export const listen = (g: Game): Game => {
+  if (g.staged === 'a1_barfight_hank') return g
+  if (g.cutscene) return skipActiveCutscene(g)
+  const started = interact({ ...g, pos: WADE_STOOL, facing: FACING_HANK, view: FACING_HANK, vel: vec(0, 0) })
+  return skipActiveCutscene(started)
+}
 
-// From arriving at the Pan, or from the opening prompt, to the cell: the game after the law is in and the notes are sent.
+// From the post-speech stool handoff, commits to standing up or staying seated diegetically.
+export const openFight = (g: Game, opened: Opened): Game => {
+  const spot = opened === 'gotUp' ? STAND_UP_SPOT : STAY_SEATED_SPOT
+  const yaw = angleTo(g.pos, spot)
+  return interact({ ...g, facing: yaw, view: yaw })
+}
+
+// From arriving at the Pan, or from the post-speech handoff, to the cell: the game after the law is in and the notes are sent.
 export const playOut = (arrived: Game, p: Plan): Game => {
-  let g = press(listen(arrived), `fight:${p.opened}`)
+  let g = openFight(listen(arrived), p.opened)
   while (g.brawl) g = tick(g, inputFor(p, g.brawl), DT)
   return g
 }

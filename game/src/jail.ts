@@ -109,9 +109,17 @@ export const jail: Space = {
   figures,
   spots: [
     { id: 'barnette', x: BARNETTE_AT_BARS.x, z: BARNETTE_AT_BARS.z, r: 1.5, prompt: 'Go to the bars' },
+    { id: 'coverEli', x: -1.7, z: 0.2, r: 1.3, note: 'coverEli', prompt: 'Step to the bars: "I started it."' },
+    { id: 'blameEli', x: -2.6, z: -2.6, r: 1.4, note: 'blameEli', prompt: 'Point at Eli: "He threw the first punch."' },
+    { id: 'sideCurly', x: -3.9, z: -1.4, r: 1.4, note: 'sideCurly', prompt: 'Nod at Curly: "Ask Curly. He saw it."' },
     { id: 'ashby', x: ASHBY_AT.x, z: ASHBY_AT.z, r: 1.9, prompt: 'Talk to the man at the desk' },
   ],
 }
 
-// Barnette at the bars until Wade has answered him; the man at the desk after.
-export const jailSpot = (s: State, id: string): boolean => (id === 'barnette') !== answered(s)
+// Barnette at the bars until Wade has answered him; after his cutscene, Decision 1's three untimed diegetic cell spots
+// stand inside the cell. Once answered, Ashby waits at the desk.
+export const jailSpot = (s: State, id: string, staged?: string): boolean => {
+  if (answered(s)) return id === 'ashby'
+  if (staged === 'a1_tank_barnette') return id === 'coverEli' || id === 'blameEli' || id === 'sideCurly'
+  return id === 'barnette'
+}

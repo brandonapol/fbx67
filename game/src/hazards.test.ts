@@ -53,7 +53,7 @@ const at = (name: string): Game => startFrom(`#path=${PATHS[name]!.join(',')}`, 
 
 // Out on the street with no menu open, at a point of the town. At the errand the story is at the tent while Wade
 // still wades up to it (trail.ts, walksUp).
-const wading = (name: string, x: number, z: number): Game => ({ ...at(name), space: 'line', panel: undefined, pos: vec(x, z), vel: vec(0, 0) })
+const wading = (name: string, x: number, z: number): Game => ({ ...at(name), space: 'line', panel: undefined, cutscene: undefined, pos: vec(x, z), vel: vec(0, 0) })
 
 const run = (g: Game, input: Input, seconds: number): Game =>
   Array.from({ length: Math.round(seconds / DT) }).reduce<Game>((cur) => tick(cur, input, DT), g)

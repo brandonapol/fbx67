@@ -80,12 +80,18 @@ const steer = (g: Game): Step => {
 }
 
 export const nextStep = (g: Game): Step => {
+  if (g.cutscene) return { kind: 'key', key: 'Enter' }
   if (g.brawl) return steer(g)
   if (g.home) return g.home.writing ? { kind: 'wait' } : firstChoice(g, sheet(g.home).buttons.map((b) => `note:${b.note}`))
   if (g.panel) return firstChoice(g, g.panel.buttons.map((b) => b.id))
   // Holding a spot, lying down, swept by the current, or on a ride with nothing to use yet: the game moves on alone.
   const here = available(g)
-  const spot = here.find((s) => s.id === prefer[g.space]) ?? here[0]
+  const firstNote = menu(g.story).options.find((o) => o.n === 1)?.note
+  const spot =
+    here.find((s) => firstNote !== undefined && s.note === firstNote) ??
+    here.find((s) => s.id === 'standUp') ??
+    here.find((s) => s.id === prefer[g.space]) ??
+    here[0]
   if (g.holding || g.sleeping !== undefined || g.swept !== undefined || !spot) return { kind: 'wait' }
   if (focus(g)?.id === spot.id) return { kind: 'interact', spot: spot.id, hold: spot.hold !== undefined }
   // Seated in Eli's boat (the ride poles on to the cabin alone), or in reach but turned away: only look at it.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu, mission, notebook, place, sendMission, weather } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, label, press, still, tick } from './prologue.ts'
+import { available, focus, interact, label, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { posed, poses } from './probe.ts'
 import { DT } from './drive.ts'
@@ -12,7 +12,7 @@ import { cabin, cabinRide } from './cabinRide.ts'
 import { KNOT_AT, KNOT_SHOT, KNOT_SPOT, LOOP_AT, LOOP_R, SAWHORSE_AT, TAIL_END, closeUp, knotProps, loop, tail } from './knot.ts'
 import { engineSenders, walk } from './notesRatchet.ts'
 import type { Vec } from './world.ts'
-import { distance } from './world.ts'
+import { angleTo, distance } from './world.ts'
 
 // The knot close-up and the cut line at the cabin (#168): at the end of the ride Wade leans over the gunwale, the camera
 // goes close on the backward bowline, and the scene's own menu offers showing Eli or cutting it and saying nothing.
@@ -24,18 +24,24 @@ const textBuild = (g: Game) => replay(g.path).at(-1)!
 // The search for Eli skipped (cabinRide.test.ts): a text-build path that ends on a1_body.
 const SKIPPED = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1]
 
-const rideOut = (g: Game): Game => (g.panel || (g.ride ?? 0) >= cabinRide.time ? g : rideOut(tick(g, still, DT)))
+const rideOut = (g: Game): Game => (g.panel || g.cutscene || (g.ride ?? 0) >= cabinRide.time ? g : rideOut(tick(g, still, DT)))
 
 const boarded = startFrom(hash(SKIPPED), '')
 const there = rideOut(boarded)
 const looking = interact(there)
+const staged = skipActiveCutscene(looking)
 
-// Presses each panel's first button until the story leaves the cabin, checking parity with the text build on the way.
+const pickSpot = (g: Game, id: string): Game => {
+  const spot = available(g).find((s) => s.id === id)!
+  const yaw = angleTo(g.pos, spot)
+  return interact({ ...g, facing: yaw, view: yaw })
+}
+
+// Finishes any active cutscene at the cabin until Wade reaches the help tent, checking parity with the text build.
 const ashore = (g: Game, n = 0): Game => {
   if (g.space !== 'cabin' || n > 4) return g
-  const note = g.panel?.buttons[0]?.id ?? ''
-  assert.ok(note.startsWith('note:'), `${g.story.scene} at the cabin offers a note`)
-  const next = press(g, note)
+  assert.ok(g.cutscene, `${g.story.scene} at the cabin plays its cutscene`)
+  const next = skipActiveCutscene(g)
   assert.deepEqual(next.story, textBuild(next), next.story.scene)
   return ashore(next, n + 1)
 }
@@ -62,15 +68,12 @@ test('the ride ends with no menu: the knot is in front of Wade, to lean over and
   assert.equal(closeUp(there.look, there.space), undefined, 'the follow camera until he looks')
 })
 
-test("looking goes close on the knot and brings up the scene's own menu, with no way to look away", () => {
-  assert.equal(looking.look, 'knot')
-  assert.deepEqual(closeUp(looking.look, looking.space), KNOT_SHOT)
-  assert.equal(looking.panel?.kind, 'story')
-  assert.equal(looking.panel?.title, menu(there.story).title)
-  assert.equal(looking.panel?.text, menu(there.story).text, "the scene's own text")
-  assert.deepEqual(looking.panel?.buttons.map((b) => b.id), menu(there.story).options.map((o) => `note:${o.note}`))
+test('looking plays a1_body_knot on KNOT_SHOT and hands off to pointOutKnot and cutKnot diegetically', () => {
+  assert.equal(looking.panel, undefined)
+  assert.equal(looking.cutscene?.id, 'a1_body_knot')
   assert.deepEqual(looking.story, there.story, 'looking sends nothing')
-  assert.deepEqual(tick(looking, still, 5), { ...looking, t: looking.t + 5 }, 'nothing moves under the menu')
+  assert.equal(staged.cutscene, undefined)
+  assert.deepEqual(available(staged).map((s) => s.id), ['pointOutKnot', 'cutKnot'])
 })
 
 // The close-up's camera, as a pinhole: right and up on the image plane, over depth.
@@ -109,9 +112,9 @@ test('in the close-up frame the whole knot is in view and the tail is drawn outs
 const NOTES = { pointOutKnot: 'pointedItOut', cutKnot: 'cutItSilently' } as const
 
 Object.entries(NOTES).forEach(([note, ending]) =>
-  test(`${note} from the close-up sends ${ending}: parity with the text build at a1_ruling, and the line in the notebook`, () => {
+  test(`${note} from the knot handoff sends ${ending}: parity with the text build at a1_ruling, and the line in the notebook`, () => {
     const option = menu(there.story).options.find((o) => o.note === note)!
-    const next = press(looking, `note:${note}`)
+    const next = pickSpot(staged, note)
     assert.deepEqual(next.path, [...SKIPPED, option.n], 'the same --choices path as the text build')
     const tent = ashore(next)
     assert.equal(tent.story.scene, 'a1_ruling')
@@ -128,13 +131,13 @@ Object.entries(NOTES).forEach(([note, ending]) =>
   }),
 )
 
-test('showing Eli keeps the close-up while he looks, still in the boat', () => {
-  const eli = press(looking, 'note:pointOutKnot')
+test('showing Eli plays a1_knot_eli while he looks, still in the boat, and hands off with liftBody', () => {
+  const eli = pickSpot(staged, 'pointOutKnot')
   assert.equal(eli.story.scene, 'a1_knot')
   assert.equal(eli.space, 'cabin')
-  assert.equal(eli.look, 'knot')
-  assert.deepEqual(eli.panel?.buttons.map((b) => b.id), menu(eli.story).options.map((o) => `note:${o.note}`))
-  assert.deepEqual(available(eli), [], 'the knot is cut; nothing to lean to')
+  assert.equal(eli.panel, undefined)
+  assert.equal(eli.cutscene?.id, 'a1_knot_eli')
+  assert.deepEqual(available(eli), [], 'cutscene active; nothing to lean to')
 })
 
 test('the cut piece stays in the notebook from then on, on both choices', () => {
@@ -163,9 +166,10 @@ test('the close-up capture poses hold the boat at the end of the ride, in each m
 
 // Found when the help tent's test started from a link to Eli looking at the knot: the boat stopped, the knot was already
 // cut, and nothing came up.
-test('a link to Eli looking at the knot rides out and brings up its menu, since the knot is already cut', () => {
+test('a link to Eli looking at the knot rides out and plays a1_knot_eli', () => {
   const eli = rideOut(startFrom(hash([...SKIPPED, 1]), ''))
   assert.equal(eli.story.scene, 'a1_knot')
   assert.equal(eli.space, 'cabin')
-  assert.deepEqual(eli.panel?.buttons.map((b) => b.id), menu(eli.story).options.map((o) => `note:${o.note}`))
+  assert.equal(eli.panel, undefined)
+  assert.equal(eli.cutscene?.id, 'a1_knot_eli')
 })

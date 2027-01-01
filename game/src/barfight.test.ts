@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu, mission, sendMission } from '../../text-game/src/story.ts'
 import type { Game, Input } from './prologue.ts'
-import { available, canLight, focus, interact, label, press, still, tick } from './prologue.ts'
+import { available, canLight, focus, interact, label, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { present, solids, spaces } from './levels.ts'
 import type { Brawl } from './barfight.ts'
-import { CURLY_AT, ENDS_AT, JOINERS, everybodys,  FACING_HANK, HANK_SPOT, OFFICER, OUT_TIME, WADE_STOOL, WARN_AT, begin, canRestart, checkpoint, noteOf, placed, play, restart, roomOf, sceneNotes, wade, who } from './barfight.ts'
-import { DT, PLANS, inputFor, listen, noteFor, playOut } from './barfightBot.ts'
+import { CURLY_AT, ENDS_AT, JOINERS, everybodys, FACING_HANK, HANK_SPOT, OFFICER, OUT_TIME, STAND_UP_SPOT, STAY_SEATED_SPOT, WADE_STOOL, WARN_AT, begin, canRestart, checkpoint, noteOf, placed, play, restart, roomOf, sceneNotes, wade, who } from './barfight.ts'
+import { DT, PLANS, inputFor, listen, noteFor, openFight, playOut } from './barfightBot.ts'
 import type { Fight } from './combat.ts'
 import { idle } from './combat.ts'
 import { COUNTER, MOOSE_RACK, STOVE } from './silverPan.ts'
@@ -29,10 +29,10 @@ const opening = listen(arrived)
 
 const room = roomOf(spaces.pan.props, spaces.pan.figures)
 
-// Every frame of a fight from the opening prompt, with the scripted player's plan or a fixed input.
+// Every frame of a fight from the post-speech handoff, with the scripted player's plan or a fixed input.
 const frames = (g0: Game, opened: 'gotUp' | 'stayedSeated', input: (b: Brawl) => Input): readonly Game[] => {
   const out: Game[] = []
-  let g = press(g0, `fight:${opened}`)
+  let g = openFight(g0, opened)
   while (g.brawl) {
     out.push(g)
     g = tick(g, input(g.brawl), DT)
@@ -47,24 +47,26 @@ test('arriving at the Silver Pan, Wade is on his stool facing Hank across the ba
   assert.deepEqual(available(arrived), [HANK_SPOT], 'Hank is the one thing to turn to')
   assert.equal(focus(arrived)?.id, 'hank', 'from the stool, without a step')
   assert.equal(label(arrived, focus(arrived)!), HANK_SPOT.prompt)
-  assert.deepEqual(interact(arrived), opening)
-  assert.deepEqual(available(press(opening, 'fight:gotUp')), [], 'once the fight is on there is nothing to listen to')
+  const speech = interact(arrived)
+  assert.equal(speech.cutscene?.id, 'a1_barfight_hank')
+  assert.equal(speech.panel, undefined)
+  assert.deepEqual(skipActiveCutscene(speech), opening)
+  assert.deepEqual(available(openFight(opening, 'gotUp')), [], 'once the fight is on there is nothing to listen to')
 })
 
-test("listening to Hank, his speech plays as the scene's own text over the bar, with the shove's prompt", () => {
+test('listening to Hank plays a1_barfight_hank and hands off to the diegetic stool actions', () => {
   assert.equal(opening.story.scene, 'a1_barfight')
   assert.equal(opening.space, 'pan')
-  assert.equal(focus(opening), undefined, 'nothing to focus under the speech')
+  assert.equal(opening.panel, undefined)
+  assert.equal(opening.cutscene, undefined)
+  assert.equal(opening.staged, 'a1_barfight_hank')
   assert.equal(mission(opening.story)?.id, 'theBarfight')
   assert.deepEqual(opening.pos, WADE_STOOL, 'on his stool at the bar')
-  assert.equal(opening.panel?.kind, 'story')
-  assert.equal(opening.panel?.title, menu(opening.story).title)
-  assert.equal(opening.panel?.text, menu(opening.story).text, "the scene's text, not a copy")
-  assert.deepEqual(opening.panel?.buttons.map((b) => b.id), ['fight:gotUp', 'fight:stayedSeated'])
-  assert.equal(opening.panel?.buttons[1]?.label, menu(opening.story).options.find((o) => o.note === 'stayInSeat')?.label, "staying seated is the story's own choice")
-  assert.equal(opening.brawl, undefined, 'no fight under the speech')
+  assert.deepEqual(available(opening).map((s) => s.id), [STAND_UP_SPOT.id, STAY_SEATED_SPOT.id])
+  assert.equal(focus(opening)?.id, STAND_UP_SPOT.id, 'handoff faces the shove')
+  assert.equal(opening.brawl, undefined, 'no fight until Wade chooses')
   const waited = tick(opening, still, 30)
-  assert.deepEqual([waited.story, waited.path, waited.brawl], [opening.story, opening.path, undefined], 'the speech waits for the player')
+  assert.deepEqual([waited.story, waited.path, waited.brawl], [opening.story, opening.path, undefined], 'the shove waits for the player')
 })
 
 test('the Pan is Act 1 at the Silver Pan: its people stand clear of the room, and Wade starts clear of every solid', () => {
@@ -275,7 +277,7 @@ test('no rain falls inside the Silver Pan in the flood: it is lit as an interior
 // with the scripted player until `stop` says so.
 const kept = (opened: 'gotUp' | 'stayedSeated', stop: (g: Game) => boolean) => {
   const plan = PLANS.find((p) => p.opened === opened && p.move === 'bottle' && p.redHanded)!
-  let g = press(opening, `fight:${opened}`)
+  let g = openFight(opening, opened)
   let shove = checkpoint(undefined, opening, g)
   while (g.brawl && !stop(g)) {
     const next = tick(g, inputFor(plan, g.brawl), DT)
@@ -285,7 +287,7 @@ const kept = (opened: 'gotUp' | 'stayedSeated', stop: (g: Game) => boolean) => {
   return { g, shove }
 }
 
-test('the pause menu restarts the fight from the shove: mid-fight or with the law in the door, back to the opening prompt', () => {
+test('the pause menu restarts the fight from the shove: mid-fight or with the law in the door, back to the diegetic stool handoff', () => {
   const stops: readonly ((g: Game) => boolean)[] = [(g) => g.brawl!.fight.t > 20, (g) => g.brawl!.fight.over, (g) => (g.brawl!.out ?? 0) > OUT_TIME / 2]
   for (const opened of ['gotUp', 'stayedSeated'] as const)
     for (const stop of stops) {
@@ -295,7 +297,7 @@ test('the pause menu restarts the fight from the shove: mid-fight or with the la
       const back = restart(g, shove)
       assert.deepEqual(back, opening, 'the game as it stood at the shove')
       assert.deepEqual([back.story, back.path], [opening.story, opening.path], 'the story heard nothing')
-      assert.deepEqual(back.panel?.buttons.map((b) => b.id), ['fight:gotUp', 'fight:stayedSeated'], 'get up or stay seated, again')
+      assert.deepEqual(available(back).map((s) => s.id), [STAND_UP_SPOT.id, STAY_SEATED_SPOT.id], 'stand up or stay seated, again')
       assert.deepEqual(playOut(back, PLANS[0]!).path, playOut(opening, PLANS[0]!).path, 'the fight plays again from there')
     }
 })

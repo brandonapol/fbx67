@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { menu } from '../../text-game/src/story.ts'
 import { replayPath, startFrom } from '../src/start.ts'
 import type { Game } from '../src/prologue.ts'
-import { interact, press, still, tick } from '../src/prologue.ts'
+import { interact, press, skipActiveCutscene, still, tick } from '../src/prologue.ts'
 import { sheet } from '../src/letters.ts'
 import type { Vec } from '../src/world.ts'
 import { distance, sub, vec } from '../src/world.ts'
@@ -28,6 +28,7 @@ const walkTo = (g: Game, to: Vec): Game => {
 // until it fills), a walk heads for the spot until it is in focus, and a wait lets the game run.
 const act = (g: Game, s: Step): Game => {
   if (s.kind === 'key') {
+    if (s.key === 'Enter' && g.cutscene) return skipActiveCutscene(g)
     const i = Number(s.key) - 1
     const id = g.home ? `note:${sheet(g.home).buttons[i]!.note}` : g.panel!.buttons[i]!.id
     return press(g, id)
@@ -107,7 +108,7 @@ test('a press of interact is made only while the live game still offers the plan
   assert.equal(nextStep(turned).kind, 'walk', 'turned away, the plan aims at Hank again')
   const aimed = act(turned, nextStep(turned))
   assert.ok(offers(step, aimed), 'aimed at Hank again, he is offered')
-  assert.ok(act(aimed, step).panel, 'and the press opens the speech')
+  assert.equal(act(aimed, step).cutscene?.id, 'a1_barfight_hank', 'and the press starts the speech cutscene')
 })
 
 test('at the Pan’s beat the run also takes the fight at its peak: a frame per band, and the peak sampled on its own row (#177)', () => {

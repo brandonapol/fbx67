@@ -4,14 +4,14 @@ import { existsSync } from 'node:fs'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu, place } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
-import { CIGARETTE, available, canLight, focus, interact, press, shows, start } from './prologue.ts'
+import { CIGARETTE, available, canLight, focus, interact, press, shows, skipActiveCutscene, start } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { hold, officeReach, officeStands, walk } from './drive.ts'
 import { solids, spaces } from './levels.ts'
 import { spaceFor } from './router.ts'
 import { LUCY_AT, LUCY_REACH, PILE_AT, RISE, SPAWN, STAIR_FOOT_Z, STAIR_X, STEPS, TREAD, handrail, holdsLedger, pieces, railPosts, takesIt } from './landoffice.ts'
 import type { Vec } from './world.ts'
-import { RADIUS, blocked, distance, hits, vec } from './world.ts'
+import { RADIUS, angleTo, blocked, distance, hits, vec } from './world.ts'
 import { engineSenders, walk as walkStory } from './notesRatchet.ts'
 import { lighting } from './lighting.ts'
 
@@ -50,13 +50,14 @@ test("the land office's place id has a spawn point clear of every solid, and ope
   assert.equal(laughed.space, 'office', 'the other way in, past Joan laughing, lands in the same room')
 })
 
-test('Lucy at the foot of the stair asks with every answer the story offers', () => {
+test('Lucy at the foot of the stair plays a1_lucy_office and hands off to offerPhotos and noIdea diegetically', () => {
   assert.deepEqual(ids(office), ['ledgers', 'lucy'])
-  const asked = officeReach(office, 'lucy')
-  assert.equal(asked.panel?.title, menu(office.story).title)
-  assert.equal(asked.panel?.text, menu(office.story).text, "the scene's own text")
-  assert.deepEqual(asked.panel?.buttons.map((b) => b.id), [...notes.map((n) => `note:${n}`), 'close'])
-  assert.deepEqual(asked.story, office.story)
+  const cut = officeReach(office, 'lucy')
+  assert.equal(cut.panel, undefined)
+  assert.equal(cut.cutscene?.id, 'a1_lucy_office')
+  assert.deepEqual(cut.story, office.story)
+  const staged = skipActiveCutscene(cut)
+  assert.deepEqual(ids(staged), ['noIdea', 'offerPhotos'])
 })
 
 test('carrying ledgers: one off the pile, handed up to Lucy, and she talks again once his hands are empty', () => {
@@ -71,7 +72,7 @@ test('carrying ledgers: one off the pile, handed up to Lucy, and she talks again
   assert.equal(again.carrying, undefined)
   assert.deepEqual(again.story, office.story, 'the ledgers change nothing the story keeps')
   assert.deepEqual(again.path, office.path)
-  assert.equal(interact(again).panel?.title, menu(office.story).title)
+  assert.equal(interact(again).cutscene?.id, 'a1_lucy_office')
 })
 
 test('smoking is a held action: holding interact with nothing in front of Wade lights one', () => {
@@ -105,13 +106,15 @@ const smoked = officeReach(lit, 'lucy')
 
 notes.forEach((note, i) =>
   [
-    ['without a cigarette', officeReach(office, 'lucy')],
-    ['with one', smoked],
+    ['without a cigarette', skipActiveCutscene(officeReach(office, 'lucy'))],
+    ['with one', skipActiveCutscene(smoked)],
   ].forEach(([how, asked]) =>
     test(`${note}, ${how}: parity with the text build at Saturday at the Silver Pan`, () => {
       const g = asked as Game
       assert.ok(distance(g.pos, spaces.office.figures.find((f) => f.id === 'lucy')!.at) < 1.6)
-      const next = press(g, `note:${note}`)
+      const spot = available(g).find((s) => s.id === note)!
+      const yaw = angleTo(g.pos, spot)
+      const next = interact({ ...g, facing: yaw, view: yaw })
       assert.deepEqual(next.path, [...TO_LUCY, i + 1], 'the same --choices path as the text build')
       assert.deepEqual(next.story, textBuild(next))
       assert.deepEqual(next.story, startFrom(hash(next.path), '').story)

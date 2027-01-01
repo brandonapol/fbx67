@@ -36,8 +36,12 @@ export const LUCY_REACH = 1.6
 export const takesIt = (pos: Vec): boolean => distance(pos, LUCY_AT) <= LUCY_REACH
 
 // What Wade can reach for, by what is in his hands: a ledger off the pile, or the one he carries handed up to Lucy.
-// She talks to him with his hands empty.
-export const officeSpot = (carrying: boolean, id: string): boolean => (id === 'handLedger') === carrying
+// She talks to him with his hands empty; after her setup cutscene, Wade commits to getting the photos or hangs back.
+export const officeSpot = (carrying: boolean, id: string, staged?: string): boolean => {
+  if (carrying) return id === 'handLedger'
+  if (staged === 'a1_lucy_office') return id === 'offerPhotos' || id === 'noIdea'
+  return id === 'ledgers' || id === 'lucy'
+}
 
 // The ledger is in his hands from the pile until Lucy takes it (render.ts draws it there).
 export const holdsLedger = (g: Readonly<{ space: string; carrying?: 'ledger' }>): boolean => g.space === 'office' && g.carrying === 'ledger'
@@ -382,6 +386,8 @@ export const office: Space = {
   spots: [
     { id: 'ledgers', x: PILE_AT.x, z: PILE_AT.z, r: 1.5, prompt: 'Pick up a wet ledger' },
     { id: 'lucy', x: LUCY_AT.x, z: LUCY_AT.z, r: LUCY_REACH, prompt: 'Talk to Lucy' },
+    { id: 'offerPhotos', x: LUCY_AT.x, z: LUCY_AT.z, r: LUCY_REACH, note: 'offerPhotos', prompt: '"I can get you Owen\'s aerial photos."' },
+    { id: 'noIdea', x: 2.0, z: -2.8, r: 1.8, note: 'noIdea', prompt: '"I don\'t know. I could get in trouble."' },
     { id: 'handLedger', x: LUCY_AT.x, z: LUCY_AT.z, r: LUCY_REACH, prompt: 'Hand Lucy the ledger' },
   ],
 }
