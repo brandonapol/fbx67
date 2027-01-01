@@ -354,9 +354,13 @@ const barracks = spawnAt('eielsonBarracks')
 // The way back to the records room from the photo lab's front door: the open east end of the counter, which the lab
 // hall door is past. The photo lab's menu (when Wade goes in, or whether) comes up here (photoLab.ts).
 export const LAB_SPOT: Interactable = { id: 'recordsWay', x: 163.5, z: 38, r: 3, prompt: 'Look past the counter to the records room' }
+export const LUNCH_WAY_SPOT: Interactable = { id: 'lunchWay', x: 163.6, z: 37.8, r: 2.2, note: 'lunch' }
+export const LOCKUP_WAY_SPOT: Interactable = { id: 'lockupWay', x: 160.8, z: 37.8, r: 2.2, note: 'afterLockup' }
 
 // The index card's three drawers, on the north face of the first row in from the door (photoLab.ts).
 export const DRAWERS: Interactable = { id: 'drawers', x: 168, z: 57.3, r: 1.5, prompt: 'Open the drawers on the index card' }
+export const CROSS_CHECK_SPOT: Interactable = { id: 'crossCheckDrawers', x: 168.4, z: 57.1, r: 1.8, note: 'crossCheck' }
+export const PULL_ALL_SPOT: Interactable = { id: 'pullAllDrawers', x: 166.9, z: 57.1, r: 1.8, note: 'pullAll' }
 
 // The Major's office (majorsCabinet.ts): his desk with the calendar on it, and the cabinet against the north wall, where
 // Wade dials, pries, photographs and puts back. Holds are seconds.
@@ -390,7 +394,7 @@ export const eielson: Space = {
   spawn: vec(barracks.x, barracks.z),
   props: pieces,
   figures: [{ id: 'major', at: MAJOR_AT, facing: 0, coat: '#3a4a63', skin: '#dcae8c', hair: '#8e8a84', height: 1.8, activity: 'stand', when: (s) => beatSpot(s, MAJOR_SPOT.id) }],
-  spots: [LAB_SPOT, DRAWERS, DESK_SPOT, DIAL_SPOT, PRY_SPOT, PAGE_SPOT, BACK_SPOT, MAJOR_SPOT],
+  spots: [LAB_SPOT, LUNCH_WAY_SPOT, LOCKUP_WAY_SPOT, DRAWERS, CROSS_CHECK_SPOT, PULL_ALL_SPOT, DESK_SPOT, DIAL_SPOT, PRY_SPOT, PAGE_SPOT, BACK_SPOT, MAJOR_SPOT],
 }
 
 // The nav graph: the base's walkable network as nodes on the base map's routes, through the doors, and the straight

@@ -132,9 +132,11 @@ const stripProps: readonly Prop[] = [
 
 const curly: Figure = { id: 'curly', cast: 'curly', at: CURLY_AT, facing: Math.PI / 2, height: 1.75, activity: 'stand' }
 
-// Talking to Curly opens the scene's menu; watching him is only a look.
+// Talking to Curly opens the setup cutscene; watching him is only a look.
 export const CURLY_SPOT: Interactable = { id: 'curly', x: CURLY_AT.x, z: CURLY_AT.z, r: 2.2, prompt: 'Talk to Curly' }
 export const WATCH_SPOT: Interactable = { id: 'watch', x: BENCH_AT.x, z: BENCH_AT.z, r: 1.8, prompt: 'Watch him work' }
+export const STEAK_SPOT: Interactable = { id: 'acceptSteak', x: 0.6, z: 3.4, r: 2.0, note: 'steak' }
+export const EXCUSE_SPOT: Interactable = { id: 'makeExcuse', x: -3.2, z: 4.4, r: 2.0, note: 'excuse' }
 
 export const strip: Space = {
   id: 'strip',
@@ -149,7 +151,7 @@ export const strip: Space = {
   props: stripProps,
   figures: [curly],
   // Curly first: a player who walks to the first thing to use talks to him.
-  spots: [CURLY_SPOT, WATCH_SPOT],
+  spots: [CURLY_SPOT, WATCH_SPOT, STEAK_SPOT, EXCUSE_SPOT],
 }
 
 // The camera on Curly's hands at the post, from beside the bench: the loop round the post's top, the nip, the tail.
@@ -205,6 +207,8 @@ const panFigures: readonly Figure[] = [
 ]
 
 export const BOOTH_SPOT: Interactable = { id: 'booth', x: BOOTH_AT.x, z: BOOTH_AT.z, r: 2.0, prompt: 'Sit down with Curly' }
+export const LEAN_SPOT: Interactable = { id: 'leanOnCurly', x: 2.6, z: 0.4, r: 2.0, note: 'leanOnHim' }
+export const DROP_SPOT: Interactable = { id: 'letItDrop', x: 0.6, z: 1.8, r: 2.0, note: 'letDrop' }
 
 export const steak: Space = {
   id: 'steak',
@@ -218,7 +222,7 @@ export const steak: Space = {
   spawnFacing: PAN_FACING,
   props: panProps,
   figures: panFigures,
-  spots: [BOOTH_SPOT],
+  spots: [BOOTH_SPOT, LEAN_SPOT, DROP_SPOT],
 }
 
 
@@ -253,6 +257,10 @@ export const jakeLook = { cast: 'jake' } as const
 const jake: Figure = { ...jakeLook, id: 'jake', at: JAKE_AT, facing: 0, height: JAKE_HEIGHT, activity: 'stand' }
 
 export const JAKE_SPOT: Interactable = { id: 'jake', x: JAKE_AT.x, z: JAKE_AT.z, r: 2.0, prompt: 'Hear Jake out' }
+// Decision 3 (Rule 3): distinct, untimed, deliberate physical targets in the hangar yard.
+export const WARN_SPOT: Interactable = { id: 'warnLucy', x: -2.6, z: 0.8, r: 1.8, note: 'warn' }
+export const CONFRONT_SPOT: Interactable = { id: 'confrontCurly', x: 0.2, z: 2.2, r: 1.8, note: 'confront' }
+export const IGNORE_SPOT: Interactable = { id: 'ignoreJake', x: 3.0, z: 0.8, r: 1.8, note: 'ignore' }
 
 export const hangar: Space = {
   id: 'hangar',
@@ -265,7 +273,7 @@ export const hangar: Space = {
   spawn: HANGAR_SPAWN,
   props: hangarProps,
   figures: [jake],
-  spots: [JAKE_SPOT],
+  spots: [JAKE_SPOT, WARN_SPOT, CONFRONT_SPOT, IGNORE_SPOT],
 }
 
 export const stripSpaces: Readonly<Record<StripSpace, Space>> = { strip, steak, hangar }
@@ -275,8 +283,19 @@ export const isStripSpace = (id: string): id is StripSpace => id in stripSpaces
 // --- What the spots do ---
 
 // Each space's spots are there to use while the story is at that space's place.
-export const stripSpot = (s: State, space: StripSpace, id: string): boolean =>
-  place(s) === stripSpaces[space].place && stripSpaces[space].spots.some((i) => i.id === id)
+export const stripSpot = (s: State, space: StripSpace, id: string, staged?: string): boolean => {
+  if (place(s) !== stripSpaces[space].place) return false
+  if (space === 'strip') {
+    if (staged === 'a2_curly_strip') return id === STEAK_SPOT.id || id === EXCUSE_SPOT.id || id === WATCH_SPOT.id
+    return id === CURLY_SPOT.id || id === WATCH_SPOT.id
+  }
+  if (space === 'steak') {
+    if (staged === 'a2_confront_booth') return (id === LEAN_SPOT.id && offers(s, 'leanOnHim')) || id === DROP_SPOT.id
+    return id === BOOTH_SPOT.id
+  }
+  if (staged === 'a2_jake_hangar') return id === WARN_SPOT.id || id === CONFRONT_SPOT.id || id === IGNORE_SPOT.id
+  return id === JAKE_SPOT.id
+}
 
 // What using a spot does: the scene's notes it offers, the button to step back (none, for decision 3), and the look
 // the camera holds. Watching Curly offers no note and shows none of the scene's text: it is a look and nothing more.

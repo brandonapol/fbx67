@@ -41,7 +41,7 @@ import type { Lab } from './photoLab.ts'
 import { DRAWERS, arrival, baseEntry, catcher, counterNotes, found as searched, labSpot, messy, pick as pickLab, restart as restartLab, scold as scoldLab, searchTime, step as labStep } from './photoLab.ts'
 import { LAB_SPOT, beatSpot, indoors as eielsonIndoors } from './eielson.ts'
 import { isTransitionSpace } from './actTransitions.ts'
-import { GO, TABLE_SPOT, asks, tableNotes, tableSpot } from './kitchen.ts'
+import { GO, TABLE_SPOT, TAKE_GRID_SPOT, asks, tableSpot } from './kitchen.ts'
 import type { Cabinet, Turn } from './majorsCabinet.ts'
 import { AIRMAN, DESK_LOOK, DESK_SPOT, DIAL_SPOT, PRY_SPOT, arrival as cabinetArrival, cabinetSpot, dialText, held as cabinetHeld, look as lookDesk, pried, pry, restart as restartCabinet, scold as scoldCabinet, step as cabinetStep, tryHandle, turn as turnDial } from './majorsCabinet.ts'
 import type { Bar } from './hotelBar.ts'
@@ -54,7 +54,7 @@ import type { HangarLook } from './curlysHangar.ts'
 import { BENCH_SPOT as HANGAR_BENCH_SPOT, hangarSpot } from './curlysHangar.ts'
 import { COUNTER_SPOT, counterSpot } from './dottiesCafe.ts'
 import { OFFICER_SPOT } from './officerStop.ts'
-import { WHEEL, seatAt as wheelSeat, skipAt, stageTime, staged } from './roadsideStop.ts'
+import { WHEEL, highwaySpot, seatAt as wheelSeat, skipAt, stageTime, staged } from './roadsideStop.ts'
 import type { Ski } from './skiing.ts'
 import { ARRIVE_NOTE, ROUTE_NOTES, gradeAt, heightAt, routeOf, setOff, skiFrame, terrainOf } from './skiing.ts'
 import type { RouteId } from './skiing.ts'
@@ -68,7 +68,7 @@ import * as rash from './rashPlans.ts'
 import { burning, pace as footPace } from './survival.ts'
 import { COME_TO, COME_TO_FACING, CRASH_TIME, crashing, gliding, lucySeat, skipSpot as skipCrash, standOf } from './engineOut.ts'
 import { crossedLead, entryFor as iceJamEntry, fuseLit, iceJamSpot, useIceJamSpot } from './iceJam.ts'
-import { hallClose, hallNote, hallSpot, standFor } from './chiefsMeeting.ts'
+import { hallNote, hallSpot, standFor } from './chiefsMeeting.ts'
 import { confessing, confessionEntry, confessionSpot, isConfessionSpace } from './confession.ts'
 import { OPEN_FOLDER, folderPanel, leafOf } from './folder.ts'
 import { act4TownBack, act4TownSpot, isAct4TownSpace } from './act4Town.ts'
@@ -90,6 +90,7 @@ import { FLOOR as CAMERA_FLOOR, PITCH_MAX, PITCH_MIN } from './camera.ts'
 import type { CutsceneState } from './cutscene.ts'
 import { getCutscene, isCutsceneDone, skipCutscene, startCutscene, stepCutscene } from './cutscene.ts'
 import { act1ArrivalCutscene, act1SpotCutscene } from './cutscenes/act1.ts'
+import { act2ArrivalCutscene, act2SpotCutscene } from './cutscenes/act2.ts'
 
 export { ROUND_TIME } from './levels.ts'
 export { HIDE_TIME } from './camp.ts'
@@ -369,12 +370,13 @@ export const available = (g: Game): readonly Interactable[] =>
     if (g.space === 'office') return officeSpot(g.carrying === 'ledger', i.id, g.staged)
     if (g.space === 'cabin') return knotSpot(g.story, i.id, g.staged)
     if (g.space === 'pan') return hankSpot(g.story, g.brawl !== undefined, i.id, g.staged)
-    if (g.space === 'eielson') return labSpot(g.story, g.lab, i.id) || cabinetSpot(g.cabinet, i.id) || beatSpot(g.story, i.id)
+    if (g.space === 'eielson') return labSpot(g.story, g.lab, i.id, g.staged) || cabinetSpot(g.cabinet, i.id) || beatSpot(g.story, i.id)
     if (g.space === 'records') return recordsSpot(g.records, i.id)
-    if (g.space === 'kitchen') return tableSpot(g.story, i.id)
+    if (g.space === 'kitchen') return tableSpot(g.story, i.id, g.staged)
     if (g.space === 'hotelBar') return barSpot(g.story, g.bar, i.id)
-    if (isStripSpace(g.space)) return stripSpot(g.story, g.space, i.id)
-    if (g.space === 'cafe') return counterSpot(g.story, i.id)
+    if (isStripSpace(g.space)) return stripSpot(g.story, g.space, i.id, g.staged)
+    if (g.space === 'cafe') return counterSpot(g.story, i.id, g.staged)
+    if (g.space === 'highway') return highwaySpot(i.id, g.staged)
     if (g.space === 'owensCamp') return campSpot(g.story, g.dig, i.id)
     if (g.space === 'curlysHangar') return hangarSpot(g.story, i.id)
     if (g.space === 'iceJam') return iceJamSpot(g.story, i.id)
@@ -494,18 +496,22 @@ const arrive = (g: Game): Game => {
     const into = { ...enter(g, 'eielson', e.at, e.facing), lab: arrival(g.story, e.at, e.facing) }
     return available(into).length ? into : menuPanel(into)
   }
-  // With his guitar Wade comes in at the hotel bar's door, the stools to choose from (hotelBar.ts); a link to what he
-  // heard there opens its menu.
-  if (r.space === 'hotelBar' && g.space !== 'hotelBar') {
-    const into = { ...enter(g, 'hotelBar'), bar: barArrival(g.story) }
+  // With his guitar Wade comes in at the hotel bar's door, the stools to choose from (hotelBar.ts); what he heard
+  // there plays as a staged cutscene whose handoff sends `tellLucy`.
+  if (r.space === 'hotelBar') {
+    const into = g.space === 'hotelBar' ? g : { ...enter(g, 'hotelBar'), bar: barArrival(g.story) }
+    const barCut = act2ArrivalCutscene('hotelBar', into.story)
+    if (barCut) return beginCutscene(into, barCut)
     return available(into).length ? into : menuPanel(into)
   }
-  // Lucy is at her desk in the dark land office, or over the page (recordsSearch.ts): the scene's own text, and then the
-  // search, which sends its notes as she locks up.
+  // Lucy is at her desk in the dark land office, or over the page (recordsSearch.ts): the opening cutscene hands off
+  // into the live stealth search, which sends its notes as she locks up.
   const search = r.space === 'records' ? recordsArrival(g.story) : undefined
   if (search) {
     const into = { ...enter(g, 'records', search.at, search.facing), records: search.search }
-    return search.search.page === undefined ? { ...into, panel: storyPanel(g.story, [], [close('Get up from the desk.')]) } : withPage(into, search.search)
+    if (search.search.page !== undefined) return withPage(into, search.search)
+    const recCut = act2ArrivalCutscene('records', into.story)
+    return recCut ? beginCutscene(into, recCut) : into
   }
   // On Second Avenue Wade comes out of the café's door onto the walk, the officer at the curb (officerStop.ts).
   if (r.space === 'street' && g.space !== 'street') return enter(g, 'street')
@@ -549,14 +555,18 @@ const arrive = (g: Game): Game => {
     const way = routeOf(g.path)
     return way ? skiOff(into, way) : menuPanel(into)
   }
-  // At the Chiefs meeting the scene's text comes up where Wade stands, and putting it away leaves him in the room: where
-  // he stands and where he walks is what he does there (chiefsMeeting.ts).
+  // At the Chiefs meeting the staged cutscene introduces the hall and hands off to the diegetic spots in the room
+  // (chiefsMeeting.ts).
   if (r.space === 'hall') {
     const into = g.space === 'hall' ? g : enter(g, 'hall')
     const at = standFor(g.story, g.space === 'hall' ? g.pos : undefined)
     const moved = at === into.pos ? into : { ...into, pos: at, vel: zero }
-    return { ...moved, panel: storyPanel(g.story, [], [close(hallClose(g.story))]) }
+    const hallCut = act2ArrivalCutscene('hall', moved.story)
+    return hallCut ? beginCutscene(moved, hallCut) : moved
   }
+  // Leaning on Curly at steak night plays his walk-out cutscene directly in the booth.
+  const steakCut = r.space === 'steak' && g.space === 'steak' ? act2ArrivalCutscene('steak', g.story) : undefined
+  if (steakCut) return beginCutscene(g, steakCut)
   // Act 4 breakup town, hotel lunches, and courthouse steps: each scene starts at its space's spawn so Wade walks up
   // to the radio, Ashby's booth, the visiting window, Jake, or Barnette on the steps (act4Town.ts).
   if (isAct4TownSpace(r.space)) return enter(g, r.space)
@@ -575,8 +585,8 @@ const arrive = (g: Game): Game => {
     const into = entry ? enter(g, r.space, entry.at, entry.facing) : enter(g, r.space)
     return available(into).length ? into : menuPanel(into)
   }
-  // In the flooded town each scene of the search opens at its stop, so Wade wades there.
-  if (r.space === 'line' && available(g).length) return { ...g, panel: undefined }
+  // In the flooded town or Lucy's kitchen, staying in the space clears any panel and exposes the next scene's spot.
+  if ((r.space === 'line' || r.space === 'kitchen') && available(g).length) return { ...g, panel: undefined }
   const out = letOut(g.story, g.pos)
   if (r.space === 'jail' && out) return enter(g, 'jail', out.at, out.facing)
   // At the help tent, askJoan plays Joan's quiet confession at the cot; on makeLaugh her line waits at the flap.
@@ -1073,9 +1083,11 @@ export const interact = (g: Game): Game => {
     }
     if (door?.locked) return { ...g, panel: locked(door.title) }
   }
-  // Act 1 staged cutscenes and diegetic world actions across line, jail, helpTent, office, cabin, and pan.
+  // Act 1 & Act 2 staged cutscenes and diegetic world actions.
   const act1Cut = act1SpotCutscene(g.space, g.story.scene, id)
   if (act1Cut) return beginCutscene(g.space === 'office' ? douse(g) : g, act1Cut)
+  const act2Cut = act2SpotCutscene(g.space, g.story, id, g.lab?.method)
+  if (act2Cut) return beginCutscene(g.space === 'highway' && id === WHEEL.id ? atWheel(g, stageTime(g.story)) : g, act2Cut)
   if (g.space === 'line') {
     if (id === 'tent') return enter(g, 'helpTent')
     if (target.note) return press(g, `note:${target.note}`)
@@ -1096,13 +1108,19 @@ export const interact = (g: Game): Game => {
     if (id === STAND_UP_SPOT.id && starts(g.story)) return mirror({ ...g, panel: undefined }, begin('gotUp', roomOf(spaces.pan.props, spaces.pan.figures)))
     if (id === STAY_SEATED_SPOT.id && starts(g.story)) return mirror({ ...g, panel: undefined }, begin('stayedSeated', roomOf(spaces.pan.props, spaces.pan.figures)))
   }
+  // Diegetic world actions in Act 2 spaces (eielson, kitchen, strip/steak/hangar, cafe, highway).
+  if (g.space === 'eielson' && target.note) return press(g, `note:${target.note}`)
+  if (g.space === 'kitchen') {
+    if (id === TAKE_GRID_SPOT.id) return press(g, GO.id)
+    if (target.note) return press(g, `note:${target.note}`)
+  }
+  if (isStripSpace(g.space) && target.note) return press(g, `note:${target.note}`)
+  if (g.space === 'cafe' && target.note) return press(g, `note:${target.note}`)
+  if (g.space === 'highway' && target.note) return press(g, `note:${target.note}`)
   // In the photo lab the scene's own menu asks when Wade goes back to the records room; whether he does was Lucy's.
   if (g.space === 'eielson' && id === LAB_SPOT.id) return { ...g, panel: storyPanel(g.story, counterNotes(allNotes(g.story)), [close('Step back.')]) }
-  // At Lucy's table the scene's own menu asks what Wade does for her: the hotel bar, or the Major's cabinet; or, for
-  // the photo lab, whether he goes at all, going taking him to the base.
-  if (g.space === 'kitchen' && id === TABLE_SPOT.id) return { ...g, panel: storyPanel(g.story, tableNotes(g.story), [...(asks(g.story) ? [GO] : []), close('Step back.')]) }
   // The Major at his desk, Wade's bunk, Lucy's desk the day she is let go, Barnette at his: the scene's own text and its
-  // one note.
+  // one note (Act 3 spaces not yet converted).
   if ((g.space === 'eielson' && beatSpot(g.story, id)) || isTransitionSpace(g.space)) return { ...g, vel: zero, panel: storyPanel(g.story, allNotes(g.story), [close('Not yet.')]) }
   // At the drawers the records room's menu asks how Wade searches them; once he has picked, holding searches them, and
   // letting go keeps what he has done.
@@ -1210,7 +1228,7 @@ export const press = (g: Game, button: string): Game => {
   if (button.startsWith('note:')) {
     // In the photo lab the way in and the drawers' method are the run's to play out; the notes go as it goes.
     const lab = g.space === 'eielson' ? pickLab(g.story, g.lab, button.slice(5), g.pos, g.facing) : undefined
-    if (lab) return { ...g, panel: undefined, lab }
+    if (lab) return { ...g, panel: undefined, staged: undefined, lab }
     // The talk at the Silver Pan runs the record out, so the room is quiet for Wade's guitar (barTalk.ts).
     const next = sendNote(g.space === 'bar' ? { ...g, record: undefined } : g, button.slice(5))
     // Picking a way at the search's prompt puts Wade on skis on that route where the team split (skiing.ts).
@@ -1276,7 +1294,9 @@ const atWheel = (g: Game, stop: number): Game => {
 const roadside = (g: Game, dt: number): Game => {
   const t = Math.min((g.stop ?? 0) + dt, stageTime(g.story))
   const at = atWheel(g, t)
-  return t < stageTime(g.story) ? at : menuPanel(at, [close('Sit a minute.')])
+  if (t < stageTime(g.story)) return at
+  const heatCut = act2SpotCutscene('highway', at.story, WHEEL.id)
+  return heatCut ? beginCutscene(at, heatCut) : menuPanel(at, [close('Sit a minute.')])
 }
 
 // Owen's second letter, read mitts off: the line about where he put things.

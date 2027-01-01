@@ -68,10 +68,10 @@ export const act = (g: Game, s: BarStep): Game => {
   return cur
 }
 
-// Plays the set from wherever Wade is in the bar, on one stool, until the story's next menu opens.
+// Plays the set from wherever Wade is in the bar, on one stool, until the story's next cutscene or menu opens.
 export const playBar = (g: Game, seat: SeatId): Game => {
   let cur = g
-  for (let n = 0; cur.bar && !cur.panel; n++) {
+  for (let n = 0; cur.bar && !cur.panel && !cur.cutscene; n++) {
     if (n > 2000) throw new Error(`the hotel bar's set did not end: ${cur.story.scene}`)
     cur = act(cur, barNext(cur, seat))
   }

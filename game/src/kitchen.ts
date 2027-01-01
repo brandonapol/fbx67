@@ -30,15 +30,31 @@ const ELI_AT = vec(TABLE_AT.x + 1.0, TABLE_AT.z)
 // Lucy's table, where she reads what Wade brings her: her menu comes up here.
 export const TABLE_SPOT: Interactable = { id: 'table', x: TABLE_AT.x, z: TABLE_AT.z, r: 1.6, prompt: 'Sit down with Lucy' }
 
+// Telling Lucy he will get them sends nothing: it takes Wade to the base, where the counter asks when he goes in. Its
+// id is `continue`, the game's button for moving on to where the story is.
+export const GO: Button = { id: 'continue', label: 'Tell her you\'ll get them.' }
+
+// Diegetic world choice spots unlocked after each kitchen setup cutscene.
+export const TAKE_GRID_SPOT: Interactable = { id: 'takeGrid', x: 0.4, z: 0.4, r: 1.6, prompt: GO.label }
+export const REFUSE_PHOTOS_SPOT: Interactable = { id: 'refusePhotos', x: -1.2, z: -0.9, r: 1.6, note: 'refuse' }
+export const GUITAR_SPOT: Interactable = { id: 'bringGuitar', x: 0.4, z: 0.4, r: 1.6, note: 'guitar' }
+export const SKIP_HOTEL_SPOT: Interactable = { id: 'skipHotel', x: -1.2, z: -0.9, r: 1.6, note: 'skip' }
+export const SEARCH_CABINET_SPOT: Interactable = { id: 'searchCabinet', x: 0.4, z: 0.4, r: 1.6, note: 'search' }
+export const REFUSE_CABINET_SPOT: Interactable = { id: 'refuseCabinet', x: -1.3, z: 0.9, r: 1.6, note: 'refuse' }
+export const GOSSIP_CAFE_SPOT: Interactable = { id: 'gossipCafe', x: -1.2, z: -0.9, r: 1.6, note: 'gossip' }
+
 // Lucy asks for the aerial photographs before Wade goes to the base: the photo lab mission's start, at the lab.
 export const asks = (s: State): boolean => mission(s)?.id === 'thePhotoLab' && place(s) === 'photoLab'
 
 // The table is there to use while the story is in her kitchen, or where Lucy asks for the photo lab.
-export const tableSpot = (s: State, id: string): boolean => id === TABLE_SPOT.id && (place(s) === 'lucysKitchen' || asks(s))
-
-// Telling Lucy he will get them sends nothing: it takes Wade to the base, where the counter asks when he goes in. Its
-// id is `continue`, the game's button for moving on to where the story is.
-export const GO: Button = { id: 'continue', label: 'Tell her you\'ll get them.' }
+export const tableSpot = (s: State, id: string, staged?: string): boolean => {
+  if (staged === 'a2_photos_ask' && asks(s)) return id === TAKE_GRID_SPOT.id || id === REFUSE_PHOTOS_SPOT.id
+  if (staged === 'a2_hotel_ask') return id === GUITAR_SPOT.id || id === SKIP_HOTEL_SPOT.id
+  if (staged === 'a2_co_ask_table') {
+    return id === SEARCH_CABINET_SPOT.id || id === REFUSE_CABINET_SPOT.id || id === GOSSIP_CAFE_SPOT.id
+  }
+  return id === TABLE_SPOT.id && (place(s) === 'lucysKitchen' || asks(s))
+}
 
 // The notes the table offers: where Lucy asks for the photo lab, only what is not a way in (refusing); the ways in
 // are the lab counter's. Anywhere else the scene's whole menu.
@@ -86,5 +102,5 @@ export const kitchen: Space = {
     { box: { x: W / 2 - 0.12, z: 0, w: 0.06, d: 1.2 }, h: 0.9, y: 1.1, color: '#c9d2da', glow: true },
   ],
   figures,
-  spots: [TABLE_SPOT],
+  spots: [TABLE_SPOT, TAKE_GRID_SPOT, REFUSE_PHOTOS_SPOT, GUITAR_SPOT, SKIP_HOTEL_SPOT, SEARCH_CABINET_SPOT, REFUSE_CABINET_SPOT, GOSSIP_CAFE_SPOT],
 }

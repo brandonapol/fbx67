@@ -4,7 +4,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, mission, sendMission } from '../../text-game/src/story.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, label, playerMotion, press, shows, still, tick } from './prologue.ts'
+import { available, focus, interact, label, playerMotion, press, shows, skipActiveCutscene, still, tick } from './prologue.ts'
 import { route } from './router.ts'
 import { startFrom } from './start.ts'
 import { ACT2_PATH } from '../smoke/act2Plan.ts'
@@ -65,10 +65,10 @@ const walkTo = (g: Game, to: { x: number; z: number }): Game => {
   return cur
 }
 
-// At Lucy's table, her menu open.
+// At Lucy's table, setup cutscene skipped so her diegetic choices are active.
 const atTable = (): Game => {
   const near = walkTo(asked, vec(-0.5, 0))
-  return interact(tick(near, { ...still, view: angleTo(near.pos, TABLE_SPOT) }, DT))
+  return skipActiveCutscene(interact(tick(near, { ...still, view: angleTo(near.pos, TABLE_SPOT) }, DT)))
 }
 
 const hall = press(atTable(), 'note:search')

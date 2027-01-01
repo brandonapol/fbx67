@@ -5,7 +5,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, place, send } from '../../text-game/src/story.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, label, press, still, tick } from './prologue.ts'
+import { available, focus, interact, label, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
 import { solids, spaces } from './levels.ts'
@@ -57,16 +57,15 @@ const toFloor: readonly (readonly [number, number])[] = [[-1.5, 4.0], [FLOOR_SPO
 const toDoor: readonly (readonly [number, number])[] = [[DOOR_SPOT.x, DOOR_SPOT.z - 0.4]]
 
 const arrived = startFrom(hash(pathTo('a2_chiefs')), '')
-const inRoom = press(arrived, 'close')
+const inRoom = skipActiveCutscene(arrived)
 
-test('a2_chiefs routes to the hall: Wade comes in at the door and the scene comes up, with nothing to choose on it', () => {
+test('a2_chiefs routes to the hall: Wade comes in at the door and the meeting cutscene plays with no #panel', () => {
   assert.equal(place(arrived.story), 'communityHall')
   assert.deepEqual(route(arrived.story, 'story'), { to: 'space', space: 'hall' })
   assert.equal(arrived.space, 'hall')
   assert.deepEqual(arrived.pos, SPAWN)
-  assert.equal(arrived.panel?.title, menu(arrived.story).title)
-  assert.equal(arrived.panel?.text, menu(arrived.story).text, 'the scene text is the story\'s own')
-  assert.deepEqual(arrived.panel?.buttons.map((b) => b.id), ['close'], 'no choice is a button: the choices are in the room')
+  assert.equal(arrived.panel, undefined)
+  assert.equal(arrived.cutscene?.id, 'a2_chiefs_meeting')
   assert.deepEqual(available(inRoom).map((i) => i.id).sort(), [BACK_SPOT.id, DOOR_SPOT.id, FLOOR_SPOT.id].sort())
 })
 
@@ -92,10 +91,10 @@ Object.entries(ways).forEach(([note, play]) => {
     assert.deepEqual(after.story, send(arrived.story, note))
     assert.deepEqual(after.story, textBuild(after), 'parity with the text build')
     assert.equal(after.space, 'hall', 'the scene after plays in the hall')
-    assert.equal(after.panel?.text, menu(after.story).text)
-    assert.deepEqual(after.panel?.buttons.map((b) => b.id), ['close'])
+    assert.equal(after.panel, undefined)
+    assert.ok(after.cutscene?.id === 'a2_chiefs_spoke_cut' || after.cutscene?.id === 'a2_chiefs_after_cut')
 
-    const looking = press(after, 'close')
+    const looking = skipActiveCutscene(after)
     assert.deepEqual(available(looking), [OUT_SPOT], 'after the meeting the way on is the door')
     const out = interact(reach(looking, [[DOOR_AT.x + 0.3, DOOR_AT.z - 0.5]], OUT_SPOT))
     assert.deepEqual(out.story, send(after.story, 'continue'))

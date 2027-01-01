@@ -5,7 +5,7 @@ import { menu, place, pov } from '../../text-game/src/story.ts'
 import { N } from '../../text-game/src/names.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, label, playerBody, press, shows, still, tick } from './prologue.ts'
+import { available, focus, interact, label, playerBody, press, shows, skipActiveCutscene, still, tick } from './prologue.ts'
 import { route, sceneSpace } from './router.ts'
 import { startFrom } from './start.ts'
 import { act } from './photoLabBot.ts'
@@ -59,7 +59,7 @@ const pathToScene = (scene: SceneId, prefix: readonly number[] = []): readonly n
 const PATH = pathToScene('a2_records')
 const link = (path: readonly number[]): Game => startFrom(`#path=${path.join(',')}`, '')
 const arrived = link(PATH)
-const atDesk = press(arrived, 'close')
+const atDesk = skipActiveCutscene(arrived)
 const choiceOf = (way: Way): number => menu(arrived.story).options.find((o) => o.note === way)!.n
 
 // Plays on with the scripted player until `done`.
@@ -91,14 +91,14 @@ const waitBusted = (g: Game): Game => {
   return cur
 }
 
-test('the search plays where the story puts it: Lucy at her desk in the dark land office, the scene read first', () => {
+test('the search plays where the story puts it: Lucy at her desk in the dark land office, opening cutscene first', () => {
   assert.equal(place(arrived.story), 'landOffice')
   assert.equal(pov(arrived.story), 'lucy')
   assert.equal(playerBody(arrived), lucy)
   assert.equal(arrived.space, 'records')
   assert.deepEqual(arrived.pos, DESK_AT)
-  assert.equal(arrived.panel?.text, menu(arrived.story).text)
-  assert.deepEqual(arrived.panel?.buttons.map((b) => b.id), ['close'], 'where she reads is played, not picked')
+  assert.equal(arrived.panel, undefined)
+  assert.equal(arrived.cutscene?.id, 'a2_records_desk')
   assert.deepEqual(available(atDesk).map((i) => i.id), [PULL_SPOT.id])
   assert.deepEqual(atDesk.story, arrived.story)
 })
@@ -277,7 +277,7 @@ test('the eye names who is coming, and nothing is caught while a panel is open',
   assert.deepEqual([stealthOf(seen).eye, stealthOf(seen).who], ['open', PATROL.who])
   assert.equal(stealthOf({ ...seen, records: { ...seen.records!, clock: t - 1 } }).eye, 'turning')
   assert.equal(stealthOf(atDesk).eye, 'shut')
-  const reading = tick(arrived, still, 60)
+  const reading = tick(arrived, still, 1)
   assert.equal(reading.records?.clock, 0)
 })
 

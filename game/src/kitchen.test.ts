@@ -4,7 +4,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, mission, place, sendMission } from '../../text-game/src/story.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, label, press, still, tick } from './prologue.ts'
+import { available, focus, interact, label, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
 import { GO, SPAWN, TABLE_SPOT } from './kitchen.ts'
@@ -47,11 +47,12 @@ const atTable = (arrived: Game): Game => {
   return tick(near, { ...still, view: angleTo(near.pos, TABLE_SPOT) }, DT)
 }
 
-// Plays a mission from the table by the menus' buttons in order, each a note the text build's menu offers there.
+// Plays a mission from the table by skipping the table setup cutscene and sending the mission's notes in order.
 const play = (arrived: Game, notes: readonly string[]): Game =>
   notes.reduce((g, note) => {
-    assert.ok(g.panel?.buttons.some((b) => b.id === `note:${note}`), `${g.story.scene} offers ${note}`)
-    const next = press(g, `note:${note}`)
+    const cur = g.cutscene ? skipActiveCutscene(g) : g
+    assert.ok(menu(cur.story).options.some((o) => o.note === note), `${cur.story.scene} offers ${note}`)
+    const next = press(cur, `note:${note}`)
     assert.deepEqual(next.story, textBuild(next), `parity with the text build at ${next.story.scene}`)
     return next
   }, interact(atTable(arrived)))
@@ -78,11 +79,17 @@ Object.entries(starts).forEach(([id, scene]) => {
     assert.equal(label(there, TABLE_SPOT), TABLE_SPOT.prompt)
   })
 
-  test(`at ${scene} the table opens the scene's own menu, and opening it sends nothing`, () => {
+  test(`at ${scene} the table starts the setup cutscene and hands off to diegetic choices without sending anything`, () => {
     const asked = interact(atTable(arrived))
-    assert.equal(asked.panel?.title, menu(arrived.story).title)
-    assert.deepEqual(asked.panel?.buttons.map((b) => b.id), [...menu(arrived.story).options.map((o) => `note:${o.note}`), 'close'])
+    assert.equal(asked.panel, undefined)
+    assert.ok(asked.cutscene, `${scene} starts a cutscene`)
     assert.deepEqual(asked.story, arrived.story)
+    const staged = skipActiveCutscene(asked)
+    assert.deepEqual(staged.story, arrived.story)
+    assert.deepEqual(
+      available(staged).map((s) => s.note).filter(Boolean),
+      menu(arrived.story).options.map((o) => o.note),
+    )
   })
 
   // Each of the mission's notes played at the table, as the scene notes it applies, one per menu: the text build's path
@@ -101,13 +108,15 @@ Object.entries(starts).forEach(([id, scene]) => {
   })
 })
 
-test("Lucy's other kitchen scenes are at her table too: no menu until Wade walks to it", () => {
+test("Lucy's other kitchen scenes are at her table too: no cutscene until Wade walks to it", () => {
   ;(['a2_minto', 'a2_flight'] as const).forEach((scene) => {
     const g = startFrom(hash(pathTo(scene)), '')
     assert.equal(g.space, 'kitchen')
     assert.deepEqual(available(g), [TABLE_SPOT])
     assert.equal(g.panel, undefined)
-    assert.equal(interact(atTable(g)).panel?.title, menu(g.story).title)
+    const cut = interact(atTable(g))
+    assert.equal(cut.panel, undefined)
+    assert.ok(cut.cutscene, `${scene} starts a cutscene`)
   })
 })
 
@@ -135,17 +144,20 @@ test("at a2_photos Wade comes into Lucy's kitchen first, with her table to walk 
   assert.deepEqual(available(arrived), [TABLE_SPOT])
 })
 
-test("at a2_photos Lucy's table offers refusing and going, nothing else, and asking sends nothing", () => {
+test("at a2_photos Lucy's table starts the cutscene and exposes refusing and going, and asking sends nothing", () => {
   const arrived = startFrom(hash(pathTo('a2_photos')), '')
   const asked = interact(atTable(arrived))
-  assert.equal(asked.panel?.title, menu(arrived.story).title)
-  assert.deepEqual(asked.panel?.buttons.map((b) => b.id), ['note:refuse', GO.id, 'close'])
+  assert.equal(asked.panel, undefined)
+  assert.equal(asked.cutscene?.id, 'a2_photos_ask')
   assert.deepEqual(asked.story, arrived.story)
+  const staged = skipActiveCutscene(asked)
+  assert.deepEqual(available(staged).map((s) => s.id), ['takeGrid', 'refusePhotos'])
+  assert.deepEqual(staged.story, arrived.story)
 })
 
 test('refusing Lucy lands where the photo lab\'s refused note does, on the text build\'s path', () => {
   const arrived = startFrom(hash(pathTo('a2_photos')), '')
-  const g = press(interact(atTable(arrived)), 'note:refuse')
+  const g = press(skipActiveCutscene(interact(atTable(arrived))), 'note:refuse')
   assert.deepEqual(g.story, sendMission(arrived.story, 'refused'))
   assert.deepEqual(g.story, textBuild(g), 'parity with the text build')
   assert.equal(g.story.scene, 'a2_hotel')
@@ -154,7 +166,7 @@ test('refusing Lucy lands where the photo lab\'s refused note does, on the text 
 
 test('going sends nothing and takes Wade to the photo lab\'s front door, the counter to walk to', () => {
   const arrived = startFrom(hash(pathTo('a2_photos')), '')
-  const g = press(interact(atTable(arrived)), GO.id)
+  const g = press(skipActiveCutscene(interact(atTable(arrived))), GO.id)
   assert.deepEqual(g.story, arrived.story)
   assert.deepEqual(g.path, arrived.path)
   assert.equal(g.space, 'eielson')

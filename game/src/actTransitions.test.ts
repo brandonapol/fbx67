@@ -4,7 +4,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, place, pov, send } from '../../text-game/src/story.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, inWorld, playerBody, press, still, tick } from './prologue.ts'
+import { available, focus, interact, inWorld, playerBody, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
 import type { SpaceId } from './levels.ts'
@@ -79,19 +79,26 @@ beats.forEach((b) => {
     assert.ok(!blocked(g.pos, solids(spaces[g.space], g.story, g.path)), 'clear of the furniture')
   })
 
-  test(`${b.scene}: ${b.spot} opens the story's own menu, and ${b.note} lands where the text build does`, () => {
+  test(`${b.scene}: ${b.spot} plays the beat and ${b.note} lands where the text build does`, () => {
     const g = walkUp(from(b.path))
     assert.equal(focus(g)?.id, b.spot)
     const asked = interact(g)
     const m = menu(g.story)
-    assert.equal(asked.panel?.title, m.title)
-    assert.equal(asked.panel?.text, m.text)
-    assert.deepEqual(asked.panel?.buttons.map((x) => x.id), [`note:${b.note}`, 'close'])
-    assert.equal(asked.panel?.buttons[0]?.label, m.options[0]?.label)
-    assert.equal(asked.story, g.story, 'opening it sends nothing')
-    assert.equal(press(asked, 'close').story, g.story, 'nor does stepping back')
-
-    const on = press(asked, `note:${b.note}`)
+    let on: Game
+    if (b.scene.startsWith('a2_')) {
+      assert.equal(asked.panel, undefined)
+      assert.ok(asked.cutscene, `${b.scene} starts a cutscene`)
+      assert.equal(asked.story, g.story, 'starting the cutscene sends nothing yet')
+      on = skipActiveCutscene(asked)
+    } else {
+      assert.equal(asked.panel?.title, m.title)
+      assert.equal(asked.panel?.text, m.text)
+      assert.deepEqual(asked.panel?.buttons.map((x) => x.id), [`note:${b.note}`, 'close'])
+      assert.equal(asked.panel?.buttons[0]?.label, m.options[0]?.label)
+      assert.equal(asked.story, g.story, 'opening it sends nothing')
+      assert.equal(press(asked, 'close').story, g.story, 'nor does stepping back')
+      on = press(asked, `note:${b.note}`)
+    }
     assert.deepEqual(on.path, [...b.path, 1])
     assert.deepEqual(on.story, replay(on.path).at(-1), 'parity with --choices')
     assert.deepEqual(on.story, send(g.story, b.note))
@@ -104,7 +111,7 @@ beats.forEach((b) => {
 
 // Regression: the Major's morning plays on the base, and going on from it to the photo lab skipped Lucy's ask.
 test("from the Major's desk the photo lab is still Lucy's to ask for, in her kitchen", () => {
-  const g = press(interact(walkUp(from(firsts('a2_major')))), 'note:yesSir')
+  const g = skipActiveCutscene(interact(walkUp(from(firsts('a2_major')))))
   assert.equal(place(g.story), 'photoLab')
   assert.equal(g.space, 'kitchen')
   assert.equal(g.panel, undefined)

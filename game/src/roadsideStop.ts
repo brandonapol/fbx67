@@ -129,8 +129,17 @@ export const lightColor = (s: State, t: number): 'red' | 'blue' | undefined => (
 export const barnetteAt = (s: State, t: number): Pose | undefined =>
   stops(s) && t >= startOf('search') ? along(leans(s) ? barnetteKeys() : barnetteKeys().slice(0, -1), t) : undefined
 
-// The wheel: at the end of the stage the scene's menu asks what Wade does now; during it, interact skips to the end.
+// The wheel: at the end of the stage the roadside cutscene plays; during it, interact skips to the end.
 export const WHEEL: Interactable = { id: 'wheel', x: TURNOUT.x - 0.4, z: TURNOUT.z - 0.5, r: 1.6, prompt: 'Think it over' }
+// Diegetic cab choices around the driver's seat at the turnout (east: guitar case, north: dash map, west: town/café).
+export const LIE_LOW_SPOT: Interactable = { id: 'lieLowGuitar', x: TURNOUT.x + 0.3, z: TURNOUT.z - 0.5, r: 1.8, note: 'lieLow' }
+export const KEEP_DIGGING_SPOT: Interactable = { id: 'keepDiggingMap', x: TURNOUT.x - 0.4, z: TURNOUT.z - 1.2, r: 1.8, note: 'keepDigging' }
+export const GOSSIP_SPOT: Interactable = { id: 'gossipTurnoff', x: TURNOUT.x - 1.1, z: TURNOUT.z - 0.5, r: 1.8, note: 'gossip' }
+
+export const highwaySpot = (id: string, staged?: string): boolean =>
+  staged === 'a2_heat_barnette' || staged === 'a2_heat_quiet'
+    ? id === LIE_LOW_SPOT.id || id === KEEP_DIGGING_SPOT.id || id === GOSSIP_SPOT.id
+    : id === WHEEL.id
 
 export const SKIP_PROMPT = 'Skip ahead'
 
@@ -208,5 +217,5 @@ export const highway: Space = {
   spawn: seatIn(along([ON_THE_ROAD], 0)).at,
   props: Object.values(pieces).flat(),
   figures,
-  spots: [WHEEL],
+  spots: [WHEEL, LIE_LOW_SPOT, KEEP_DIGGING_SPOT, GOSSIP_SPOT],
 }

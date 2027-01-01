@@ -9,7 +9,7 @@ import { angleTo, distance, hits, sub, vec } from './world.ts'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
-import { available, inWorld, interact, press, still, tick } from './prologue.ts'
+import { available, inWorld, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
 import { engineSenders, walk } from './notesRatchet.ts'
@@ -85,8 +85,8 @@ const gossipFrom = (at: SceneId): Game => {
     return tick(near, { ...still, view: angleTo(near.pos, TABLE_SPOT) }, DT)
   }
   const opened = g.panel ? g : interact(g.space === 'kitchen' ? atTable() : tick(g, still, DT))
-  assert.ok(opened.panel?.buttons.some((b) => b.id === 'note:gossip'), `${at} offers the café`)
-  const next = press(opened, 'note:gossip')
+  const ready = opened.cutscene ? skipActiveCutscene(opened) : opened
+  const next = press(ready, 'note:gossip')
   assert.deepEqual(next.story, textBuild(next), 'parity with the text build')
   return next
 }
@@ -104,26 +104,34 @@ Object.entries(POINTS).forEach(([visit, from]) => {
     assert.equal(inWorld(g), true, 'Wade stands in the café, in Act 3 as in Act 2')
   })
 
-  test(`at ${visit} the counter opens Dottie's read, the scene's own text, and every note lands where the text build does`, () => {
+  test(`at ${visit} the counter opens Dottie's beat and every note lands where the text build does`, () => {
     const arrived = gossipFrom(from)
     const asked = interact(atCounter(arrived))
     assert.deepEqual(asked.story, arrived.story, 'sitting down sends nothing')
-    assert.equal(asked.panel?.title, menu(arrived.story).title)
-    assert.equal(asked.panel?.text, menu(arrived.story).text)
-    assert.deepEqual(asked.panel?.buttons.map((b) => b.id), [...menu(arrived.story).options.map((o) => `note:${o.note}`), 'close'])
+    const ready = asked.cutscene ? skipActiveCutscene(asked) : asked
+    if (visit.startsWith('a2_')) {
+      assert.equal(asked.panel, undefined)
+      assert.ok(asked.cutscene, `${visit} starts a cutscene`)
+      assert.deepEqual(available(ready).map((s) => s.note), menu(arrived.story).options.map((o) => o.note))
+    } else {
+      assert.equal(asked.panel?.title, menu(arrived.story).title)
+      assert.equal(asked.panel?.text, menu(arrived.story).text)
+    }
     for (const o of menu(arrived.story).options) {
-      const next = press(asked, `note:${o.note}`)
+      const next = press(ready, `note:${o.note}`)
       assert.deepEqual(next.story, textBuild(next), `${o.note}: parity with the text build`)
       assert.notEqual(next.space, 'cafe', `${o.note}: out of the café`)
     }
   })
 })
 
-test("Dottie's tiers are the story's: at every heat the counter's text is the scene's", () => {
+test("Dottie's Act 2 café visit plays as a cutscene across every heat without #panel", () => {
   const arrived = gossipFrom('a2_heat')
   for (let heat = 0; heat <= 6; heat++) {
     const g = { ...arrived, story: { ...arrived.story, heat } }
-    assert.equal(interact(atCounter(g)).panel?.text, menu(g.story).text, `heat ${heat}`)
+    const cut = interact(atCounter(g))
+    assert.equal(cut.panel, undefined, `heat ${heat}`)
+    assert.equal(cut.cutscene?.id, 'a2_cafe_heat', `heat ${heat}`)
   }
 })
 

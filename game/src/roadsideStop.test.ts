@@ -8,7 +8,7 @@ import { WHEEL, WINDOW_AT, barnetteAt, beatAt, beatsFor, cruiserAt, highway, lea
 import { distance } from './world.ts'
 import { replay } from '../../text-game/src/engine.ts'
 import type { Game } from './prologue.ts'
-import { focus, inWorld, interact, press, still, tick } from './prologue.ts'
+import { available, inWorld, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
 import { engineSenders, walk } from './notesRatchet.ts'
@@ -108,7 +108,7 @@ const textBuild = (g: Game) => replay(g.path).at(-1)!
 const arrive = (path: string): Game => startFrom(`#path=${path}`, '')
 const playStage = (g: Game): Game => {
   let cur = g
-  for (let n = 0; !cur.panel; n++) {
+  for (let n = 0; !cur.cutscene; n++) {
     if (n > 30 * 60) throw new Error('the stage never ended')
     cur = tick(cur, still, DT)
   }
@@ -128,28 +128,29 @@ Object.entries(PATHS).forEach(([heat, path]) => {
     assert.equal(inWorld(arrived), true)
   })
 
-  test(`at heat ${heat} the stage ends at the turnout on the scene's own menu, and sends nothing`, () => {
+  test(`at heat ${heat} the stage ends at the turnout on the roadside cutscene, and sends nothing`, () => {
     const g = playStage(arrived)
     assert.deepEqual(g.story, arrived.story)
     assert.ok(Math.abs(g.t - stageTime(arrived.story)) < 2 * DT, `the stage ran its length (${g.t})`)
     assert.ok(distance(g.pos, seatAt(g.story, stageTime(g.story)).at) < 1e-9, 'Wade at the wheel, parked')
-    assert.equal(g.panel?.title, menu(g.story).title)
-    assert.equal(g.panel?.text, menu(g.story).text, "the stop's words are the story's")
-    assert.deepEqual(g.panel?.buttons.map((b) => b.id), [...menu(g.story).options.map((o) => `note:${o.note}`), 'close'])
+    assert.equal(g.panel, undefined)
+    assert.equal(g.cutscene?.id, stops(g.story) ? 'a2_heat_barnette' : 'a2_heat_quiet')
+    const staged = skipActiveCutscene(g)
+    assert.deepEqual(available(staged).map((s) => s.note), menu(g.story).options.map((o) => o.note))
   })
 
-  test(`at heat ${heat} interact skips the stage to the same menu`, () => {
+  test(`at heat ${heat} interact skips the stage to the same cutscene`, () => {
     const g = interact(tick(arrived, still, DT))
     assert.deepEqual(g.story, arrived.story)
     assert.equal(g.stop, stageTime(g.story))
-    assert.equal(g.panel?.title, menu(g.story).title)
-    const back = press(g, 'close')
-    assert.equal(focus(back)?.id, WHEEL.id, 'the wheel brings the menu back')
-    assert.equal(interact(back).panel?.title, menu(g.story).title)
+    assert.equal(g.panel, undefined)
+    assert.equal(g.cutscene?.id, stops(g.story) ? 'a2_heat_barnette' : 'a2_heat_quiet')
+    const staged = skipActiveCutscene(g)
+    assert.deepEqual(available(staged).map((s) => s.note), ['lieLow', 'keepDigging', 'gossip'])
   })
 
-  test(`at heat ${heat} every note from the wheel lands where the text build does`, () => {
-    const g = playStage(arrived)
+  test(`at heat ${heat} every note from the cab spots lands where the text build does`, () => {
+    const g = skipActiveCutscene(playStage(arrived))
     for (const o of menu(g.story).options) {
       const next = press(g, `note:${o.note}`)
       assert.deepEqual(next.story, textBuild(next), `${o.note}: parity with the text build`)
