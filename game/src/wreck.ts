@@ -59,8 +59,10 @@ export const FUEL_CAP_SPOT: Interactable = { id: 'fuelCap', x: -1.8, z: 0.55, r:
 export const SUMP_BOWL_SPOT: Interactable = { id: 'sumpBowl', x: -3.0, z: 0.45, r: 1.5, prompt: 'Look at the sump bowl' }
 export const SUMP_DRAIN_SPOT: Interactable = { id: 'sumpDrain', x: -3.85, z: -0.6, r: 1.5, prompt: 'Look at the sump drain' }
 export const JAKE_SPOT: Interactable = { id: 'jake', x: 0.6, z: 0.2, r: 2.0, prompt: 'Wake Jake' }
+export const WAKE_JAKE_SPOT: Interactable = { id: 'wakeJake', x: 0.6, z: 0.2, r: 2.0, note: 'wakeJake' }
+export const KEEP_IT_SPOT: Interactable = { id: 'keepIt', x: -1.4, z: 1.4, r: 2.0, note: 'keepIt' }
 
-export const WRECK_SPOTS: readonly Interactable[] = [FUEL_CAP_SPOT, SUMP_BOWL_SPOT, SUMP_DRAIN_SPOT, JAKE_SPOT]
+export const WRECK_SPOTS: readonly Interactable[] = [FUEL_CAP_SPOT, SUMP_BOWL_SPOT, SUMP_DRAIN_SPOT, JAKE_SPOT, WAKE_JAKE_SPOT, KEEP_IT_SPOT]
 
 // Where to stand clear of the fuselage, engine and figures to look at each spot.
 export const STAND_AT: Readonly<Record<ClueId | 'jake', Vec>> = {
@@ -71,8 +73,9 @@ export const STAND_AT: Readonly<Record<ClueId | 'jake', Vec>> = {
 }
 
 // Looking works one-handed (oneHand.ts); Jake's choice opens only once all three clues have been examined.
-export const wreckSpot = (s: State, w: Wreck | undefined, id: string): boolean => {
+export const wreckSpot = (s: State, w: Wreck | undefined, id: string, staged?: string): boolean => {
   if (!examining(s)) return false
+  if (staged === 'a3_wreck_jake' && allExamined(w)) return id === WAKE_JAKE_SPOT.id || id === KEEP_IT_SPOT.id
   if (isClue(id)) return offer(s, 'look').kind === 'verb'
   return id === JAKE_SPOT.id && allExamined(w)
 }

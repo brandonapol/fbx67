@@ -317,13 +317,13 @@ const planSenders = (stop: Stop): readonly Sender[] => {
 }
 
 // At the hunting cabin (a3_curly, huntingCabin.ts) the cabin beat plays before the hospital-desk letter opens:
-// warn and ignore open it on interact, confront plays out the fight to the car first.
+// warn and ignore play their setup cutscene on interact, confront plays out the fight to the car and its cutscene.
 const cabinLetter = (g0: Game): Game => {
   const spot = available(g0).find((i) => i.id === CABIN_SPOT.id)
   if (!spot) return g0
   let cur = interact(facing(g0, spot))
   for (let n = 0; cur.scuffle && n < 30 * 60; n++) cur = tick(cur, { dir: vec(0, 0), hold: false }, 1 / 30)
-  return cur
+  return cur.cutscene ? skipActiveCutscene(cur) : cur
 }
 
 export const sendersAt = (stop: Stop, without: (space: SpaceId, spot: string) => boolean = () => false): readonly Sender[] => {

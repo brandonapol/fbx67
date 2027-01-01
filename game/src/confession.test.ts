@@ -16,7 +16,7 @@ import { solids, spaces } from './levels.ts'
 import { lightingFor } from './lighting.ts'
 import { engineSenders, parseAllowlist, walk } from './notesRatchet.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, inWorld, interact, press, still, tick } from './prologue.ts'
+import { available, focus, inWorld, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { route } from './router.ts'
 import { startFrom } from './start.ts'
 import { angleTo, blocked, distance, sub, vec } from './world.ts'
@@ -91,30 +91,32 @@ Object.entries(standings).forEach(([standing, rash]) =>
   Object.entries(PLANS).forEach(([plan, [scene, space]]) => {
     const path = confessionPath(rash, plan)
 
-    test(`${plan}, ${standing}: she stops him where the plan left him, and says the story's own words`, () => {
+    test(`${plan}, ${standing}: she stops him where the plan left him, and plays the staged confession cutscene`, () => {
       const g = at(path)
       assert.equal(g.story.scene, scene)
       assert.equal(g.space, space)
-      const asked = useSpot(g)
-      assert.deepEqual(asked.story, g.story, 'hearing her out sends nothing')
-      assert.equal(asked.panel?.title, menu(g.story).title)
-      assert.equal(asked.panel?.text, menu(g.story).text)
-      assert.equal(/The land office let me go/.test(asked.panel!.text), standing === 'let go')
-      assert.deepEqual(asked.panel?.buttons.map((b) => b.id), [OPEN_FOLDER.id, 'note:stay', 'note:walk', 'note:turn'], 'the folder first, and no stepping back')
+      const cut = useSpot(g)
+      assert.deepEqual(cut.story, g.story, 'hearing her out sends nothing')
+      assert.equal(cut.panel, undefined)
+      assert.ok(cut.cutscene?.id.startsWith('a3_confession_'), 'staged confession cutscene')
+      assert.equal(/The land office let me go/.test(menu(g.story).text), standing === 'let go')
+      const staged = skipActiveCutscene(cut)
+      assert.equal(available(staged).length, 4, 'folder close-up + stay, walk, turn diegetic spots')
+      assert.deepEqual(available(staged).map((s) => s.note).filter(Boolean), ['stay', 'walk', 'turn'])
     })
 
     Object.entries(ANSWERS).forEach(([answer, { notes, staged }]) =>
       test(`${plan}, ${standing}, ${answer}: the same state as the --choices path, on to Joan's letter`, () => {
-        const asked = useSpot(at(path))
+        const asked = skipActiveCutscene(useSpot(at(path)))
         const first = press(asked, `note:${notes[0]}`)
         assert.deepEqual(first.story, textAt(choose(path, notes[0])))
         if (staged) {
           assert.deepEqual([first.story.scene, first.space], staged)
           const said = useSpot(first)
-          assert.equal(said.panel?.text, menu(first.story).text)
-          assert.deepEqual(said.panel?.buttons.map((b) => b.id), ['note:continue', 'close'])
+          assert.equal(said.panel, undefined)
+          assert.ok(said.cutscene?.id === 'a3_walk_barracks' || said.cutscene?.id === 'a3_turn_post')
         }
-        const end = staged ? press(useSpot(first), 'note:continue') : first
+        const end = staged ? skipActiveCutscene(useSpot(first)) : first
         const want = notes.reduce(choose, path)
         assert.deepEqual(end.path, want, 'the same notes, one per menu')
         assert.deepEqual(end.story, textAt(want))
@@ -127,22 +129,23 @@ Object.entries(standings).forEach(([standing, rash]) =>
   }),
 )
 
-test('decision 5 has no clock: ten minutes at the prompt change nothing, and it cannot be walked away from', () => {
-  const asked = useSpot(at(confessionPath(standings['let go'], 'safe')))
-  const later = Array.from({ length: 600 }).reduce<Game>((g) => tick(g, { dir: vec(0, 1), hold: true }, 1), asked)
-  assert.equal(later.panel, asked.panel)
+test('decision 5 has no clock: ten minutes at the staged spots change nothing, and it cannot be timed out', () => {
+  const asked = skipActiveCutscene(useSpot(at(confessionPath(standings['let go'], 'safe'))))
+  const later = Array.from({ length: 600 }).reduce<Game>((g) => tick(g, still, 1), asked)
+  assert.equal(later.panel, undefined)
   assert.deepEqual([later.story, later.pos], [asked.story, asked.pos])
+  assert.deepEqual(available(later).map((s) => s.id), available(asked).map((s) => s.id))
 })
 
-test('the folder opens leaf by leaf and goes back to the menu, and the story hears nothing of it', () => {
-  const asked = useSpot(at(confessionPath(standings['let go'], 'none')))
+test('the folder opens leaf by leaf and goes back to the live room, and the story hears nothing of it', () => {
+  const asked = skipActiveCutscene(useSpot(at(confessionPath(standings['let go'], 'none'))))
   const first = press(asked, OPEN_FOLDER.id)
   const last = Array.from({ length: LEAVES - 1 }).reduce<Game>((g) => press(g, g.panel!.buttons[0]!.id), first)
   assert.deepEqual([first.folder, last.folder], [0, LEAVES - 1])
   assert.ok(last.panel?.buttons.every((b) => !b.id.startsWith('note:')), 'decision 5 waits until he hands it back')
   const back = press(last, SHUT_FOLDER.id)
   assert.equal(back.folder, undefined)
-  assert.deepEqual(back.panel, asked.panel)
+  assert.equal(back.panel, undefined)
   assert.deepEqual([back.story, back.path], [asked.story, asked.path])
 })
 

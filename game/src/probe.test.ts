@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { AnimLayerLike } from './probe.ts'
 import { freezeAnims, installProbe, posed, poses } from './probe.ts'
 import { centerOf, spaces } from './levels.ts'
-import { interact, playerMotion, press, start, still, tick } from './prologue.ts'
+import { interact, playerMotion, press, skipActiveCutscene, start, still, tick } from './prologue.ts'
 import { CABIN_SPOT } from './huntingCabin.ts'
 import { angleTo, distance, sub } from './world.ts'
 import { replay } from '../../text-game/src/engine.ts'
@@ -251,7 +251,7 @@ test('holding capture across bands at a3_hangar freezes Mama’s letter in its s
     curly = tick(curly, { dir: sub(CABIN_SPOT, curly.pos), hold: false }, 1 / 30)
   }
   curly = tick(curly, { ...still, view: angleTo(curly.pos, CABIN_SPOT) }, 1 / 30)
-  const writing = press(interact(curly), 'note:continue')
+  const writing = press(skipActiveCutscene(interact(curly)), 'note:continue')
   assert.equal(writing.story.scene, 'a3_hangar')
   assert.equal(writing.space, 'huntingCabin')
   assert.ok(writing.home?.writing)

@@ -1,5 +1,5 @@
 import type { Game } from './prologue.ts'
-import { available, focus, press, still, tick } from './prologue.ts'
+import { available, focus, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { nextPress } from './rashPlans.ts'
 import type { LabStep, Points } from './photoLabBot.ts'
 import { act } from './photoLabBot.ts'
@@ -79,6 +79,7 @@ const TO_CAR: Points = [...OUT, [-5, 4], [CAR_SPOT.x + 0.4, CAR_SPOT.z - 0.9]]
 
 // What a player does next on a plan; its panels are the caller's but for a stop by the patrol car.
 export const rashNext = (g: Game): RashStep => {
+  if (g.cutscene) return { kind: 'key', key: 'Enter' }
   const r = g.rashNight
   if (!r) throw new Error('no rash plan under way')
   if (g.panel) return { kind: 'key', key: '1' }
@@ -95,6 +96,7 @@ export const rashNext = (g: Game): RashStep => {
 }
 
 export const doStep = (g: Game, s: RashStep): Game => {
+  if (s.kind === 'key' && s.key === 'Enter' && g.cutscene) return skipActiveCutscene(g)
   if (s.kind !== 'steer') return act(g, s)
   const to = vec(s.x, s.z)
   const go = (cur: Game, n: number): Game =>

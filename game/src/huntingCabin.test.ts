@@ -24,7 +24,7 @@ import { lightingFor, timeOf } from './lighting.ts'
 import { OFFICER } from './officerStop.ts'
 import { poses } from './probe.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, inWorld, interact, label, press, shows, still, tick } from './prologue.ts'
+import { available, focus, inWorld, interact, label, press, shows, skipActiveCutscene, still, tick } from './prologue.ts'
 import { route } from './router.ts'
 import { soundscapes } from './soundscape.ts'
 import { startFrom } from './start.ts'
@@ -111,14 +111,17 @@ test('the ignore variant stages Curly’s death with restraint: canvas shroud on
   }
 })
 
-test('warn variant: walking up and interacting opens a3_curly and matches --choices parity into a3_hangar', () => {
+test('warn variant: walking up and interacting plays a3_curly_warn cutscene, opens letter, and matches --choices parity into a3_hangar', () => {
   const g0 = arrive('warn')
   const at = walkToSpot(g0)
   assert.equal(focus(at)?.id, CABIN_SPOT.id)
   assert.equal(label(at, CABIN_SPOT), cabinPrompt(at.story))
-  const opened = interact(at)
-  assert.equal(opened.scuffle, undefined, 'no fight on warn')
-  assert.ok(opened.home, 'opens a3_curly menu/letter view')
+  const cut = interact(at)
+  assert.equal(cut.scuffle, undefined, 'no fight on warn')
+  assert.equal(cut.panel, undefined)
+  assert.equal(cut.cutscene?.id, 'a3_curly_warn')
+  const opened = skipActiveCutscene(cut)
+  assert.ok(opened.home, 'opens a3_curly letter view after cutscene')
   assert.equal(opened.panel?.title, menu(g0.story).title)
   const done = finishLetter(opened)
   assert.equal(done.story.scene, 'a3_hangar')
@@ -160,23 +163,28 @@ test('confront variant: one-handed fight to the car on #175 combat core, then --
   assert.equal(sawShove, true, 'one-handed shove fires in the scuffle')
   assert.equal(cur.scuffle, undefined, 'scuffle ends cleanly')
   assert.ok(cur.t >= SCUFFLE_ENDS_AT + SCUFFLE_OUT_TIME - 2 * DT)
-  assert.ok(cur.home, 'a3_curly menu opens once the scuffle ends')
+  assert.equal(cur.cutscene?.id, 'a3_curly_confront', 'confront cutscene plays after scuffle')
   assert.equal(cur.story, g0.story, 'the scuffle itself changes no story state')
 
-  const done = finishLetter(cur)
+  const opened = skipActiveCutscene(cur)
+  assert.ok(opened.home, 'a3_curly letter view opens once the cutscene ends')
+  const done = finishLetter(opened)
   assert.equal(done.story.scene, 'a3_eli')
   assert.ok(done.story.evidence.includes('curlyLefty'))
   assert.deepEqual(done.story, replay(done.path).at(-1), 'parity with text build --choices path')
   assert.notEqual(done.space, 'huntingCabin')
 })
 
-test('ignore variant: quiet inspection opens a3_curly and matches --choices parity into a3_eli', () => {
+test('ignore variant: quiet inspection plays a3_curly_ignore cutscene, opens letter, and matches --choices parity into a3_eli', () => {
   const g0 = arrive('ignore')
   const at = walkToSpot(g0)
   assert.equal(focus(at)?.id, CABIN_SPOT.id)
-  const opened = interact(at)
-  assert.equal(opened.scuffle, undefined, 'no fight on ignore')
-  assert.ok(opened.home, 'opens a3_curly menu/letter view')
+  const cut = interact(at)
+  assert.equal(cut.scuffle, undefined, 'no fight on ignore')
+  assert.equal(cut.panel, undefined)
+  assert.equal(cut.cutscene?.id, 'a3_curly_ignore')
+  const opened = skipActiveCutscene(cut)
+  assert.ok(opened.home, 'opens a3_curly letter view after cutscene')
   const done = finishLetter(opened)
   assert.equal(done.story.scene, 'a3_eli')
   assert.ok(done.story.evidence.includes('curlyLefty'))

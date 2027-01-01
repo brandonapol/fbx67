@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
-import { menu, place, pov, send } from '../../text-game/src/story.ts'
+import { place, pov, send } from '../../text-game/src/story.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
 import { available, focus, interact, inWorld, playerBody, press, skipActiveCutscene, still, tick } from './prologue.ts'
@@ -83,22 +83,10 @@ beats.forEach((b) => {
     const g = walkUp(from(b.path))
     assert.equal(focus(g)?.id, b.spot)
     const asked = interact(g)
-    const m = menu(g.story)
-    let on: Game
-    if (b.scene.startsWith('a2_')) {
-      assert.equal(asked.panel, undefined)
-      assert.ok(asked.cutscene, `${b.scene} starts a cutscene`)
-      assert.equal(asked.story, g.story, 'starting the cutscene sends nothing yet')
-      on = skipActiveCutscene(asked)
-    } else {
-      assert.equal(asked.panel?.title, m.title)
-      assert.equal(asked.panel?.text, m.text)
-      assert.deepEqual(asked.panel?.buttons.map((x) => x.id), [`note:${b.note}`, 'close'])
-      assert.equal(asked.panel?.buttons[0]?.label, m.options[0]?.label)
-      assert.equal(asked.story, g.story, 'opening it sends nothing')
-      assert.equal(press(asked, 'close').story, g.story, 'nor does stepping back')
-      on = press(asked, `note:${b.note}`)
-    }
+    assert.equal(asked.panel, undefined)
+    assert.ok(asked.cutscene, `${b.scene} starts a cutscene`)
+    assert.equal(asked.story, g.story, 'starting the cutscene sends nothing yet')
+    const on = skipActiveCutscene(asked)
     assert.deepEqual(on.path, [...b.path, 1])
     assert.deepEqual(on.story, replay(on.path).at(-1), 'parity with --choices')
     assert.deepEqual(on.story, send(g.story, b.note))

@@ -1,7 +1,7 @@
 import type { CacheSpot } from '../../text-game/src/types.ts'
 import { menu } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
-import { focus, interact, press, still, tick } from './prologue.ts'
+import { focus, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { DIG_SPOTS, HOME_NOTE, HUB, JAKE, JAKE_AT, JAKE_SPOT, SPAWN, WAYS, digging, found } from './owensCamp.ts'
 import type { Interactable, Vec } from './world.ts'
 import { angleTo, distance, sub, vec } from './world.ts'
@@ -33,7 +33,7 @@ export const dig = (g: Game, spot: CacheSpot): Game => {
   const at = turnTo(g, spotOf(spot))
   if (focus(at)?.id !== spot) throw new Error(`cannot focus ${spot} from ${at.pos.x.toFixed(2)},${at.pos.z.toFixed(2)}`)
   let cur = interact(at)
-  for (let n = 0; cur.holding && !cur.panel; n++) {
+  for (let n = 0; cur.holding && !cur.panel && !cur.cutscene; n++) {
     if (n > 30 * 300) throw new Error(`the dig at ${spot} never ends`)
     cur = tick(cur, { ...still, hold: true }, DT)
   }
@@ -71,6 +71,7 @@ export const backToJake = (g: Game, from: CacheSpot): Game => {
 // The whole dig from stepping off the plane: the first spot, the reread and the right spot if it was wrong, then home.
 export const digOut = (g: Game, first: CacheSpot): Game => {
   let cur = goDig(g, first)
+  if (cur.cutscene && digging(cur.story)) cur = skipActiveCutscene(cur)
   if (cur.panel && digging(cur.story)) cur = press(cur, 'close')
   let last = first
   if (digging(cur.story)) {
@@ -80,5 +81,5 @@ export const digOut = (g: Game, first: CacheSpot): Game => {
   }
   if (!found(cur.story)) throw new Error(`the dig did not find the bundle at ${cur.story.scene}`)
   const asked = interact(backToJake(cur, last))
-  return press(asked, `note:${HOME_NOTE}`)
+  return asked.cutscene ? skipActiveCutscene(asked) : press(asked, `note:${HOME_NOTE}`)
 }

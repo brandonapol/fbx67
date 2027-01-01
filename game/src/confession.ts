@@ -156,6 +156,27 @@ const confessionsAt = (here: (p: Place) => boolean): readonly SceneId[] =>
     return p !== undefined && here(p)
   })
 
+const TOLLIVERS_CHOICES: Readonly<Record<Interception, readonly Interactable[]>> = {
+  tolliversOffice: [
+    { id: 'folder:tolliversOffice', x: OFFICE_X + 2.2, z: 0.3, r: 1.8, prompt: 'Look through the folder' },
+    { id: 'stay:tolliversOffice', x: OFFICE_X + 3.8, z: -0.8, r: 1.8, note: 'stay' },
+    { id: 'walk:tolliversOffice', x: OFFICE_X - 0.8, z: -4.4, r: 1.8, note: 'walk' },
+    { id: 'turn:tolliversOffice', x: OFFICE_X + 2.6, z: -4.4, r: 1.8, note: 'turn' },
+  ],
+  tolliversCabin: [
+    { id: 'folder:tolliversCabin', x: CABIN_X + 0.8, z: 1.2, r: 1.8, prompt: 'Look through the folder' },
+    { id: 'stay:tolliversCabin', x: CABIN_X + 2.4, z: 0.0, r: 1.8, note: 'stay' },
+    { id: 'walk:tolliversCabin', x: CABIN_X - 1.8, z: -3.6, r: 1.8, note: 'walk' },
+    { id: 'turn:tolliversCabin', x: CABIN_X + 1.8, z: -3.6, r: 1.8, note: 'turn' },
+  ],
+  tolliversHouse: [
+    { id: 'folder:tolliversHouse', x: HOUSE_X - 2.4, z: -1.6, r: 1.8, prompt: 'Look through the folder' },
+    { id: 'stay:tolliversHouse', x: HOUSE_X - 1.6, z: 0.4, r: 1.8, note: 'stay' },
+    { id: 'walk:tolliversHouse', x: HOUSE_X + 1.4, z: -3.0, r: 1.8, note: 'walk' },
+    { id: 'turn:tolliversHouse', x: HOUSE_X - 1.8, z: -3.8, r: 1.8, note: 'turn' },
+  ],
+}
+
 export const tollivers: Space = {
   id: 'tollivers',
   act: WINTER,
@@ -167,12 +188,18 @@ export const tollivers: Space = {
   spawn: stops.tolliversOffice.wade,
   props: [...officeSet, ...houseSet, ...cabinSet, ...between, ...held],
   figures: lucys,
-  spots: Object.values(interceptions).map((e) => e.spot),
+  spots: [...Object.values(interceptions).map((e) => e.spot), ...Object.values(TOLLIVERS_CHOICES).flat()],
 }
 
 // --- Her kitchen, one in the morning ---
 
 const KITCHEN_SPOT: Interactable = { id: 'lucy', x: TABLE_AT.x, z: TABLE_AT.z, r: 1.6, prompt: HEAR_HER }
+const KITCHEN_CHOICES: readonly Interactable[] = [
+  { id: 'folder:lucysKitchen', x: TABLE_AT.x, z: TABLE_AT.z, r: 1.6, prompt: 'Look through the folder' },
+  { id: 'stay:lucysKitchen', x: 0.6, z: -0.8, r: 1.6, note: 'stay' },
+  { id: 'walk:lucysKitchen', x: -1.2, z: -1.0, r: 1.6, note: 'walk' },
+  { id: 'turn:lucysKitchen', x: -1.4, z: 0.8, r: 1.6, note: 'turn' },
+]
 
 // The room from the fall (kitchen.ts) with the curtains shut over its window, and the folder on the table.
 export const winterKitchen: Space = {
@@ -181,7 +208,7 @@ export const winterKitchen: Space = {
   act: WINTER,
   scenes: confessionsAt((p) => p === 'lucysKitchen'),
   props: [...kitchen.props.map((p): Prop => (p.glow ? { ...p, color: '#7d4a3a', glow: false } : p)), ...folderAt(vec(TABLE_AT.x + 0.25, TABLE_AT.z + 0.1), 0.77)],
-  spots: [KITCHEN_SPOT],
+  spots: [KITCHEN_SPOT, ...KITCHEN_CHOICES],
 }
 
 // --- Walked away: his room on the base, four in the morning ---
@@ -268,7 +295,16 @@ export const confessionEntry = (s: State): Entry | undefined => {
   return p && staged.includes(s.scene) ? (entries as Partial<Record<Place, Entry>>)[p] : undefined
 }
 
-export const confessionSpot = (s: State, id: string): boolean => confessionEntry(s)?.spot.id === id
+export const isFolderSpot = (id: string): boolean => id.startsWith('folder:')
+
+export const confessionSpot = (s: State, id: string, staged?: string): boolean => {
+  const p = place(s)
+  if (staged === 'a3_confession_office' && p === 'tolliversOffice') return TOLLIVERS_CHOICES.tolliversOffice.some((c) => c.id === id)
+  if (staged === 'a3_confession_cabin' && p === 'tolliversCabin') return TOLLIVERS_CHOICES.tolliversCabin.some((c) => c.id === id)
+  if (staged === 'a3_confession_house' && p === 'tolliversHouse') return TOLLIVERS_CHOICES.tolliversHouse.some((c) => c.id === id)
+  if (staged === 'a3_confession_kitchen' && p === 'lucysKitchen') return KITCHEN_CHOICES.some((c) => c.id === id)
+  return confessionEntry(s)?.spot.id === id
+}
 
 // Decision 5 is being asked: Lucy has the folder out, and there is no stepping back from it.
 export const confessing = (s: State): boolean => (confessionScenes as readonly SceneId[]).includes(s.scene)

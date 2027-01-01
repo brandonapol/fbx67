@@ -4,7 +4,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, mission, send, sendMission } from '../../text-game/src/story.ts'
 import type { State } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
-import { focus, footY, interact, panelText, press, resume, shows, still, tick } from './prologue.ts'
+import { available, focus, footY, interact, panelText, press, resume, shows, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { starts } from '../smoke/starts.ts'
 import type { Signal } from './survivalPlay.ts'
@@ -72,14 +72,16 @@ test('a path start at a3_crash plays the crash on the wreck’s hillside: Lucy i
   assert.deepEqual(late.path, g.path)
 })
 
-test('coming to after the crash, the order prompt is the story’s own menu, at the cabin over Jake', () => {
+test('coming to after the crash plays a3_crash_come_to and unlocks the diegetic order spots', () => {
   const g = crashStart()
   const up = playCrash(g)
   assert.equal(up.story, g.story)
   assert.deepEqual(up.path, g.path)
   assert.deepEqual(up.pos, COME_TO)
-  assert.equal(up.panel?.title, menu(g.story).title)
-  assert.deepEqual(up.panel?.buttons.map((b) => b.id), ORDERS.map((o) => `note:${o}`))
+  assert.equal(up.panel, undefined)
+  assert.equal(up.cutscene?.id, 'a3_crash_come_to')
+  const staged = skipActiveCutscene(up)
+  assert.deepEqual(available(staged).map((s) => s.note), ORDERS)
   assert.ok(up.t >= CRASH_TIME - DT, 'the crash ran its length')
 })
 
@@ -88,7 +90,8 @@ test('interact skips the crash to coming to', () => {
   assert.equal(focus(g)?.id, SKIP)
   const up = interact(g)
   assert.equal(up.crash, undefined)
-  assert.deepEqual(up.panel?.buttons.map((b) => b.id), ORDERS.map((o) => `note:${o}`))
+  assert.equal(up.cutscene?.id, 'a3_crash_come_to')
+  assert.deepEqual(available(skipActiveCutscene(up)).map((s) => s.note), ORDERS)
 })
 
 test('flying home from the dig, the plane comes down: a3_found’s note plays the crash', () => {
@@ -157,9 +160,9 @@ const skiTo = (g: Game): Game => {
 }
 
 test('the order prompt starts the night instead of sending the note: the story waits at a3_crash', () => {
-  const g = atCrash()
+  const g = skipActiveCutscene(atCrash())
   assert.equal(g.story.scene, 'a3_crash')
-  assert.deepEqual(g.panel?.buttons.map((b) => b.id), ORDERS.map((o) => `note:${o}`))
+  assert.deepEqual(available(g).map((s) => s.note), ORDERS)
   const n = press(g, 'note:fire')
   assert.ok(n.night)
   assert.equal(n.story, g.story, 'nothing is sent yet')
@@ -190,7 +193,9 @@ for (const order of ORDERS)
       assert.equal(done.story.nightOrder, order)
       assert.equal(done.story.nightSignal, signal)
       assert.equal(done.space, 'search', 'the search sets out on the slope')
-      assert.deepEqual(done.panel?.buttons.map((b) => b.id), Object.values(ROUTE_NOTES).map((n) => `note:${n}`), 'its prompt as its menu')
+      assert.equal(done.panel, undefined)
+      assert.ok(done.cutscene?.id.startsWith('a3_search_'), 'arrival cutscene introduces the split-up ridge')
+      assert.deepEqual(available(skipActiveCutscene(done)).map((s) => s.note), Object.values(ROUTE_NOTES), 'diegetic trailhead spots')
     })
 
 test('faded back past the first checkpoint, the night is gone and the order prompt comes up again', () => {
@@ -202,7 +207,8 @@ test('faded back past the first checkpoint, the night is gone and the order prom
   const back = press(cur, 'night:retry')
   assert.equal(back.night, undefined)
   assert.equal(back.story, g.story, 'the story never heard of it')
-  assert.deepEqual(back.panel?.buttons.map((b) => b.id), ORDERS.map((o) => `note:${o}`))
+  assert.equal(back.panel, undefined)
+  assert.deepEqual(available(back).map((s) => s.note), ORDERS)
   assert.deepEqual(back.pos, COME_TO, 'back where she came to')
   assert.equal(back.crash, undefined, 'the crash does not play again')
 })

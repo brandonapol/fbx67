@@ -108,15 +108,10 @@ Object.entries(POINTS).forEach(([visit, from]) => {
     const arrived = gossipFrom(from)
     const asked = interact(atCounter(arrived))
     assert.deepEqual(asked.story, arrived.story, 'sitting down sends nothing')
-    const ready = asked.cutscene ? skipActiveCutscene(asked) : asked
-    if (visit.startsWith('a2_')) {
-      assert.equal(asked.panel, undefined)
-      assert.ok(asked.cutscene, `${visit} starts a cutscene`)
-      assert.deepEqual(available(ready).map((s) => s.note), menu(arrived.story).options.map((o) => o.note))
-    } else {
-      assert.equal(asked.panel?.title, menu(arrived.story).title)
-      assert.equal(asked.panel?.text, menu(arrived.story).text)
-    }
+    assert.equal(asked.panel, undefined)
+    assert.ok(asked.cutscene, `${visit} starts a cutscene`)
+    const ready = skipActiveCutscene(asked)
+    assert.deepEqual(available(ready).map((s) => s.note), menu(arrived.story).options.map((o) => o.note))
     for (const o of menu(arrived.story).options) {
       const next = press(ready, `note:${o.note}`)
       assert.deepEqual(next.story, textBuild(next), `${o.note}: parity with the text build`)

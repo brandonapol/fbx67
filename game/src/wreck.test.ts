@@ -6,7 +6,7 @@ import { starts } from '../smoke/starts.ts'
 import { present, solids, spaces } from './levels.ts'
 import { offer } from './oneHand.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, interact, press, resume, shows, still, tick } from './prologue.ts'
+import { available, focus, interact, resume, shows, skipActiveCutscene, still, tick } from './prologue.ts'
 import {
   CLUES,
   CLUE_DETAIL,
@@ -35,8 +35,8 @@ const ARM_PATH = [...SKI_DOWN, 1]
 
 const atArm = (): Game => resume(replay(ARM_PATH).at(-1)!, ARM_PATH)
 
-// Reach for Lucy, skip the fall, press yell, and skip the splint to reach the one-handed wreck examination.
-const afterSplint = (g: Game): Game => interact(press(interact(interact(walkTo(g, REACH_AT))), `note:${YELL_NOTE}`))
+// Reach for Lucy, skip the fall, skip the yell cutscene, and skip the splint to reach the one-handed wreck examination.
+const afterSplint = (g: Game): Game => interact(skipActiveCutscene(interact(interact(walkTo(g, REACH_AT)))))
 
 test('all three engine clues must be examined before allExamined holds, and re-examining is idempotent', () => {
   let w = freshWreck()
@@ -63,7 +63,7 @@ test('clue observations describe hardware only and never name the conclusion', (
 test('every standing point at the wreck is clear of solids and within reach of its spot', () => {
   const g = afterSplint(atArm())
   const hard = solids(spaces.wreck, g.story, g.path)
-  for (const spot of WRECK_SPOTS) {
+  for (const spot of WRECK_SPOTS.filter((s) => s.id in STAND_AT)) {
     const stand = STAND_AT[spot.id as keyof typeof STAND_AT]
     assert.ok(!blocked(stand, hard), `STAND_AT.${spot.id} is clear of solids`)
     assert.ok(distance(stand, spot) <= spot.r, `STAND_AT.${spot.id} is within reach of ${spot.id}`)
@@ -80,8 +80,8 @@ test('a3_arm starts Wade on the wreck hillside with the reach spot, burning fire
   assert.equal(g.panel, undefined)
   assert.deepEqual(available(g).map((i) => i.id), [REACH])
   const down = interact(interact(walkTo(g, REACH_AT)))
-  assert.equal(down.panel?.title, menu(down.story).title)
-  assert.deepEqual(down.panel?.buttons.map((b) => b.id), [`note:${YELL_NOTE}`])
+  assert.equal(down.panel, undefined)
+  assert.equal(down.cutscene?.id, 'a3_arm_yell')
 })
 
 test('Jake is not offered until all three clues are examined one-handed, and each clue opens its close-up', () => {
@@ -95,17 +95,16 @@ test('Jake is not offered until all three clues are examined one-handed, and eac
   // 0 clues examined: Jake is unavailable.
   assert.ok(!available(g).some((s) => s.id === JAKE_SPOT.id), 'Jake unavailable at 0 clues')
 
-  // Examine clue 1: verify close-up shot and panel, then step back.
+  // Examine clue 1: verify staged close-up cutscene, then hand off.
   const walked = walkTo(g, STAND_AT.fuelCap)
   const aimed = tick(walked, { ...still, view: angleTo(walked.pos, spotFor('fuelCap')) }, 1 / 30)
   assert.equal(focus(aimed)?.id, 'fuelCap')
   const looking = interact(aimed)
-  assert.equal(looking.look, 'fuelCap')
-  assert.deepEqual(wreckShot(looking.look, looking.space), CLUE_SHOTS.fuelCap)
-  assert.equal(looking.panel?.title, CLUE_DETAIL.fuelCap.title)
-  assert.equal(looking.panel?.text, CLUE_DETAIL.fuelCap.text)
-  g = press(looking, 'close')
-  assert.equal(g.look, undefined)
+  assert.equal(looking.panel, undefined)
+  assert.equal(looking.cutscene?.id, 'a3_wreck_fuel_cap')
+  assert.deepEqual(wreckShot('fuelCap', looking.space), CLUE_SHOTS.fuelCap)
+  g = skipActiveCutscene(looking)
+  assert.equal(g.cutscene, undefined)
   assert.equal(wreckShot(g.look, g.space), undefined)
   assert.ok(!available(g).some((s) => s.id === JAKE_SPOT.id), 'Jake unavailable at 1 clue')
 

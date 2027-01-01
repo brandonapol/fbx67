@@ -8,7 +8,7 @@ import { menu, place, pov } from '../../text-game/src/story.ts'
 import { N } from '../../text-game/src/names.ts'
 import type { Pov } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
-import { available, interact, label, playerBody, press } from './prologue.ts'
+import { available, interact, label, playerBody, press, skipActiveCutscene } from './prologue.ts'
 import { nightOut } from './nightBot.ts'
 import { digOut, nextSpot } from './digBot.ts'
 import { playRecords } from './recordsBot.ts'
@@ -31,6 +31,8 @@ const playWhile = (g: Game, from: Pov, seen: readonly Game[] = []): readonly Gam
   const all = [...seen, g]
   if (pov(g.story) !== from) return all
   assert.ok(all.length < 40, `no way out of ${from}'s scenes from ${g.story.scene}`)
+  // Staged cutscenes hand off to diegetic spots.
+  if (g.cutscene) return playWhile(skipActiveCutscene(g), from, all)
   // The long night is played, not picked (survivalPlay.ts): its steady player presses on to first light.
   if (g.night) return playWhile(nightOut(g), from, all)
   // The crash before it is a cutscene (engineOut.ts): interact skips it to her coming to.
@@ -39,9 +41,9 @@ const playWhile = (g: Game, from: Pov, seen: readonly Game[] = []): readonly Gam
   if (g.space === 'owensCamp' && !g.panel) return playWhile(digOut(g, nextSpot(g) as CacheSpot), from, all)
   // Her search of the land office (recordsSearch.ts): its scripted player reads by the streetlight and locks up.
   if (g.records) return playWhile(playRecords(g, 'streetlight'), from, all)
-  const note = g.panel?.buttons.find((b) => b.id.startsWith('note:'))
+  const note = g.panel?.buttons.find((b) => b.id.startsWith('note:'))?.id ?? available(g).find((s) => s.note)?.note
   assert.ok(note, `${g.story.scene} offers no note`)
-  return playWhile(press(g, note.id), from, all)
+  return playWhile(press(g, note.startsWith('note:') ? note : `note:${note}`), from, all)
 }
 
 const search = playWhile(startIn('Act 2: Freeze-up'), 'lucy')

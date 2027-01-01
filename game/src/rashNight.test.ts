@@ -4,7 +4,7 @@ import { replay } from '../../text-game/src/engine.ts'
 import { menu, sendMission } from '../../text-game/src/story.ts'
 import { startFrom } from './start.ts'
 import type { Game } from './prologue.ts'
-import { available, interact, press, still, tick } from './prologue.ts'
+import { available, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { doStep, playRash, rashNext } from './rashBot.ts'
 import {
   BACK_DOOR, BACK_Z, CAR_SPOT, DOORWAYS, DOOR_SPOT, FRONT_DOOR, HIDE_X, KIT_SPOT, LOOKS, LUCY, MET_SCENE, NONE_SCENES, PATROL, SAFE_SCENES, STEPS, STOP_WITHIN, WALK_AT, WALK_TIME,
@@ -78,9 +78,9 @@ test('staying out of it: his bunk, the runner at his door, and the car takes him
   const early = interact({ ...up, pos: vec(CAR_SPOT.x, CAR_SPOT.z), facing: 0, view: 0 })
   assert.equal(early.story, up.story, 'at the car before the runner is heard out, nothing')
   const heard = doStep(doStep(up, rashNext(up)), rashNext(doStep(up, rashNext(up))))
-  assert.equal(heard.panel?.title, menu(heard.story).title, 'the runner’s message is the scene’s own text')
-  assert.deepEqual(heard.panel?.buttons.map((b) => b.id), ['close'], 'the call sends nothing')
-  assert.deepEqual(available(press(heard, 'close')).map((s) => s.id), [CAR_SPOT.id])
+  assert.equal(heard.panel, undefined)
+  assert.equal(heard.cutscene?.id, 'a3_rash_none_knock', 'the runner’s message plays as a staged cutscene')
+  assert.deepEqual(available(skipActiveCutscene(heard)).map((s) => s.id), [CAR_SPOT.id])
 })
 
 test('the safe: the kit, the charge a clumsy step at a time, two looks at the office, then the walk', () => {

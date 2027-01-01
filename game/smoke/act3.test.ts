@@ -26,11 +26,11 @@ const STEP_MS = 120000
 // Frames sampled in a space the run visits rather than plays, as the prologue's run samples the blockout.
 const VISIT_FRAMES = 40
 
-// What a step is waiting to see change: the scene, the space, the panel or letter, what Wade holds, the path.
+// What a step is waiting to see change: the scene, the space, the panel or cutscene or letter, what Wade holds, the path.
 const where = (p: Page): Promise<string> =>
   p.evaluate(() => {
     const g = (window as any).__prologue.game()
-    return JSON.stringify([g.story.scene, g.space, g.panel?.title, g.panel?.buttons.length, g.home?.writing !== undefined, g.home?.page?.length, g.holding?.id, g.look, g.path.length, g.night?.doing?.verb, g.night?.run.carried.signal, g.arm?.beat, g.rashNight?.phase, g.rashNight?.made, g.rashNight?.cased.length])
+    return JSON.stringify([g.story.scene, g.space, g.cutscene?.id, g.staged, g.panel?.title, g.panel?.buttons.length, g.home?.writing !== undefined, g.home?.page?.length, g.holding?.id, g.look, g.path.length, g.night?.doing?.verb, g.night?.run.carried.signal, g.arm?.beat, g.rashNight?.phase, g.rashNight?.made, g.rashNight?.cased.length])
   })
 
 const changed = async (p: Page, from: string, what: string): Promise<void> => {

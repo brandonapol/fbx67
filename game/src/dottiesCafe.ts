@@ -42,12 +42,19 @@ export const CAFE_SEARCH_SPOT: Interactable = { id: 'cafeSearch', x: -0.2, z: 1.
 export const CAFE_REFUSE_SPOT: Interactable = { id: 'cafeRefuse', x: -2.2, z: -0.6, r: 1.6, note: 'refuse' }
 export const CAFE_LIE_LOW_SPOT: Interactable = { id: 'cafeLieLow', x: -0.2, z: 1.55, r: 1.6, note: 'lieLow' }
 export const CAFE_DIG_SPOT: Interactable = { id: 'cafeKeepDigging', x: -2.2, z: -0.6, r: 1.6, note: 'keepDigging' }
+export const CAFE_SAFE_SPOT: Interactable = { id: 'cafeSafe', x: -0.2, z: 1.55, r: 1.6, note: 'safe' }
+export const CAFE_BURN_SPOT: Interactable = { id: 'cafeBurn', x: 1.4, z: 1.55, r: 1.6, note: 'burn' }
+export const CAFE_GUNPOINT_SPOT: Interactable = { id: 'cafeGunpoint', x: -1.8, z: 1.55, r: 1.6, note: 'gunpoint' }
+export const CAFE_NONE_SPOT: Interactable = { id: 'cafeNone', x: -2.2, z: -0.6, r: 1.6, note: 'none' }
 
-// The counter is there to use only on a gossip visit: after Dottie's Act 2 cutscene, the diegetic choice spots appear.
+// The counter is there to use only on a gossip visit: after Dottie's cutscene, the diegetic choice spots appear.
 export const counterSpot = (s: State, id: string, staged?: string): boolean => {
   if (!visiting(s)) return false
   if (staged === 'a2_cafe_co') return id === CAFE_SEARCH_SPOT.id || id === CAFE_REFUSE_SPOT.id
   if (staged === 'a2_cafe_heat') return id === CAFE_LIE_LOW_SPOT.id || id === CAFE_DIG_SPOT.id
+  if (staged === 'a3_cafe_rash') {
+    return id === CAFE_SAFE_SPOT.id || id === CAFE_BURN_SPOT.id || id === CAFE_GUNPOINT_SPOT.id || id === CAFE_NONE_SPOT.id
+  }
   return id === COUNTER_SPOT.id
 }
 
@@ -139,5 +146,5 @@ export const cafe: Space = {
   spawnFacing: SPAWN_FACING,
   props,
   figures,
-  spots: [COUNTER_SPOT, CAFE_SEARCH_SPOT, CAFE_REFUSE_SPOT, CAFE_LIE_LOW_SPOT, CAFE_DIG_SPOT],
+  spots: [COUNTER_SPOT, CAFE_SEARCH_SPOT, CAFE_REFUSE_SPOT, CAFE_LIE_LOW_SPOT, CAFE_DIG_SPOT, CAFE_SAFE_SPOT, CAFE_BURN_SPOT, CAFE_GUNPOINT_SPOT, CAFE_NONE_SPOT],
 }

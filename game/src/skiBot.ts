@@ -1,7 +1,7 @@
 import type { Vec } from './world.ts'
 import { distance, sub, vec } from './world.ts'
 import type { Game } from './prologue.ts'
-import { press, tick } from './prologue.ts'
+import { press, skipActiveCutscene, tick } from './prologue.ts'
 import type { RouteId } from './skiing.ts'
 import { ROUTES } from './skiing.ts'
 
@@ -39,6 +39,12 @@ const DT = 1 / 30
 // goes on. A game not on skis is returned as it is.
 export const skiOut = (g: Game, limit = 30 * 600): Game => {
   let cur = g
-  for (let k = 0; cur.ski && k < limit; k++) cur = cur.panel ? press(cur, 'close') : tick(cur, { dir: sub(skiTarget(cur.ski.route, cur.pos), cur.pos), hold: false }, DT)
+  for (let k = 0; cur.ski && k < limit; k++) {
+    cur = cur.cutscene
+      ? skipActiveCutscene(cur)
+      : cur.panel
+        ? press(cur, 'close')
+        : tick(cur, { dir: sub(skiTarget(cur.ski.route, cur.pos), cur.pos), hold: false }, DT)
+  }
   return cur
 }
