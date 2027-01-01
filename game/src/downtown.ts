@@ -369,9 +369,11 @@ const beyond: readonly Piece[] = [
 const POST_BOX = vec(-4.5, 66)
 
 // Natural kit sizes in game/assets/environment.json so each building .glb scales cleanly onto its exact lot rect.
+// storefront.glb carries 0.3 m roof eaves on its left/right/back edges; scaling its footprint to keep those eaves
+// within ~0.12 m of the lot edges prevents clipped eaves across narrow passages and neighboring facades.
 const KIT_SIZE = {
-  storefront: { w: 7.2, h: 6.0, d: 12.0 },
-  brickBlock: { w: 10.4, h: 8.05, d: 14.0 },
+  storefront: { w: 7.2, h: 6.0, d: 12.0, eaveX: 0.24, eaveBack: 0.3 },
+  brickBlock: { w: 10.4, h: 8.05, d: 14.0, eaveX: 0, eaveBack: 0 },
 } as const
 
 const buildingPiece = (b: Building): Piece => {
@@ -386,13 +388,16 @@ const buildingPiece = (b: Building): Piece => {
   const kit = KIT_SIZE[kitId]
   const w = x1 - x0
   const d = z1 - z0
+  const sx = w / (kit.w + kit.eaveX * 2)
+  const sz = d / (kit.d + kit.eaveBack)
+  const wMesh = kit.w * sx
   return {
     ...base,
     mesh: {
       id: kitId,
       yawDeg: facesSouth ? 180 : 0,
-      scale: [w / kit.w, b.h / kit.h, d / kit.d],
-      offset: facesSouth ? [w / 2, 0, d / 2] : [-w / 2, 0, -d / 2],
+      scale: [sx, b.h / kit.h, sz],
+      offset: facesSouth ? [wMesh / 2, 0, d / 2] : [-wMesh / 2, 0, -d / 2],
     },
   }
 }
@@ -467,11 +472,11 @@ const secondAveKit: readonly Piece[] = [
     mesh: { id: 'powerPole', yawDeg: 180 },
   })),
   ...[16, 30, 48, 96, 112].map((x): Piece => ({
-    box: { x, z: 49.4, w: 6.0, d: 2.6 },
+    box: { x, z: 50.56, w: 6.0, d: 2.6 },
     h: 1.4,
     color: color.walk,
     flat: true,
-    mesh: { id: 'curbBay', yawDeg: 180, offset: [3.0, 0, 1.3] },
+    mesh: { id: 'curbBay', yawDeg: 180, offset: [3.0, -0.095, 1.3] },
   })),
   ...secondAveVehicles.map(vehiclePiece),
 ]
@@ -547,6 +552,22 @@ const furniture: readonly Piece[] = [
 // Distinct 1967 Fairbanks landmark facades: overhead awnings (at y = 2.95, clearing 2.2 m doors and sitting beneath
 // snowLoad.ts's 3.15 m winter awning snow pads), the Lacey Street Theater marquee, recessed shop windows, painted
 // false-front fascia boards (zero real trademarks/seals), and the Silver Pan's Blanchfield Lane side door.
+// Outward clearance (m) along each facade's normal so window bands and fascia signs sit proud of wall faces and never
+// Z-fight on any cardinal facing (north -z, south +z, east +x, west -x).
+export const FACADE_OFFSET = 0.03
+const FACADE_DEPTH = 0.06
+
+type Cardinal = 'N' | 'S' | 'E' | 'W'
+
+const facadeRect = (facing: Cardinal, wall: number, along0: number, along1: number, depth = FACADE_DEPTH): Rect =>
+  facing === 'N'
+    ? [along0, along1, wall - FACADE_OFFSET - depth, wall - FACADE_OFFSET]
+    : facing === 'S'
+      ? [along0, along1, wall + FACADE_OFFSET, wall + FACADE_OFFSET + depth]
+      : facing === 'W'
+        ? [wall - FACADE_OFFSET - depth, wall - FACADE_OFFSET, along0, along1]
+        : [wall + FACADE_OFFSET, wall + FACADE_OFFSET + depth, along0, along1]
+
 const awning = (x0: number, x1: number, z0: number, z1: number, c: string): Piece => ({
   box: box([x0, x1, z0, z1]),
   h: 0.18,
@@ -556,8 +577,8 @@ const awning = (x0: number, x1: number, z0: number, z1: number, c: string): Piec
   roughness: 0.82,
 })
 
-const windowBand = (x0: number, x1: number, z0: number, z1: number, y: number, h: number, c: string, glow = false): Piece => ({
-  box: box([x0, x1, z0, z1]),
+const windowBand = (facing: Cardinal, wall: number, along0: number, along1: number, y: number, h: number, c: string, glow = false): Piece => ({
+  box: box(facadeRect(facing, wall, along0, along1)),
   h,
   y,
   color: c,
@@ -566,8 +587,8 @@ const windowBand = (x0: number, x1: number, z0: number, z1: number, y: number, h
   ...(glow ? { glow: true } : {}),
 })
 
-const fasciaSign = (x0: number, x1: number, z0: number, z1: number, y: number, h: number, c: string): Piece => ({
-  box: box([x0, x1, z0, z1]),
+const fasciaSign = (facing: Cardinal, wall: number, along0: number, along1: number, y: number, h: number, c: string, depth = FACADE_DEPTH): Piece => ({
+  box: box(facadeRect(facing, wall, along0, along1, depth)),
   h,
   y,
   color: c,
@@ -575,82 +596,87 @@ const fasciaSign = (x0: number, x1: number, z0: number, z1: number, y: number, h
   roughness: 0.76,
 })
 
-const facades: readonly Piece[] = [
-  // The Silver Pan: timber awning, warm storefront windows, painted fascia sign, parapet trim, and Blanchfield Lane side door
-  awning(27, 38, 48, 49.0, '#5c4330'),
-  windowBand(26.5, 30.8, 48.0, 48.08, 1.0, 1.35, '#d6a468', true),
-  windowBand(35.0, 38.0, 48.0, 48.08, 1.0, 1.35, '#d6a468', true),
-  fasciaSign(27.5, 37.5, 48.0, 48.08, 4.15, 0.65, '#4c3828'),
-  fasciaSign(23.1, 38.9, 47.95, 48.08, 5.8, 0.25, '#594534'),
-  { box: box([39, 39.08, 34.4, 35.6]), h: DOOR_H, color: color.door, roughness: 0.84 },
+export const facadeTrim: readonly Piece[] = [
+  // The Silver Pan: warm storefront windows, painted fascia sign, and parapet trim
+  windowBand('S', 48, 26.5, 30.8, 1.0, 1.35, '#d6a468', true),
+  windowBand('S', 48, 35.0, 38.0, 1.0, 1.35, '#d6a468', true),
+  fasciaSign('S', 48, 27.5, 37.5, 4.15, 0.65, '#4c3828'),
+  fasciaSign('S', 48, 23.55, 38.45, 5.8, 0.25, '#594534'),
   // The Ptarmigan
-  awning(9, 19, 48, 48.95, '#4b5d4e'),
-  windowBand(9.5, 12.6, 48.0, 48.08, 1.0, 1.35, '#c49660', true),
-  windowBand(15.4, 18.8, 48.0, 48.08, 1.0, 1.35, '#c49660', true),
-  fasciaSign(9.5, 18.5, 48.0, 48.08, 4.15, 0.6, '#3f4f42'),
+  windowBand('S', 48, 9.5, 12.6, 1.0, 1.35, '#c49660', true),
+  windowBand('S', 48, 15.4, 18.8, 1.0, 1.35, '#c49660', true),
+  fasciaSign('S', 48, 9.5, 18.5, 4.15, 0.6, '#3f4f42'),
   // The Sluice Box
-  awning(45.5, 54.5, 48, 48.95, '#6a4f3a'),
-  windowBand(45.8, 48.6, 48.0, 48.08, 1.0, 1.3, '#cfa168', true),
-  windowBand(51.4, 54.2, 48.0, 48.08, 1.0, 1.3, '#cfa168', true),
-  fasciaSign(46.0, 54.0, 48.0, 48.08, 4.05, 0.55, '#523d2d'),
-  // Lacey Street Theater: cantilevered marquee, lit reader-board band, lobby windows, and Art Deco tower vertical trim
-  { box: box([60.5, 71.5, 48, 49.8]), h: 0.72, y: 3.0, color: '#3d4248', flat: true, roughness: 0.68 },
-  windowBand(61.0, 71.0, 49.76, 49.84, 3.12, 0.46, '#e5d6b2', true),
-  windowBand(58.0, 63.5, 48.0, 48.08, 1.0, 1.5, '#3b454e'),
-  fasciaSign(71.5, 72.5, 48.0, 48.14, 5.2, 9.8, '#b89f74'),
+  windowBand('S', 48, 45.8, 48.6, 1.0, 1.3, '#cfa168', true),
+  windowBand('S', 48, 51.4, 54.2, 1.0, 1.3, '#cfa168', true),
+  fasciaSign('S', 48, 46.0, 54.0, 4.05, 0.55, '#523d2d'),
+  // Lacey Street Theater: lit marquee reader-board band, lobby windows, and Art Deco tower vertical trim
+  windowBand('S', 49.8, 61.0, 71.0, 3.12, 0.46, '#e5d6b2', true),
+  windowBand('S', 48, 58.0, 63.5, 1.0, 1.5, '#3b454e'),
+  fasciaSign('S', 48, 71.5, 72.5, 5.2, 9.8, '#b89f74', 0.11),
   // The Blue Spruce Lounge
-  awning(89.5, 100.5, 48, 48.95, '#3e5446'),
-  windowBand(90.0, 93.4, 48.0, 48.08, 1.0, 1.35, '#bfa06e', true),
-  windowBand(96.6, 100.0, 48.0, 48.08, 1.0, 1.35, '#bfa06e', true),
-  windowBand(90.0, 100.0, 48.0, 48.08, 4.8, 1.1, '#444e56'),
-  fasciaSign(90.5, 99.5, 48.0, 48.08, 6.1, 0.6, '#364a3e'),
+  windowBand('S', 48, 90.0, 93.4, 1.0, 1.35, '#bfa06e', true),
+  windowBand('S', 48, 96.6, 100.0, 1.0, 1.35, '#bfa06e', true),
+  windowBand('S', 48, 90.0, 100.0, 4.8, 1.1, '#444e56'),
+  fasciaSign('S', 48, 90.5, 99.5, 6.1, 0.6, '#364a3e'),
   // Northern Lights Café
-  awning(8.5, 15.8, 63.05, 64, '#7d4b42'),
-  windowBand(8.8, 10.8, 63.92, 64.0, 1.0, 1.4, '#e0b87a', true),
-  windowBand(13.2, 15.8, 63.92, 64.0, 1.0, 1.4, '#e0b87a', true),
-  fasciaSign(8.5, 15.8, 63.92, 64.0, 3.55, 0.55, '#663f38'),
-  // Nordale Hotel: entrance canopy, vertical hotel blade sign, and upper window rows
-  awning(24.5, 31.5, 62.8, 64, '#4a4642'),
-  windowBand(20.0, 26.2, 63.92, 64.0, 1.0, 1.5, '#505a62'),
-  windowBand(29.8, 36.0, 63.92, 64.0, 1.0, 1.5, '#505a62'),
-  windowBand(20.0, 36.0, 63.92, 64.0, 4.6, 1.2, '#48525a'),
-  windowBand(20.0, 36.0, 63.92, 64.0, 7.8, 1.2, '#48525a'),
-  { box: box([22.0, 22.8, 63.4, 64.0]), h: 4.1, y: 5.2, color: '#9c7d5c', flat: true, roughness: 0.72 },
-  // Co-op Drug: wide canvas awning, display windows, cornice trim, and painted fascia sign
-  awning(42, 54, 63.0, 64, '#525e68'),
-  windowBand(41.0, 46.5, 63.92, 64.0, 0.9, 1.6, '#64727c'),
-  windowBand(49.5, 55.0, 63.92, 64.0, 0.9, 1.6, '#64727c'),
-  windowBand(41.0, 55.0, 63.92, 64.0, 4.8, 1.2, '#4c565e'),
-  fasciaSign(42.0, 54.0, 63.92, 64.0, 3.6, 0.6, '#46525c'),
+  windowBand('N', 64, 8.8, 10.8, 1.0, 1.4, '#e0b87a', true),
+  windowBand('N', 64, 13.2, 15.8, 1.0, 1.4, '#e0b87a', true),
+  fasciaSign('N', 64, 8.5, 15.8, 3.55, 0.55, '#663f38'),
+  // Nordale Hotel: lobby & upper window rows
+  windowBand('N', 64, 20.0, 26.2, 1.0, 1.5, '#505a62'),
+  windowBand('N', 64, 29.8, 36.0, 1.0, 1.5, '#505a62'),
+  windowBand('N', 64, 20.0, 36.0, 4.6, 1.2, '#48525a'),
+  windowBand('N', 64, 20.0, 36.0, 7.8, 1.2, '#48525a'),
+  // Co-op Drug: display windows, upper band, and painted fascia sign
+  windowBand('N', 64, 41.0, 46.5, 0.9, 1.6, '#64727c'),
+  windowBand('N', 64, 49.5, 55.0, 0.9, 1.6, '#64727c'),
+  windowBand('N', 64, 41.0, 55.0, 4.8, 1.2, '#4c565e'),
+  fasciaSign('N', 64, 42.0, 54.0, 3.6, 0.6, '#46525c'),
   // The Land Office
+  windowBand('N', 64, 101.8, 105.6, 1.0, 1.4, '#4c565e'),
+  windowBand('N', 64, 108.4, 112.2, 1.0, 1.4, '#4c565e'),
+  windowBand('N', 64, 102.0, 112.0, 4.6, 1.1, '#48525a'),
+  fasciaSign('N', 64, 102.5, 111.5, 6.2, 0.55, '#4b453d'),
+  // Owen's Boarding House: downstairs & upstairs windows
+  windowBand('S', 96, 128.0, 131.5, 1.1, 1.3, '#545c62'),
+  windowBand('S', 96, 136.5, 140.0, 1.1, 1.3, '#545c62'),
+  windowBand('S', 96, 128.0, 140.0, 4.4, 1.15, '#545c62'),
+  // Polaris Building: 1952 modernist concrete spandrel & horizontal window ribbons
+  ...[6, 12, 18, 24, 30].map((y) => windowBand('W', 88, 18, 30, y, 1.4, '#46505a')),
+  ...[6, 12, 18, 24, 30].map((y) => windowBand('S', 32, 90, 110, y, 1.4, '#46505a')),
+  // Federal Building & Post Office: granite cornice and tall civic window bands on Cushman (east-facing +x)
+  fasciaSign('E', -7, 64.5, 95.5, 12.4, 0.55, '#9d968a'),
+  windowBand('E', -7, 67, 77, 1.4, 2.2, '#4a545e'),
+  windowBand('E', -7, 83, 93, 1.4, 2.2, '#4a545e'),
+  windowBand('E', -7, 67, 93, 5.4, 1.8, '#46505a'),
+  windowBand('E', -7, 67, 93, 9.2, 1.8, '#46505a'),
+  // Northern Commercial Co.: display windows and painted fascia sign
+  windowBand('N', 16, -48, -34, 1.0, 1.6, '#56626c'),
+  windowBand('N', 16, -28, -14, 1.0, 1.6, '#56626c'),
+  fasciaSign('N', 16, -38, -24, 3.6, 0.65, '#4c4640'),
+  // Quonset float shed: sliding hangar door track
+  fasciaSign('N', 18, 136, 144, 2.4, 0.16, '#484a4c'),
+]
+
+const facades: readonly Piece[] = [
+  ...facadeTrim,
+  // Storefront awnings, theater marquee, Nordale blade sign, Silver Pan Blanchfield Lane side door, and Quonset ridge cap
+  awning(27, 38, 48, 49.0, '#5c4330'),
+  { box: box([38.53, 38.59, 34.4, 35.6]), h: DOOR_H, color: color.door, roughness: 0.84 },
+  awning(9, 19, 48, 48.95, '#4b5d4e'),
+  awning(45.5, 54.5, 48, 48.95, '#6a4f3a'),
+  { box: box([60.5, 71.5, 48, 49.8]), h: 0.72, y: 3.0, color: '#3d4248', flat: true, roughness: 0.68 },
+  awning(89.5, 100.5, 48, 48.95, '#3e5446'),
+  awning(8.5, 15.8, 63.05, 64, '#7d4b42'),
+  awning(24.5, 31.5, 62.8, 64, '#4a4642'),
+  { box: box([22.0, 22.8, 63.37, 63.97]), h: 4.1, y: 5.2, color: '#9c7d5c', flat: true, roughness: 0.72 },
+  awning(42, 54, 63.0, 64, '#525e68'),
   awning(102, 112, 63.1, 64, '#585248'),
-  windowBand(101.8, 105.6, 63.92, 64.0, 1.0, 1.4, '#4c565e'),
-  windowBand(108.4, 112.2, 63.92, 64.0, 1.0, 1.4, '#4c565e'),
-  windowBand(102.0, 112.0, 63.92, 64.0, 4.6, 1.1, '#48525a'),
-  fasciaSign(102.5, 111.5, 63.92, 64.0, 6.2, 0.55, '#4b453d'),
-  // Owen's Boarding House: porch roof overhang (clear of flood porch top 0.6 + player 1.8) & upstairs windows
   awning(131.5, 136.5, 96, 97.3, '#5e4c3c'),
-  windowBand(128.0, 131.5, 96.0, 96.08, 1.1, 1.3, '#545c62'),
-  windowBand(136.5, 140.0, 96.0, 96.08, 1.1, 1.3, '#545c62'),
-  windowBand(128.0, 140.0, 96.0, 96.08, 4.4, 1.15, '#545c62'),
-  // Polaris Building: 1952 modernist concrete spandrel & horizontal window ribbons + Lacey lobby canopy
   awning(86.8, 88, 21.5, 26.5, '#52565a'),
-  ...[6, 12, 18, 24, 30].map((y) => windowBand(87.92, 88.0, 18, 30, y, 1.4, '#46505a')),
-  ...[6, 12, 18, 24, 30].map((y) => windowBand(90, 110, 32.0, 32.08, y, 1.4, '#46505a')),
-  // Federal Building & Post Office: granite cornice and tall civic window bands on Cushman
-  fasciaSign(-7.08, -7.0, 64.5, 95.5, 12.4, 0.55, '#9d968a'),
-  windowBand(-7.08, -7.0, 67, 77, 1.4, 2.2, '#4a545e'),
-  windowBand(-7.08, -7.0, 83, 93, 1.4, 2.2, '#4a545e'),
-  windowBand(-7.08, -7.0, 67, 93, 5.4, 1.8, '#46505a'),
-  windowBand(-7.08, -7.0, 67, 93, 9.2, 1.8, '#46505a'),
-  // Northern Commercial Co.: wide First Ave canopy, display windows, and painted fascia sign
   awning(-38, -24, 14.8, 16, '#50565c'),
-  windowBand(-48, -34, 15.92, 16.0, 1.0, 1.6, '#56626c'),
-  windowBand(-28, -14, 15.92, 16.0, 1.0, 1.6, '#56626c'),
-  fasciaSign(-38, -24, 15.92, 16.0, 3.6, 0.65, '#4c4640'),
-  // Quonset float shed: corrugated galvanized arch ridge cap & sliding hangar door track
   { box: box([130.2, 149.8, 22.0, 24.0]), h: 0.35, y: 4.95, color: '#8a8f92', flat: true, roughness: 0.55, metalness: 0.4 },
-  fasciaSign(136, 144, 17.92, 18.0, 2.4, 0.16, '#484a4c'),
 ]
 
 // Street lamps along First Ave riverfront, Second Ave, Third Ave, and Cushman Street, kept clear of all walks, spawns,

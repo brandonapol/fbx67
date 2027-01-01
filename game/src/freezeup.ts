@@ -137,15 +137,26 @@ const cord = (c: ParkedVehicle): readonly Piece[] => {
   ]
 }
 
-// Snow dusting on each parked vehicle's roof in freeze-up/winter (non-solid so season never alters collision).
+// Snow dusting on each parked vehicle's cab roof in freeze-up/winter (non-solid so season never alters collision).
+// Sized and centered per body style (procedural.ts) so pickup snow pads sit cleanly on the cab roof instead of
+// floating over the open cargo bed or hood.
+const CAB_SNOW: Readonly<Record<ParkedVehicle['kind'], Readonly<{ dx: number; l: number; w: number }>>> = {
+  pickup50s: { dx: 0.155, l: 0.62, w: 1.4 },
+  sedan50s: { dx: -0.25, l: 1.16, w: 1.36 },
+  wagon50s: { dx: -0.83, l: 2.4, w: 1.38 },
+}
+
 const snowCap = (c: ParkedVehicle): Piece => {
   const s = vehicleSize(c.kind)
+  const cab = CAB_SNOW[c.kind]
+  const dir = c.side === -1 ? -1 : 1
   return {
-    box: { x: c.x, z: vehicleZ(c), w: s.l * 0.48, d: s.w * 0.72 },
-    h: 0.06,
+    box: { x: c.x + dir * cab.dx, z: vehicleZ(c), w: cab.l, d: cab.w },
+    h: 0.05,
     y: s.h,
     color: SNOW,
     flat: true,
+    roughness: 0.84,
   }
 }
 

@@ -8,7 +8,7 @@ import { place } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
 import { available, focus, interact, press, start } from './prologue.ts'
 import { leaveBar, talk, toBed, upstairs, walk, walkLeg, writeLetter } from './drive.ts'
-import { BRIDGE, PASSAGES, PLAY, STREET_LAMPS, blocks, buildings, doors, gaps, legs, pieces, placements, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
+import { BRIDGE, FACADE_OFFSET, PASSAGES, PLAY, STREET_LAMPS, blocks, buildings, doors, facadeTrim, gaps, legs, pieces, placements, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
 import { slots } from './ambient.ts'
 import { signs } from './streetSigns.ts'
 import { townLayer } from './freezeup.ts'
@@ -320,8 +320,68 @@ test('Second Ave curb vehicles use all 3 variants, sit every ~15-20 m within blo
   const winter = townLayer('winter', '1967-12-21T12:00')
   for (const v of secondAveVehicles) {
     const vp = vehiclePiece(v)
-    const cap = winter.find((p) => p.color === '#dfe2e6' && p.box.x === vp.box.x && p.box.z === vp.box.z && p.y === vp.h)
+    const cap = winter.find(
+      (p) =>
+        p.color === '#dfe2e6' &&
+        Math.abs(p.box.x - vp.box.x) < vp.box.w / 2 &&
+        p.box.z === vp.box.z &&
+        p.y === vp.h,
+    )
     assert.ok(cap && cap.flat && !cap.solid, `vehicle at x=${v.x} curb=${v.curb} missing winter snow cap`)
+    if (v.kind === 'pickup50s') {
+      assert.ok(cap.box.w <= 0.7, `pickup snow pad width ${cap.box.w} should fit the cab roof, not overhang the bed`)
+    }
+  }
+})
+
+// #609: Facade trim strips sit proud of every parent building face along all 4 cardinal normals (zero coplanar
+// Z-fighting), storefront eaves stay tamed near lot edges, and curb bays align with Second Ave's north curb.
+test('facade windowBand and fasciaSign strips sit proud of parent building walls with zero coplanar overlap', () => {
+  assert.ok(facadeTrim.length >= 40)
+  const eps = 1e-6
+  for (const strip of facadeTrim) {
+    const sx0 = strip.box.x - strip.box.w / 2
+    const sx1 = strip.box.x + strip.box.w / 2
+    const sz0 = strip.box.z - strip.box.d / 2
+    const sz1 = strip.box.z + strip.box.d / 2
+
+    // Never sit inside or coplanar with any building's wall face.
+    for (const b of buildings) {
+      const [bx0, bx1, bz0, bz1] = b.rect
+      const overlapX = sx0 < bx1 - eps && sx1 > bx0 + eps
+      const overlapZ = sz0 < bz1 - eps && sz1 > bz0 + eps
+      assert.equal(overlapX && overlapZ, false, `facade strip ${JSON.stringify(strip.box)} penetrates ${b.id}`)
+      if (overlapX) {
+        assert.ok(Math.abs(sz0 - bz1) >= FACADE_OFFSET - eps, `strip ${JSON.stringify(strip.box)} is coplanar with ${b.id} south wall`)
+        assert.ok(Math.abs(sz1 - bz0) >= FACADE_OFFSET - eps, `strip ${JSON.stringify(strip.box)} is coplanar with ${b.id} north wall`)
+      }
+      if (overlapZ) {
+        assert.ok(Math.abs(sx0 - bx1) >= FACADE_OFFSET - eps, `strip ${JSON.stringify(strip.box)} is coplanar with ${b.id} east wall`)
+        assert.ok(Math.abs(sx1 - bx0) >= FACADE_OFFSET - eps, `strip ${JSON.stringify(strip.box)} is coplanar with ${b.id} west wall`)
+      }
+    }
+  }
+
+  // Federal Building east-facing strips sit on the +x (Cushman) side of x = -7, never recessed inside [-74, -7].
+  const fedStrips = facadeTrim.filter((p) => p.box.z > 64 && p.box.z < 96 && p.box.x < 0)
+  assert.ok(fedStrips.length >= 5)
+  for (const s of fedStrips) {
+    assert.ok(s.box.x - s.box.w / 2 >= -7 + FACADE_OFFSET - eps, `Federal Building strip at x=${s.box.x} not proud of east wall`)
+  }
+
+  // Storefront meshes keep their 0.3 m side eaves within 0.15 m of their lot edges, and curb bays align to z = 52.
+  for (const p of pieces) {
+    if (p.mesh?.id === 'storefront') {
+      const sx = p.mesh.scale![0]
+      const halfSpan = (7.2 / 2 + 0.3) * sx
+      assert.ok(halfSpan - p.box.w / 2 <= 0.15, `storefront at x=${p.box.x} eave overhang exceeds 0.15 m`)
+    }
+    if (p.mesh?.id === 'curbBay') {
+      const curbLipZ = p.box.z + (p.mesh.offset?.[2] ?? 0) + 0.14
+      assert.ok(Math.abs(curbLipZ - 52) < 0.01, `curbBay curb lip at z=${curbLipZ} should align with Second Ave north curb (52)`)
+      const slabTopY = (p.mesh.offset?.[1] ?? 0) + 0.16
+      assert.ok(slabTopY > 0.06 && slabTopY <= 0.08, `curbBay slab top y=${slabTopY} should blend cleanly above WALK (0.06)`)
+    }
   }
 })
 
