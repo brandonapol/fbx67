@@ -96,6 +96,9 @@ const edges: readonly Prop[] = [
   { box: { x: W / 2 + 0.5, z: 0, w: 1, d: D + 2 }, h: 0.01, color: '#000000', solid: true },
 ]
 
+const LOG_TILE_U = 2.4
+const LOG_TILE_V = 1.5
+
 const logWall = (x: number, z: number, w: number, d: number, h = 3.0, y?: number): Prop => ({
   box: { x, z, w, d },
   h,
@@ -103,7 +106,8 @@ const logWall = (x: number, z: number, w: number, d: number, h = 3.0, y?: number
   color: LOG_WALL,
   roughness: 0.88,
   texture: LOG_TEX,
-  tile: [Math.max(1, Math.round(Math.max(w, d) / 2.4)), Math.max(1, Math.round(h / 1.5))],
+  tile: [Math.max(w, d) / LOG_TILE_U, h / LOG_TILE_V],
+  ...(y === undefined ? {} : { uvOffset: [0, (y / LOG_TILE_V) % 1] }),
   solid: true,
 })
 

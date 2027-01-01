@@ -199,7 +199,7 @@ export const addProp = (
   root: pc.Entity,
   p: Prop,
   bindMesh?: (holder: pc.Entity, mesh: NonNullable<Prop['mesh']>) => void,
-  bindTexture?: (mat: pc.StandardMaterial, path: string, tile?: readonly [number, number]) => void,
+  bindTexture?: (mat: pc.StandardMaterial, path: string, tile?: readonly [number, number], uvOffset?: readonly [number, number]) => void,
 ): pc.Entity | undefined => {
   if (p.h < 0.02 || p.unseen) return undefined
   if (p.mesh && bindMesh) {
@@ -224,7 +224,7 @@ export const addProp = (
     rot: p.rot,
   })
   if (pitch) e.setLocalEulerAngles((-pitch * 180) / Math.PI, 0, 0)
-  if (p.texture && bindTexture && e.render?.material instanceof pc.StandardMaterial) bindTexture(e.render.material, p.texture, p.tile)
+  if (p.texture && bindTexture && e.render?.material instanceof pc.StandardMaterial) bindTexture(e.render.material, p.texture, p.tile, p.uvOffset)
   if (p.light) {
     const l = new pc.Entity('practical')
     l.addComponent('light', {
@@ -990,10 +990,15 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
   lampHalo.enabled = false
   app.root.addChild(lampHalo)
 
-  // Deep-winter player breath vapor puff (l.breath === true, #471).
-  const breathMat = material('#dce4ee', { opacity: 0.3, unlit: true })
+  // Deep-winter player breath vapor puff (l.breath === true, #471): soft ragged billboard using vaporTex.
+  const breathMat = material('#dce4ee', { opacity: 0.18, unlit: true })
+  breathMat.opacityMap = vaporTex
+  breathMat.opacityMapChannel = 'a'
+  breathMat.depthWrite = false
+  breathMat.cull = pc.CULLFACE_NONE
+  breathMat.update()
   const breathEntity = new pc.Entity('breath')
-  breathEntity.addComponent('render', { type: 'sphere', castShadows: false, receiveShadows: false })
+  breathEntity.addComponent('render', { type: 'plane', castShadows: false, receiveShadows: false })
   if (breathEntity.render) breathEntity.render.material = breathMat
   breathEntity.enabled = false
   app.root.addChild(breathEntity)
@@ -1088,7 +1093,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     return p
   }
   const pendingTextures = new Set<Promise<void>>()
-  const bindTexture = (mat: pc.StandardMaterial, path: string, tile?: readonly [number, number]): void => {
+  const bindTexture = (mat: pc.StandardMaterial, path: string, tile?: readonly [number, number], uvOffset?: readonly [number, number]): void => {
     const p = loadTexture(path)
       .then((tex) => {
         if (tile) {
@@ -1096,6 +1101,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
           tex.addressV = pc.ADDRESS_REPEAT
           mat.diffuseMapTiling = new pc.Vec2(tile[0], tile[1])
         }
+        if (uvOffset) mat.diffuseMapOffset = new pc.Vec2(uvOffset[0], uvOffset[1])
         mat.diffuseMap = tex
         mat.update()
       })
@@ -1660,14 +1666,6 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
         s.mat.update()
       }
     })
-    const bp = b.breath && inWorld(g) ? breathPuff(g.t, g.pos, g.facing, footY(g) + playerBody(g).eye) : undefined
-    breathEntity.enabled = bp !== undefined
-    if (bp) {
-      breathEntity.setLocalPosition(bp.x, bp.y, bp.z)
-      breathEntity.setLocalScale(bp.scale, bp.scale, bp.scale)
-      breathMat.opacity = bp.opacity
-      breathMat.update()
-    }
     b.smoke.forEach(([s, ch, idx]) => {
       const sp = smokePuffAt(ch, idx, g.t)
       s.setLocalPosition(sp.x, sp.y, sp.z)
@@ -1702,6 +1700,16 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       b.skyline?.sync(cam.eye)
       b.winterOptics?.sync(cam.eye, footY(g), g.t, state.reduced)
       syncCeilings(b, cam.eye)
+    }
+    const bp = b.breath && inWorld(g) ? breathPuff(g.t, g.pos, g.facing, footY(g) + playerBody(g).eye) : undefined
+    breathEntity.enabled = bp !== undefined
+    if (bp) {
+      breathEntity.setLocalPosition(bp.x, bp.y, bp.z)
+      breathEntity.setRotation(camera.getRotation())
+      breathEntity.rotateLocal(90, 0, 0)
+      breathEntity.setLocalScale(bp.scale, 1, bp.scale)
+      breathMat.opacity = bp.opacity
+      breathMat.update()
     }
     breathe(g, cold, player)
     syncExhaust(b.exhaust, g.t, reduced)
