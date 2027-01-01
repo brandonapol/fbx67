@@ -1,6 +1,6 @@
 import type { Game, Input } from './prologue.ts'
 import { place } from '../../text-game/src/story.ts'
-import { interact, press, seen, start, still, tick, watchOf } from './prologue.ts'
+import { interact, press, seen, skipActiveCutscene, start, still, tick, watchOf } from './prologue.ts'
 import { CURLY_PERIOD, LOOK_FROM, clockOf } from './curly.ts'
 import { legs } from './downtown.ts'
 import { flying } from './flight.ts'
@@ -65,10 +65,10 @@ type Points = readonly (readonly [number, number])[]
 export const back = (spot: keyof typeof routes): Points => [...(routes[spot] as Points)].reverse().slice(1).concat([[-7.4, 3.8]])
 
 export const talk = (g: Game, who: 'texas' | 'munitions' | 'round'): Game => {
-  const walked = press(g, 'close')
-  const at = who === 'round' ? walk(walked, [[-1.5, -2.2]]) : walk(walked, [[1.6, 3.2]])
-  const opened = who === 'round' ? hold(at) : press(interact(at), `note:${who}`)
-  return press(opened, 'close')
+  const walked = skipActiveCutscene(g)
+  const at = who === 'round' ? walk(walked, [[-1.5, -2.2]]) : who === 'munitions' ? walk(walked, [[1.3, 1.0]]) : walk(walked, [[1.6, 3.2]])
+  const opened = who === 'round' ? hold(at) : interact(at)
+  return skipActiveCutscene(opened)
 }
 
 // The morning walk as far as the post box on Cushman, standing at it (floatDock.ts, POST_BOX at -4.5, 66).
@@ -103,20 +103,21 @@ export const typeOut = (g: Game, n = 0): Game => {
   return typeOut(tick(g, still, DT), n + 1)
 }
 
-export const writeLetter = (room: Game): Game => press(typeOut(interact(walk(room, [[0.6, -0.4], [0.6, -1.0]]))), 'fold')
+export const writeLetter = (room: Game): Game => skipActiveCutscene(press(typeOut(interact(walk(room, [[0.6, -0.4], [0.6, -1.0]]))), 'fold'))
 
 // Lies down and sleeps through the fade and the date card, to the morning.
 export const toBed = (room: Game): Game => wait(interact(walk(room, [[-0.6, 0.6]])), (g) => g.sleeping === undefined)
 
 // Climbs in at the float and sits through the flight north, to the camp.
-// The dock offers the one note that says how the walk down ended (floatDock.ts, dockNote).
+// The dock plays Curly's greeting cutscene and hands off into takeoff with the walk's note (floatDock.ts, dockNote).
 export const aboardPlane = (dock: Game): Game => {
+  if (dock.cutscene) return skipActiveCutscene(dock)
   const note = dock.panel?.buttons.find((b) => b.id.startsWith('note:'))
   if (!note) throw new Error(`no note to climb in with at ${dock.story.scene}`)
   return press(dock, note.id)
 }
 
-export const landAtCamp = (aloft: Game): Game => wait(aloft, (cur) => !flying(cur.flight))
+export const landAtCamp = (aloft: Game): Game => skipActiveCutscene(wait(aloft, (cur) => !flying(cur.flight)))
 
 export const flyNorth = (dock: Game): Game => landAtCamp(aboardPlane(dock))
 
@@ -136,9 +137,8 @@ export const prologueSteps = (who: 'texas' | 'munitions' | 'round', spot: keyof 
   const below = downstairs(home)
   const street = wadeOut(below)
   const skiff = toSkiff(street)
-  const aboard = press(skiff, 'note:continue')
-  const end = rideOut(aboard)
-  return [bar, night, hall, room, desk, folded, morning, dock, aloft, camp, hidden, home, below, street, skiff, aboard, end]
+  const end = rideOut(skiff)
+  return [bar, night, hall, room, desk, folded, morning, dock, aloft, camp, hidden, home, below, street, skiff, end]
 }
 
 // August: from his room down the stair, along the knee-deep hall and out of the front door onto the porch; along the
@@ -151,7 +151,7 @@ export const FLOOD_WALK = {
 
 export const downstairs = (room: Game): Game => interact(walk(room, FLOOD_WALK.room))
 
-export const wadeOut = (hall: Game): Game => interact(walk(hall, FLOOD_WALK.hall))
+export const wadeOut = (hall: Game): Game => skipActiveCutscene(interact(walk(hall, FLOOD_WALK.hall)))
 
 export const toSkiff = (street: Game): Game => interact(walk(street, FLOOD_WALK.porch))
 

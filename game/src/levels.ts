@@ -177,24 +177,29 @@ export const ROUND_TIME = 1.2
 
 const owen = { skin: '#d9a982', hair: '#6b4a2e' }
 
+const barSharedProps: readonly Prop[] = [
+  ...walls(12, 10, '#7a5a3f'),
+  ...silverPanInterior,
+  { box: { x: 2.8, z: 1.2, w: 1.6, d: 1.6 }, h: 0.8, color: '#6e4a30', solid: true, shape: 'cylinder' },
+  { box: { x: 3.6, z: 2.3, w: 1.0, d: 0.35 }, h: 0.3, color: '#2b1d14' },
+  { box: { x: 4.05, z: 0.85, w: 0.42, d: 0.42 }, h: 0.46, color: '#4a3020' },
+  { box: { x: 2.55, z: 2.45, w: 0.42, d: 0.42 }, h: 0.46, color: '#4a3020' },
+  { box: { x: 0, z: 4.45, w: 1.4, d: 0.7 }, h: 0.03, color: '#a8794a' },
+]
+
 export const bar: Space = {
   id: 'bar',
   act: 'Prologue',
   place: 'silverPan',
-  back: 'Back to the table.',
   name: 'The Silver Pan',
   interior: true,
   size: { w: 12, d: 10 },
   ground: '#5a3d2b',
   spawn: vec(0, 3.0),
   props: [
-    ...walls(12, 10, '#7a5a3f'),
-    ...silverPanInterior,
-    { box: { x: 2.8, z: 1.2, w: 1.6, d: 1.6 }, h: 0.8, color: '#6e4a30', solid: true, shape: 'cylinder' },
-    { box: { x: 3.6, z: 2.3, w: 1.0, d: 0.35 }, h: 0.3, color: '#2b1d14' },
-    { box: { x: 4.05, z: 0.85, w: 0.42, d: 0.42 }, h: 0.46, color: '#4a3020' },
-    { box: { x: 2.55, z: 2.45, w: 0.42, d: 0.42 }, h: 0.46, color: '#4a3020' },
-    { box: { x: 0, z: 4.45, w: 1.4, d: 0.7 }, h: 0.03, color: '#a8794a' },
+    ...barSharedProps,
+    // Wade's olive Eielson munitions field manual on the table: the diegetic target for asking about munitions.
+    { box: { x: 2.35, z: 1.05, w: 0.24, d: 0.18 }, h: 0.04, y: 0.8, color: '#4f5d42' },
   ],
   figures: [
     { id: 'hank', cast: 'hank', at: vec(-1.5, -4.0), facing: 0, height: 1.8, activity: 'stand' },
@@ -202,8 +207,8 @@ export const bar: Space = {
     { id: 'wade', cast: 'wade', at: vec(2.6, 2.3), facing: 2.9, height: 1.82, activity: 'sit' },
   ],
   spots: [
-    { id: 'wade', x: 2.6, z: 2.3, r: 1.9, prompt: 'Talk to Wade' },
-    { id: 'curly', x: 3.9, z: 0.9, r: 1.7, prompt: 'Talk to Curly' },
+    { id: 'wade', x: 2.6, z: 2.3, r: 1.9, note: 'texas' },
+    { id: 'munitions', x: 2.35, z: 1.05, r: 1.5, note: 'munitions' },
     { id: 'hank', x: -1.5, z: -2.6, r: 1.5, note: 'round', hold: ROUND_TIME },
     { id: 'door', x: 0, z: 4.4, r: 1.0, note: 'goodnight' },
     JUKEBOX_SPOT,
@@ -221,6 +226,7 @@ export const pan: Space = {
   ground: '#4a3a28',
   spawn: WADE_STOOL,
   spawnFacing: FACING_HANK,
+  props: barSharedProps,
   figures: panFigures,
   spots: [HANK_SPOT],
 }

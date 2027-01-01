@@ -673,7 +673,13 @@ window.addEventListener('keydown', (e) => {
   const free = actionFor(live.controls.bindings, e.code) === undefined
   if (live.g.cutscene && !live.g.cutscene.preview) {
     const canSkip = getCutscene(live.g.cutscene.id).skippable
-    if (canSkip && ((e.code === 'Escape' && !escClosing.panel) || e.code === 'Space' || actionFor(live.controls.bindings, e.code) === 'interact')) {
+    if (
+      canSkip &&
+      ((e.code === 'Escape' && !escClosing.panel) ||
+        e.code === 'Space' ||
+        e.code === 'Enter' ||
+        actionFor(live.controls.bindings, e.code) === 'interact')
+    ) {
       e.preventDefault()
       act(skipActiveCutscene)
       return
@@ -756,6 +762,10 @@ const showStick = (d: Drag | undefined): void => {
 
 canvas.addEventListener('pointerdown', (e) => {
   if (live.g.panel || settings.open() || !runs(live.screen)) return
+  if (live.g.cutscene) {
+    if (!live.g.cutscene.preview && getCutscene(live.g.cutscene.id).skippable) act(skipActiveCutscene)
+    return
+  }
   if (e.pointerType === 'mouse') {
     setDevice('keyboard')
     if (document.pointerLockElement !== canvas) Promise.resolve(canvas.requestPointerLock()).catch(() => undefined)

@@ -652,7 +652,7 @@ export type Cue = Readonly<{ record?: Style; song?: number; jukeboxOff?: true }>
 export const cueOf = (g: Game): Cue =>
   wadePlays(g) ? { song: g.t, jukeboxOff: true } : { record: styleOn(g), song: strumming(g.bar) }
 
-export const ducked = (g: Game): boolean => g.panel !== undefined
+export const ducked = (g: Game): boolean => g.panel !== undefined || g.cutscene !== undefined
 
 export const arrivals = (prev: Game | undefined, next: Game): readonly Spot[] => {
   const spot = soundscapes[next.space].arrival

@@ -293,9 +293,10 @@ export const handoffCutscene = (g: Game): Game => {
     facing: spec.handoff.playerFacing,
     view: spec.handoff.playerFacing,
     vel: zero,
+    t: spec.id === 'p_camp_arrival' ? 0 : g.t,
     cutscene: undefined,
   }
-  const note = spec.handoff.note
+  const note = spec.id === 'p_dock_greeting' ? dockNote(handed.mailed === true) : spec.handoff.note
   if (note && menu(handed.story).options.some((o) => o.note === note)) return press(handed, `note:${note}`)
   return handed
 }
@@ -306,18 +307,21 @@ export const skipActiveCutscene = (g: Game): Game => {
   return isCutsceneDone(next) ? handoffCutscene({ ...g, cutscene: next }) : g
 }
 
-export const start = (): Game => ({
-  story: initialState,
-  path: [],
-  space: 'bar',
-  pos: spaces.bar.spawn,
-  facing: Math.PI,
-  view: Math.PI,
-  vel: zero,
-  t: 0,
-  busts: 0,
-  panel: storyPanel(initialState, [], [close('Walk over to the table.')]),
-})
+export const start = (): Game =>
+  beginCutscene(
+    {
+      story: initialState,
+      path: [],
+      space: 'bar',
+      pos: spaces.bar.spawn,
+      facing: Math.PI,
+      view: Math.PI,
+      vel: zero,
+      t: 0,
+      busts: 0,
+    },
+    'p_bar_intro',
+  )
 
 const backdrop = (story: State, path: readonly number[]): Game => ({
   story,
@@ -343,7 +347,7 @@ const talked = (g: Game): boolean => g.story.scene.startsWith('p_talk_')
 
 export const available = (g: Game): readonly Interactable[] =>
   g.cutscene || flying(g.flight) || crashing(g.crash) || g.brawl || g.scuffle ? [] : g.space === 'igloo' || g.space === 'rashBarracks' || g.space === 'cushman' ? (rashHeld(g.rashNight) ? [] : rashSpots(g.rashNight)) : spaces[g.space].spots.filter((i) => {
-    if (g.space === 'bar') return i.id === 'door' ? talked(g) : i.id === 'hank' ? g.story.scene === 'p_bar' : true
+    if (g.space === 'bar') return i.id === 'door' ? talked(g) : i.id === 'hank' || i.id === 'wade' || i.id === 'munitions' ? g.story.scene === 'p_bar' : true
     if (g.space === 'camp') return i.id === 'plane' ? g.hidden !== undefined : g.hidden === undefined
     if (g.space === 'flood') return g.story.scene === 'p_end'
     if (g.space === 'downtown' && i.id === POST_BOX) return canMail(g.story, g.mailed === true)
@@ -461,8 +465,10 @@ const arrive = (g: Game): Game => {
   if (rashScene) return withRash(g.space === 'story' ? g : enter(g, 'story'), rashScene)
   if (r.to === 'menu') return menuPanel(g, allNotes(g.story).length ? [] : [restart])
   // The flood is reached through the house: from anywhere else Owen starts in his room, rain on the window, and comes
-  // out of the front door onto his porch.
-  if (r.space === 'flood' && g.space !== 'flood') return g.space === 'boarding' ? enter(g, 'flood') : enter(g, 'room')
+  // out of the front door onto his porch, where the porch cutscene frames the waiting skiff.
+  if (r.space === 'flood' && g.space !== 'flood') return g.space === 'boarding' ? beginCutscene(enter(g, 'flood'), 'p_end_porch') : enter(g, 'room')
+  // In The Silver Pan, each table-talk branch plays as a staged cutscene instead of a modal panel.
+  if (r.space === 'bar' && talked(g)) return beginCutscene(g.space === 'bar' ? g : enter(g, 'bar'), g.story.scene)
   // On the search for Eli, Wade wades up to the help tent from the street: the way up waits at the end of Cushman.
   if (walksUp(g.space, r.space, g.path)) return { ...g, panel: undefined }
   // To the cabin Wade goes by boat with Eli: in it from the first frame; at the end of the ride he leans to the knot.
@@ -1032,13 +1038,12 @@ export const interact = (g: Game): Game => {
   }
   if (target.hold) return { ...g, vel: zero, holding: { id, note: target.note, progress: 0, time: target.hold } }
   if (g.space === 'bar') {
-    if (id === 'wade') return { ...g, panel: g.story.scene === 'p_bar' ? storyPanel(g.story, ['texas', 'munitions'], [close('Not yet.')]) : storyPanel(g.story, [], [close('Back to the table.')]) }
-    if (id === 'curly') return { ...g, panel: storyPanel(g.story, [], [close('Back to the table.')]) }
+    if ((id === 'wade' || id === 'munitions') && target.note) return press(g, `note:${target.note}`)
     if (id === JUKEBOX_SPOT.id) return { ...g, vel: zero, panel: jukeboxPanel }
     if (id === 'door' && target.note) return arrive(sendNote(g, target.note))
   }
   if (g.space === 'boarding') {
-    if (id === 'landlady') return { ...g, panel: landladyPanel(g.story) }
+    if (id === 'landlady') return beginCutscene(g, 'p_boarding_landlady')
     if (id === 'stair') return arrive(g)
     if (id === 'front') return arrive(g)
   }
@@ -1051,7 +1056,10 @@ export const interact = (g: Game): Game => {
   if (g.space === 'camp' && id === 'plane') return arrive(g)
   if (g.space === 'downtown') {
     const door = doors.find((d) => d.id === id)
-    if (door && doorOpen(g, id)) return door.via ? enter(g, door.via) : arrive(g)
+    if (door && doorOpen(g, id)) {
+      if (door.id === 'floatDock' && g.story.scene === 'p_dock') return beginCutscene(g, 'p_dock_greeting')
+      return door.via ? enter(g, door.via) : arrive(g)
+    }
     if (door?.locked) return { ...g, panel: locked(door.title) }
   }
   if (g.space === 'line' && id === 'woman') return { ...g, panel: storyPanel(g.story, ['findEli', 'stayOnLine'], [close('Keep passing bags.')]) }
@@ -1148,7 +1156,7 @@ export const interact = (g: Game): Game => {
   // At the barracks door the runner's knock is the scene's own text, and Wade goes out to her; the car takes its note.
   if (g.rashNight && id === DOOR_SPOT.id) return { ...g, vel: zero, rashNight: answered(g.rashNight), panel: storyPanel(g.story, [], [close('Get your coat.')]) }
   if (g.rashNight && id === CAR_SPOT.id) return press(g, `note:${target.note}`)
-  if (g.space === 'flood' && id === 'skiff') return { ...g, panel: storyPanel(g.story, ['continue']) }
+  if (g.space === 'flood' && id === 'skiff') return press(g, 'note:continue')
   // A stool in the hotel bar: Wade sits and the next song starts.
   if (g.space === 'hotelBar' && g.bar && isSeat(id)) {
     const s = seatOf(id)
@@ -1166,7 +1174,7 @@ export const press = (g: Game, button: string): Game => {
   // Picking burn or gunpoint at a3_rash starts the lead-in instead of sending the note: Lucy's interception sends it.
   const begunRash = button.startsWith('note:') ? rash.begins(g.story, button.slice(5)) : undefined
   if (begunRash) return withRash({ ...g, panel: undefined }, begunRash)
-  if (button === 'close') return { ...g, panel: undefined, look: undefined }
+  if (button === 'close') return g.cutscene ? skipActiveCutscene(g) : { ...g, panel: undefined, look: undefined }
   if (button === 'retry') return g.lab ? retryLab(g, g.lab) : g.cabinet ? retryCabinet(g, g.cabinet) : g.records ? retrySearch(g, g.records) : g.bar ? retryBar(g, g.bar) : g.rashNight ? rashTo(g, walkOut) : enter(g, g.space)
   if (button.startsWith('page:') && g.records?.page !== undefined) return withPage(g, { ...g.records, page: button === 'page:on' ? g.records.page + 1 : undefined })
   if (button.startsWith('dial:') && g.cabinet) return dialed(g, g.cabinet, button)
@@ -1184,7 +1192,7 @@ export const press = (g: Game, button: string): Game => {
     return { ...sendNote(g, note), home: choose(g.home, note) }
   }
   if (button === 'finish') return typed(g, letterLength(g))
-  if (button === 'fold') return { ...g, panel: undefined, typed: undefined, letter: 'folded' }
+  if (button === 'fold') return beginCutscene({ ...g, panel: undefined, typed: undefined, letter: 'folded' }, 'p_letter_seal')
   if (button.startsWith('note:')) {
     // In the photo lab the way in and the drawers' method are the run's to play out; the notes go as it goes.
     const lab = g.space === 'eielson' ? pickLab(g.story, g.lab, button.slice(5), g.pos, g.facing) : undefined
@@ -1235,7 +1243,7 @@ const inFlight = (g: Game, t: number): Game => {
 
 const takeOff = (g: Game): Game => inFlight({ ...g, panel: undefined, holding: undefined }, 0)
 
-const touchDown = (g: Game): Game => enter(g, 'camp')
+const touchDown = (g: Game): Game => beginCutscene(enter(g, 'camp'), 'p_camp_arrival')
 
 const fly = (g: Game, dt: number): Game => {
   const t = (g.flight ?? 0) + dt

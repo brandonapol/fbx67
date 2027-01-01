@@ -52,8 +52,8 @@ test('the prologue completes headless with greet, talk, ask, use and buy along t
   const end = then(taped, (g) => {
     const camp = flyNorth(walkLeg(toBed(writeLetter(g))))
     const hidden = holdWhenSafe(walk(camp, routes.stove))
-    const skiff = toSkiff(wadeOut(downstairs(interact(walk(hidden, back('stove'))))))
-    return rideOut(press(skiff, 'note:continue'))
+    const aboard = toSkiff(wadeOut(downstairs(interact(walk(hidden, back('stove'))))))
+    return rideOut(aboard)
   })
 
   assert.ok(ended(end.game))

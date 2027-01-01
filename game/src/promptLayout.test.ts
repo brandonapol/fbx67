@@ -15,7 +15,7 @@ test('promptHeight places standing figures above their head and seated figures l
   const g = start()
   const hank = bar.spots.find((s) => s.id === 'hank')!
   const wade = bar.spots.find((s) => s.id === 'wade')!
-  const curly = bar.spots.find((s) => s.id === 'curly')!
+  const curly = { id: 'curly', x: 3.9, z: 0.9 }
 
   const hankY = promptHeight(g, hank)!
   const wadeY = promptHeight(g, wade)!

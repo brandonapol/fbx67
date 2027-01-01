@@ -52,7 +52,7 @@ test('on the porch and the walkway the camera never sees the hooded man’s face
 // On the ride the player turns the camera as hard as they can, one way and the other; it is held within RIDE_LOOK of
 // the heading and stays behind Owen, who sits behind the man.
 test('on the ride the camera stays behind his back, however the player turns it', () => {
-  const aboard = press(atSkiff(), 'note:continue')
+  const aboard = atSkiff()
   ;[1, -1].forEach((way) => {
     const run = (g: Game, rig: Rig, n: number): number => {
       if (g.panel) return n

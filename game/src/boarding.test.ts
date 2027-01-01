@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { goal, menu, place } from '../../text-game/src/story.ts'
 import { prologueThreads, prologueTown } from '../../text-game/src/ambient/prologueTown.ts'
 import type { Game } from './prologue.ts'
-import { TYPE_RATE, available, focus, interact, panelText, press, shows, start, tick, typing } from './prologue.ts'
+import { TYPE_RATE, available, focus, interact, panelText, press, shows, skipActiveCutscene, start, tick, typing } from './prologue.ts'
+import { getCutscene } from './cutscene.ts'
 import { DT, HALL, talk, toBed, toHall, toRoom, typeOut, walk, walkLeg, writeLetter } from './drive.ts'
 import { spaceFor } from './router.ts'
 import { boarding, room, solids } from './levels.ts'
@@ -31,18 +32,19 @@ test('the boarding house door opens on the hall inside the front door on Third, 
 
 test('the landlady greets Owen with her line for the night, and that night tells of the man who asked which room was his', () => {
   const g = interact(walk(hall(), [[0, 3.4], [-2.4, 3.4]]))
-  assert.equal(focus({ ...g, panel: undefined })?.id, 'landlady')
+  assert.equal(focus({ ...g, cutscene: undefined })?.id, 'landlady')
   const her = prologueTown.find((p) => p.id === 'landlady')!
   const night = her.lines.greet!.find((b) => b.id === 'late')!
   const thread = prologueThreads.find((t) => t.id === 'whichRoom')!
-  assert.equal(g.panel?.kind, 'talk')
-  assert.equal(g.panel?.title, 'The landlady')
-  const text = g.panel!.text
-  assert.ok(text.startsWith(night.lines[0]!.text), text)
+  assert.equal(g.panel, undefined)
+  assert.equal(g.cutscene?.id, 'p_boarding_landlady')
+  const spec = getCutscene(g.cutscene!.id)
+  const text = spec.lines.map((l) => l.text).join('\n')
+  assert.ok(text.includes(night.lines[0]!.text), text)
   thread.lines.forEach((l) => assert.ok(text.includes(l.text), `missing: ${l.text}`))
-  assert.ok(text.includes('The boarder on the porch: You tell him?'))
+  assert.ok(spec.lines.some((l) => l.speaker === 'The boarder on the porch' && l.text === 'You tell him?'))
   assert.equal(g.path.length, hall().path.length, 'talking sends no note')
-  assert.equal(press(g, 'close').panel, undefined)
+  assert.equal(skipActiveCutscene(g).cutscene, undefined)
 })
 
 test('the stair takes Owen up to his room, where the desk answers and the bed waits for the letter', () => {
@@ -68,10 +70,12 @@ test("the letter types out p_letter's text verbatim, then folds and goes by the 
   assert.ok(!typing(done))
   assert.deepEqual(done.panel?.buttons.map((b) => b.id), ['fold'])
   assert.equal(panelText(press(g, 'finish')), m.text, 'finish skips to the end')
-  const folded = press(done, 'fold')
-  assert.equal(folded.panel, undefined)
-  assert.equal(folded.letter, 'folded')
-  assert.equal(folded.story.scene, 'p_letter', 'folding sends no note')
+  const sealing = press(done, 'fold')
+  assert.equal(sealing.panel, undefined)
+  assert.equal(sealing.letter, 'folded')
+  assert.equal(sealing.cutscene?.id, 'p_letter_seal')
+  assert.equal(sealing.story.scene, 'p_letter', 'folding sends no note')
+  const folded = skipActiveCutscene(sealing)
   assert.deepEqual(ids(folded), ['bed'])
 })
 
@@ -107,7 +111,7 @@ test('the morning starts at the boarding house door on Third, with the goal poin
   assert.ok(goal(morning.story), 'the morning has a goal')
   const dock = doors.find((d) => d.place === place(morning.story))!
   assert.equal(dock.id, 'floatDock')
-  assert.equal(walkLeg(morning).panel?.title, 'Owen: The Float Dock')
+  assert.equal(walkLeg(morning).cutscene?.id, 'p_dock_greeting')
 })
 
 test('the hall, the stair foot and every spot in both rooms that is not a person stand clear of the walls', () => {

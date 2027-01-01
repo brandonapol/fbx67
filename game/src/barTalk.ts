@@ -177,10 +177,10 @@ export const barOffer = (v: Visit): BarSpot | undefined => {
 export const airmanHears = (prev: Game, v: Visit): Visit =>
   steppedBack(prev, v.game) && styleOn(v.game) === 'polka' ? bark(v, DANCER, 'polka') : v
 
-// The table Owen is close enough to overhear now, the clearest one: nothing over a panel, or over someone talking to him.
+// The table Owen is close enough to overhear now, the clearest one: nothing over a panel, a cutscene, or someone talking to him.
 export const eavesdrop = (v: Visit): Overheard | undefined => {
   const g = v.game
-  if (g.space !== 'bar' || g.panel || talking(v)) return undefined
+  if (g.space !== 'bar' || g.panel || g.cutscene || talking(v)) return undefined
   return overheard(g.story, g.pos, g.t).reduce<Overheard | undefined>((best, o) => (!best || o.alpha > best.alpha ? o : best), undefined)
 }
 

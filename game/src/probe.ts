@@ -235,7 +235,7 @@ const recordsAt = (g: Game, p: Pose): Pick<Game, 'records'> => (g.records ? { re
 export const posed = (g: Game, p: Pose): Game => {
   if (g.space !== p.space) throw new Error(`pose is for ${p.space}, the game is in ${g.space}`)
   const story = p.heat === undefined ? g.story : { ...g.story, heat: p.heat }
-  const held = { ...g, story, pos: p.pos, facing: p.facing, t: p.t, vel: vec(0, 0), holding: undefined, watch: undefined, ...(p.ride === undefined ? {} : { ride: p.ride }), ...(p.flight === undefined ? {} : { flight: p.flight }), ...(p.stop === undefined ? {} : { stop: p.stop }), ...(p.lit ? { lit: p.lit } : {}), ...recordsAt(g, p) }
+  const held = { ...g, story, pos: p.pos, facing: p.facing, t: p.t, vel: vec(0, 0), holding: undefined, watch: undefined, cutscene: undefined, ...(p.ride === undefined ? {} : { ride: p.ride }), ...(p.flight === undefined ? {} : { flight: p.flight }), ...(p.stop === undefined ? {} : { stop: p.stop }), ...(p.lit ? { lit: p.lit } : {}), ...recordsAt(g, p) }
   if (p.fight === undefined) return held
   const brawl = fightAt(p.fight)
   return { ...held, brawl, pos: wade(brawl).pos, facing: wade(brawl).facing }
@@ -327,7 +327,7 @@ export const installProbe = (view: View, live: Live): void => {
   const visit = async (at: string): Promise<void> => {
     const pose = poses[at]
     if (!pose) throw new Error(`no pose named ${at}`)
-    live.set({ ...live.get(), space: pose.space, pos: pose.pos, facing: pose.facing, view: pose.facing, panel: undefined, holding: undefined })
+    live.set({ ...live.get(), space: pose.space, pos: pose.pos, facing: pose.facing, view: pose.facing, panel: undefined, holding: undefined, cutscene: undefined })
     await frames(1)
     await view.ready()
   }
