@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { replay } from '../../text-game/src/engine.ts'
 import { initialState } from '../../text-game/src/state.ts'
 import type { CurlyEnd } from '../../text-game/src/story.ts'
@@ -198,4 +199,16 @@ test('huntingCabin is lit in deep winter on Dec 26 and has soundscape and probe 
   assert.equal(poses.huntingCabin.space, 'huntingCabin')
   // Sanity: combat core idle still exported cleanly.
   assert.equal(idle.shove, false)
+})
+
+test('huntingCabin wires log-cabin-timber-albedo.webp onto cabin walls with matte roughness and existing assets', () => {
+  const textured = spaces.huntingCabin.props.filter((p) => p.texture !== undefined)
+  assert.ok(textured.length >= 6, `expected 5 cabin walls + lintel textured; got ${textured.length}`)
+  const paths = new Set(textured.map((p) => p.texture))
+  assert.ok(paths.has('textures/log-cabin-timber-albedo.webp'), 'log cabin timber albedo is wired')
+  for (const p of textured) {
+    assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
+    assert.ok(p.tile && p.tile[0] >= 1 && p.tile[1] >= 1, 'valid UV tiling')
+    assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, 'respects matte roughness floor')
+  }
 })

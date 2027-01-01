@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu, place } from '../../text-game/src/story.ts'
 import type { SceneId } from '../../text-game/src/types.ts'
@@ -133,4 +134,16 @@ test('the parity ratchet counts Curly’s hangar as the sender of a3_hangar:goIn
   const hangarSenders = engineSenders(stops).filter((s) => s.key.startsWith('a3_hangar:'))
   assert.deepEqual([...new Set(hangarSenders.map((s) => s.key))], ['a3_hangar:goInside'])
   hangarSenders.forEach((s) => assert.deepEqual([s.space, s.spot], ['curlysHangar', BENCH_SPOT.id]))
+})
+
+test('Curly’s hangar wires corrugated-hangar-metal-albedo.webp onto hangar walls and doors with existing assets', () => {
+  const textured = spaces.curlysHangar.props.filter((p) => p.texture !== undefined)
+  assert.ok(textured.length >= 6, `expected 5 hangar wall segments + doors textured; got ${textured.length}`)
+  const paths = new Set(textured.map((p) => p.texture))
+  assert.ok(paths.has('textures/corrugated-hangar-metal-albedo.webp'), 'corrugated hangar metal albedo is wired')
+  for (const p of textured) {
+    assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
+    assert.ok(p.tile && p.tile[0] >= 1 && p.tile[1] >= 1, 'valid UV tiling')
+    assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, 'respects roughness floor')
+  }
 })

@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { initialState } from '../../text-game/src/state.ts'
 import { sceneIds } from '../../text-game/src/sceneIds.ts'
 import { replay } from '../../text-game/src/engine.ts'
@@ -364,5 +365,17 @@ test('the notes ratchet sends all 9 Act 4 town/wire/courthouse notes from their 
     const hitsForKey = senders.filter((s) => s.key === key)
     assert.ok(hitsForKey.length > 0, `ratchet sends ${key}`)
     hitsForKey.forEach((s) => assert.deepEqual([s.space, s.spot], [space, spot], key))
+  }
+})
+
+test('courthouse wires courthouse-granite-albedo.webp onto masonry facade, steps, columns, and granite dressing', () => {
+  const textured = courthouse.props.filter((p) => p.texture !== undefined)
+  assert.ok(textured.length >= 15, `expected courthouse facade, landing, 5 steps, 4 columns, and granite dressing textured; got ${textured.length}`)
+  const paths = new Set(textured.map((p) => p.texture))
+  assert.ok(paths.has('textures/courthouse-granite-albedo.webp'), 'courthouse granite albedo is wired')
+  for (const p of textured) {
+    assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
+    assert.ok(p.tile && p.tile[0] >= 1 && p.tile[1] >= 1, 'valid UV tiling')
+    assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, 'respects matte roughness floor')
   }
 })

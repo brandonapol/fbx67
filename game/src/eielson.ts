@@ -245,9 +245,20 @@ export const BUILDINGS: readonly Rect[] = [DORM, SQUADRON, LAB, HANGAR]
 export const indoors = (p: Vec): boolean =>
   BUILDINGS.some(([x0, x1, z0, z1]) => p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1)
 
+const HANGAR_TEX = 'textures/corrugated-hangar-metal-albedo.webp'
+
+const corrugated = (p: Prop, tint = '#bfc4c7'): Prop => ({
+  ...p,
+  color: tint,
+  roughness: 0.62,
+  metalness: 0.35,
+  texture: HANGAR_TEX,
+  tile: [Math.max(1, Math.round(Math.max(p.box.w, p.box.d) / 3)), Math.max(1, Math.round(p.h / 2.5))],
+})
+
 const hangar: readonly Prop[] = [
-  ...shell(HANGAR, color.steel),
-  solid([266, 298, -99.9, -99.6], 6, color.steel),
+  ...shell(HANGAR, color.steel).map((p) => (p.deck ? p : corrugated(p))),
+  corrugated(solid([266, 298, -99.9, -99.6], 6, color.steel), '#a8aeb2'),
   low([279, 281, -122, -112], 1.2, '#c9c4b5', 1.0),
   low([272, 288, -118.5, -116.5], 0.15, '#c9c4b5', 2.0),
   ...[[279.5, -121], [280.5, -121], [279.5, -113], [280.5, -113]].map(([x, z]) => low([x! - 0.1, x! + 0.1, z! - 0.1, z! + 0.1], 0.7, color.metal)),
