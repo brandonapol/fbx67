@@ -170,3 +170,56 @@ test('boarding and room wire existing PBR textures, honor roughness floors, and 
     }
   }
 })
+
+// #643: Parlor west wainscot and window pane never share coplanar x = -7.84, and room north wainscot/chair-rail
+// breaks cleanly around the north window glass.
+test('boarding parlor west window and room north window have zero coplanar wainscot or chair-rail overlap (#643)', () => {
+  const eps = 1e-6
+  const overlaps1D = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 - eps && a1 > b0 + eps
+
+  // Parlor west glowing window pane (z = 1.6, y = 1.0..2.0)
+  const parlorWin = boarding.props.find((p) => p.glow && p.box.x < -7.5 && Math.abs(p.box.z - 1.6) < 0.1)!
+  assert.ok(parlorWin, 'parlor west glowing window exists')
+  const winX1 = parlorWin.box.x + parlorWin.box.w / 2
+  const winZ0 = parlorWin.box.z - parlorWin.box.d / 2
+  const winZ1 = parlorWin.box.z + parlorWin.box.d / 2
+  const winY0 = parlorWin.y ?? 0
+  const winY1 = winY0 + parlorWin.h
+
+  const westWainscot = boarding.props.filter(
+    (p) => p !== parlorWin && p.flat && p.box.x < -7.7 && p.box.w <= 0.06 && p.box.d > 0.5,
+  )
+  assert.ok(westWainscot.length >= 6, 'west wall wainscot segments exist')
+  for (const w of westWainscot) {
+    const wy0 = w.y ?? 0
+    const wy1 = wy0 + w.h
+    const wz0 = w.box.z - w.box.d / 2
+    const wz1 = w.box.z + w.box.d / 2
+    if (overlaps1D(wz0, wz1, winZ0, winZ1)) {
+      assert.equal(overlaps1D(wy0, wy1, winY0, winY1), false, `parlor west wainscot overlaps window vertically: ${JSON.stringify(w.box)} y=${wy0}..${wy1}`)
+      assert.ok(Math.abs(w.box.x + w.box.w / 2 - winX1) > 0.005, 'parlor west wainscot does not share coplanar east face with window')
+    }
+  }
+
+  // Room north glowing window glass (x = 0.6, y = 1.0..2.1)
+  const roomWin = room.props.find((p) => p.glow && p.box.z < -2.7 && Math.abs(p.box.x - 0.6) < 0.1)!
+  assert.ok(roomWin, 'room north glowing window exists')
+  const rWinX0 = roomWin.box.x - roomWin.box.w / 2
+  const rWinX1 = roomWin.box.x + roomWin.box.w / 2
+  const rWinY0 = roomWin.y ?? 0
+  const rWinY1 = rWinY0 + roomWin.h
+
+  const northWainscot = room.props.filter(
+    (p) => p !== roomWin && p.flat && p.box.z <= -2.79 && p.box.d <= 0.06 && p.box.w > 0.5 && !p.additive && p.color !== '#dfd6c2',
+  )
+  assert.ok(northWainscot.length >= 6, 'room north wainscot segments exist')
+  for (const w of northWainscot) {
+    const wy0 = w.y ?? 0
+    const wy1 = wy0 + w.h
+    const wx0 = w.box.x - w.box.w / 2
+    const wx1 = w.box.x + w.box.w / 2
+    if (overlaps1D(wx0, wx1, rWinX0, rWinX1)) {
+      assert.equal(overlaps1D(wy0, wy1, rWinY0, rWinY1), false, `room north wainscot/chair-rail overlaps window glass: ${JSON.stringify(w.box)} y=${wy0}..${wy1}`)
+    }
+  }
+})

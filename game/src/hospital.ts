@@ -306,9 +306,11 @@ const WEST_COTS = [-1.2, 0.4, 1.9]
 const NORTH_Z = -3.35
 const WEST_X = -4.95
 
-const flat = (x: number, z: number, w: number, d: number, color: string, roughness = 0.82): Prop => ({
+// Aisle floor overlays sit proud of the y = 0..0.02 plank floor so they never coplanar Z-fight across the aisle.
+const flat = (x: number, z: number, w: number, d: number, color: string, roughness = 0.82, y = 0.012): Prop => ({
   box: { x, z, w, d },
   h: 0.02,
+  y,
   color,
   flat: true,
   roughness,
@@ -350,7 +352,7 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   mud: [flat(0, 2.6, 1.6, 3.4, wetMud, 0.5), flat(1.6, -0.6, 1.2, 2.6, '#4f4330', 0.52), flat(3.4, -1.6, 1.4, 1.0, wetMud, 0.5)],
   // Muddy plank duckboards laid over the worst of it, from the flap in.
   duckboards: [0.9, 1.7, 2.5, 3.3, 4.0].map((z) => ({
-    ...flat(0, z, 1.1, 0.5, '#b8a48a', 0.76),
+    ...flat(0, z, 1.1, 0.5, '#b8a48a', 0.76, 0.02),
     h: 0.03,
     texture: 'textures/wood-floor-albedo.webp',
     tile: [1, 1],
@@ -363,7 +365,7 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   // The ridge seam drips: the drop, the galvanized bucket under it, the puddle round it, and the stain on the canvas above.
   drips: DRIPS.map(([x, z]) => on(x, z, 0.03, 0.03, 1.6, 0.16, '#a9b4b8', 'cylinder', 0.36)),
   buckets: DRIPS.filter((_, i) => i % 2 === 0).map(([x, z]) => can(x, z, 0.3, 0.32, '#6e7276', 0, 0.46, 0.55)),
-  puddles: DRIPS.map(([x, z], i) => flat(x + 0.1, z + 0.1, 0.9 + (i % 2) * 0.4, 0.7, water, 0.36)),
+  puddles: DRIPS.map(([x, z], i) => flat(x + 0.1, z + 0.1, 0.9 + (i % 2) * 0.4, 0.7, water, 0.36, 0.016)),
   stains: [-4.4, -1.6, 1.2, 4.0].map((x, i) => on(x, -4.36, 1.1 + (i % 2) * 0.5, 0.02, 1.2, 1.3, '#6f6a50', undefined, 0.92)),
   // Each cot made up: a linen pillow at the head, a folded wool blanket at the foot.
   pillows: [
