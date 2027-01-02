@@ -177,7 +177,7 @@ export const poses: Readonly<Record<string, Pose>> = {
   // The rash plans (rashNight.ts): Wade in at the bunker's door, the kit on its crate; his room in the barracks at night;
   // and Cushman from up the walk, the lamp at the alley and Tolliver's office on its corner.
   igloo: { space: 'igloo', pos: vec(0, 1.9), facing: Math.PI, t: 0, shot: { eye: [-2.6, 2.4, 2.4], at: [0.8, 0.8, -1.8] } },
-  rashBarracks: { space: 'rashBarracks', pos: vec(85, -49.6), facing: Math.PI, t: 0, shot: { eye: [89.2, 3.1, -46.8], at: [84, 0.9, -51.5] } },
+  rashBarracks: { space: 'rashBarracks', pos: vec(85, -49.6), facing: Math.PI, t: 0, shot: { eye: [89.2, 2.5, -46.8], at: [84, 0.9, -51.5] } },
   // Staying out of it: Wade on his bunk, before the knock.
   bunk: { space: 'rashBarracks', pos: vec(83.3, -47.6), facing: Math.PI / 2, t: 0, shot: { eye: [86.6, 2.4, -50.6], at: [82.9, 0.9, -47.8] } },
   cushman: { space: 'cushman', pos: vec(5, 74), facing: 0, t: 0, shot: { eye: [1.2, 2.6, 66], at: [8, 1.6, 84] } },
