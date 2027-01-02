@@ -8,7 +8,7 @@ import { place } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
 import { available, focus, interact, press, start } from './prologue.ts'
 import { leaveBar, talk, toBed, upstairs, walk, walkLeg, writeLetter } from './drive.ts'
-import { BRIDGE, BRIDGE_WALKOUT, FACADE_OFFSET, PARKING_METERS, PASSAGES, PLAY, STREET_BENCHES, STREET_LAMPS, TRASH_BARRELS, blocks, buildings, doors, downtownStreetFurniture, facadeTrim, gaps, legs, pieces, placements, powerLines, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
+import { BRIDGE, BRIDGE_WALKOUT, FACADE_OFFSET, FLOOD_GAUGE_AT, PARKING_METERS, PASSAGES, PLAY, STREET_BENCHES, STREET_LAMPS, TRASH_BARRELS, blocks, buildings, doors, downtownStreetFurniture, facadeTrim, gaps, landmarkDetails, legs, pieces, placements, powerLines, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
 import { slots } from './ambient.ts'
 import { signs } from './streetSigns.ts'
 import { townLayer } from './freezeup.ts'
@@ -543,5 +543,36 @@ test('downtown pieces honor PBR roughness floors (>= 0.35) and stay well within 
     const tris = estTris(spaces[id].props)
     assert.ok(dc <= 1000, `${id} estimated draw calls ${dc} exceeds safe 1000 cap (budget 1500)`)
     assert.ok(tris <= 200000, `${id} estimated triangles ${tris} exceeds safe 200k cap (budget 1.5M)`)
+  }
+})
+
+test('downtown street-level landmark details dress Theater, Nordale, Co-op Drug, and riverfront flood-gauge piling without affecting lean spaces', () => {
+  assert.ok(landmarkDetails.length >= 16)
+  for (const p of landmarkDetails) {
+    assert.equal(p.flat, true, 'landmark detail stays flat/non-shadow-casting')
+    assert.notEqual(p.solid, true, 'landmark detail does not add collision snags')
+    if (p.roughness !== undefined) assert.ok(p.roughness >= 0.35 && p.roughness <= 1)
+    assert.ok(downtownStreetFurniture.includes(p), 'landmark detail is attached via downtownStreetFurniture')
+  }
+  // Theater poster cases & marquee bulb trim (x 60..72, z 48..50).
+  assert.ok(landmarkDetails.some((p) => p.glow && p.box.x === 64.2 && p.box.z > 48 && p.box.z < 48.3), 'Lacey Street Theater illuminated poster case')
+  assert.ok(landmarkDetails.some((p) => p.glow && p.box.x === 66.0 && p.box.z > 49.8), 'Lacey Street Theater marquee bulb trim')
+  // Nordale Hotel brass canopy trim & lobby transom (x 24..32, z 62.7..64).
+  assert.ok(landmarkDetails.some((p) => (p.metalness ?? 0) > 0 && p.box.x === 28.0 && p.box.z < 62.9), 'Nordale Hotel brass-trimmed canopy')
+  assert.ok(landmarkDetails.some((p) => p.glow && p.box.x === 28.0 && p.box.z > 63.8 && (p.y ?? 0) >= 2.2), 'Nordale Hotel lobby transom window')
+  // Co-op Drugstore warm storefront window display shelves (x 41..55, z 63.7..64).
+  assert.ok(landmarkDetails.some((p) => p.glow && p.box.x > 41 && p.box.x < 46.5 && p.box.z > 63.8), 'Co-op Drugstore west display window')
+  assert.ok(landmarkDetails.some((p) => p.glow && p.box.x > 49.5 && p.box.x < 55 && p.box.z > 63.8), 'Co-op Drugstore east display window')
+  // Chena riverfront timber flood-gauge piling clear of bridge, spawns, lamps, and river walk.
+  assert.ok(landmarkDetails.some((p) => p.shape === 'cylinder' && p.box.x === FLOOD_GAUGE_AT.x && p.box.z === FLOOD_GAUGE_AT.z), 'Chena riverfront flood-gauge piling')
+  assert.ok(FLOOD_GAUGE_AT.x > BRIDGE[1] + 1.0 && FLOOD_GAUGE_AT.z < 0, 'flood-gauge piling sits on the Chena bank east of Cushman Bridge')
+  spawns.filter((s) => !s.inside).forEach((s) => assert.ok(distance(FLOOD_GAUGE_AT, vec(s.x, s.z)) > 2.0, `flood gauge clears spawn ${s.id}`))
+
+  // Lean spaces (`line`, `street`, `cushman`) do not mount `downtownStreetFurniture`.
+  for (const id of ['line', 'street', 'cushman'] as const) {
+    assert.ok(
+      landmarkDetails.every((p) => !spaces[id].props.includes(p)),
+      `${id} adds zero draw calls from landmarkDetails`,
+    )
   }
 })

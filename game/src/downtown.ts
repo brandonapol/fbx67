@@ -630,9 +630,48 @@ export const TRASH_BARRELS: readonly (readonly [number, number])[] = [
   [11.0, 1.6],
 ]
 
+// Street-level 1967 Fairbanks landmark details (#619): Lacey Street Theater illuminated poster cases & warm marquee
+// bulb trim, Nordale Hotel brass-trimmed entrance canopy & lobby transom, Co-op Drugstore warm storefront window
+// display shelves, and the Chena riverfront painted timber flood-gauge piling near the Cushman Bridge / First Ave walk.
+// Attached to `downtownStreetFurniture` (flat: true, zero real trademarks/seals) so `line`, `street`, and Act 3
+// `cushman` add zero draw calls.
+export const FLOOD_GAUGE_AT = vec(7.4, -1.6)
+
+export const landmarkDetails: readonly Piece[] = [
+  // Lacey Street Theater (south wall z = 48, marquee z = 48..49.8, door x = 66):
+  // Illuminated glass poster display cases flanking the entrance + warm marquee bulb trim.
+  ...[64.2, 67.8].flatMap((x): readonly Piece[] => [
+    { box: { x, z: 48.07, w: 0.96, d: 0.08 }, h: 1.32, y: 0.94, color: '#b6924a', flat: true, roughness: 0.4, metalness: 0.55 },
+    { box: { x, z: 48.12, w: 0.8, d: 0.03 }, h: 1.14, y: 1.03, color: '#e8c98e', flat: true, glow: true, roughness: 0.42 },
+  ]),
+  { box: { x: 66.0, z: 49.86, w: 10.6, d: 0.06 }, h: 0.06, y: 3.03, color: '#ffe09a', flat: true, glow: true, roughness: 0.42 },
+  { box: { x: 66.0, z: 49.86, w: 10.6, d: 0.06 }, h: 0.06, y: 3.63, color: '#ffe09a', flat: true, glow: true, roughness: 0.42 },
+
+  // Nordale Hotel (north wall z = 64, canopy z = 62.8..64, door x = 28):
+  // Brass-trimmed entrance canopy fascia, slim jamb columns, and illuminated lobby transom window.
+  { box: { x: 28.0, z: 62.76, w: 7.1, d: 0.08 }, h: 0.22, y: 2.93, color: '#b89448', flat: true, roughness: 0.38, metalness: 0.6 },
+  { box: { x: 24.65, z: 63.75, w: 0.08, d: 0.08 }, h: 2.95, color: '#4d463e', flat: true, roughness: 0.52, metalness: 0.4 },
+  { box: { x: 31.35, z: 63.75, w: 0.08, d: 0.08 }, h: 2.95, color: '#4d463e', flat: true, roughness: 0.52, metalness: 0.4 },
+  { box: { x: 28.0, z: 63.94, w: 2.4, d: 0.06 }, h: 0.54, y: 2.28, color: '#e8c484', flat: true, glow: true, roughness: 0.42 },
+
+  // Co-op Drugstore (north wall z = 64, display windows x = 41..46.5 & 49.5..55, door x = 48):
+  // Warm storefront window display shelves & illuminated bays (zero real trademarks).
+  ...[43.75, 52.25].flatMap((cx): readonly Piece[] => [
+    { box: { x: cx, z: 63.9, w: 5.1, d: 0.04 }, h: 1.46, y: 0.97, color: '#e0be86', flat: true, glow: true, roughness: 0.46 },
+    { box: { x: cx, z: 63.82, w: 5.2, d: 0.16 }, h: 0.12, y: 0.92, color: '#6b4e34', flat: true, roughness: 0.78 },
+  ]),
+
+  // Chena riverfront painted timber flood-gauge piling near the Cushman Bridge / First Ave river walk.
+  { box: { x: FLOOD_GAUGE_AT.x, z: FLOOD_GAUGE_AT.z, w: 0.34, d: 0.34 }, h: 3.2, color: '#4d3e30', shape: 'cylinder', flat: true, roughness: 0.88 },
+  { box: { x: FLOOD_GAUGE_AT.x, z: FLOOD_GAUGE_AT.z + 0.19, w: 0.22, d: 0.04 }, h: 2.85, y: 0.15, color: '#e2ded2', flat: true, roughness: 0.76 },
+  { box: { x: FLOOD_GAUGE_AT.x, z: FLOOD_GAUGE_AT.z + 0.22, w: 0.2, d: 0.02 }, h: 0.1, y: 1.35, color: '#2e3236', flat: true, roughness: 0.8 },
+  { box: { x: FLOOD_GAUGE_AT.x, z: FLOOD_GAUGE_AT.z + 0.22, w: 0.22, d: 0.02 }, h: 0.22, y: 2.45, color: '#a83c32', flat: true, roughness: 0.78 },
+]
+
 export const downtownStreetFurniture: readonly Piece[] = [
   ...bridgeTruss,
   ...powerLines,
+  ...landmarkDetails,
   ...PARKING_METERS.flatMap(([x, z]): readonly Piece[] => [
     { box: { x, z, w: 0.08, d: 0.08 }, h: 1.15, color: '#5a5d60', shape: 'cylinder', flat: true, roughness: 0.54, metalness: 0.35 },
     { box: { x, z, w: 0.14, d: 0.1 }, h: 0.22, y: 1.15, color: '#464a4d', flat: true, roughness: 0.5, metalness: 0.35 },
