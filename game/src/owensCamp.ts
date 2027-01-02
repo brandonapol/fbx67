@@ -44,7 +44,19 @@ export type Season = Readonly<{ snow: string; ice: string }>
 export const SEASON: Season = { snow: '#dfe3e6', ice: '#b4c4cc' }
 
 const drift = '#cfd6dc'
+const snowCap = '#e4e9ed'
 const canvas = '#a39a80'
+const canvasShade = '#8f876f'
+const plankTone = '#7c654b'
+const timberTone = '#5f4b38'
+const ironTone = '#423f3c'
+const spruceNeedle = '#263829'
+
+const TEX_CANVAS = 'textures/help-tent-canvas-albedo.webp'
+const TEX_FLOOR = 'textures/wood-floor-albedo.webp'
+const TEX_PLANK = 'textures/plank-siding-albedo.webp'
+const TEX_TIMBER = 'textures/log-cabin-timber-albedo.webp'
+const TEX_METAL = 'textures/corrugated-hangar-metal-albedo.webp'
 
 // The drifts in the lee of the tent and the crates: drawn below, and waded (groundAt).
 export const DRIFTS: readonly Box[] = [
@@ -59,22 +71,176 @@ export const PLANE_EXHAUST = {
   scale: 1.15,
 } as const
 
+const tentGround = groundY(TENT.x, TENT.z)
+const tentSlopeDeg = (Math.atan2(TENT.ridge - TENT.wall, TENT.w / 2) * 180) / Math.PI
+const tentRoofHalf = Math.hypot(TENT.w / 2, TENT.ridge - TENT.wall) + 0.16
+
+// Perimeter snow-capped spruce surround framing the winter camp edges, clear of all walk corridors and Act 3 sightlines.
+const WINTER_SPRUCE: readonly (readonly [number, number, number])[] = [
+  [-12.2, -9.2, 6.2],
+  [-8.6, -10.4, 5.8],
+  [-4.4, -10.8, 6.4],
+  [5.8, -10.4, 6.0],
+  [10.2, -9.6, 6.5],
+  [12.8, -4.6, 5.6],
+  [12.6, 0.2, 5.2],
+  [-12.6, -3.2, 5.8],
+]
+
+const snowSpruce = ([x, z, h]: readonly [number, number, number]): readonly Prop[] => {
+  const gy = groundY(x, z)
+  const w = h * 0.34
+  return [
+    { box: { x, z, w: 0.26, d: 0.26 }, h: 1.1, y: gy, color: timberTone, texture: TEX_TIMBER, roughness: 0.88, shape: 'cylinder' },
+    { box: { x, z, w, d: w }, h: h - 0.9, y: gy + 0.85, color: spruceNeedle, roughness: 0.88, shape: 'cone' },
+    { box: { x, z, w: w * 0.72, d: w * 0.72 }, h: (h - 0.9) * 0.56, y: gy + 0.85 + (h - 0.9) * 0.46, color: snowCap, roughness: 0.92, shape: 'cone', flat: true },
+  ]
+}
+
+// Wooden survey tripod near the north-east rise, clear of MARKER and WAYS.marker.
+const TRIPOD_AT = vec(4.2, -7.8)
+const tripodGround = groundY(TRIPOD_AT.x, TRIPOD_AT.z)
+const surveyTripod: readonly Prop[] = [
+  { box: { x: TRIPOD_AT.x - 0.22, z: TRIPOD_AT.z + 0.14, w: 0.05, d: 0.05 }, h: 1.28, y: tripodGround, color: timberTone, texture: TEX_TIMBER, roughness: 0.86, rot: [-12, 0, -14] },
+  { box: { x: TRIPOD_AT.x + 0.22, z: TRIPOD_AT.z + 0.14, w: 0.05, d: 0.05 }, h: 1.28, y: tripodGround, color: timberTone, texture: TEX_TIMBER, roughness: 0.86, rot: [-12, 0, 14] },
+  { box: { x: TRIPOD_AT.x, z: TRIPOD_AT.z - 0.24, w: 0.05, d: 0.05 }, h: 1.28, y: tripodGround, color: timberTone, texture: TEX_TIMBER, roughness: 0.86, rot: [15, 0, 0] },
+  { box: { x: TRIPOD_AT.x, z: TRIPOD_AT.z, w: 0.24, d: 0.24 }, h: 0.1, y: tripodGround + 1.22, color: '#a89254', roughness: 0.44, metalness: 0.5, shape: 'cylinder' },
+  { box: { x: TRIPOD_AT.x, z: TRIPOD_AT.z, w: 0.12, d: 0.34 }, h: 0.12, y: tripodGround + 1.32, color: '#464440', roughness: 0.46, metalness: 0.45 },
+]
+
+// Flagged wooden survey stakes along the camp apron edge.
+const SURVEY_STAKES: readonly Vec[] = [vec(4.8, -6.2), vec(9.8, -4.4), vec(-1.8, -7.2)]
+const surveyStakes: readonly Prop[] = SURVEY_STAKES.flatMap((p): readonly Prop[] => {
+  const gy = groundY(p.x, p.z)
+  return [
+    { box: { x: p.x, z: p.z, w: 0.05, d: 0.04 }, h: 0.92, y: gy, color: timberTone, texture: TEX_TIMBER, roughness: 0.86 },
+    { box: { x: p.x + 0.04, z: p.z, w: 0.03, d: 0.14 }, h: 0.16, y: gy + 0.72, color: '#a63e34', roughness: 0.82 },
+  ]
+})
+
+// Supply table north-east of the tent, clear of CRATES and walk paths.
+const TABLE_AT = vec(TENT.x + TENT.w / 2 + 1.1, TENT.z - 1.55)
+const tableGround = groundY(TABLE_AT.x, TABLE_AT.z)
+const supplyTable: readonly Prop[] = [
+  { box: { x: TABLE_AT.x, z: TABLE_AT.z, w: 1.25, d: 0.7 }, h: 0.07, y: tableGround + 0.74, color: plankTone, texture: TEX_PLANK, tile: [2, 1], roughness: 0.82 },
+  ...[[-0.54, -0.27], [0.54, -0.27], [-0.54, 0.27], [0.54, 0.27]].map(([dx, dz]): Prop => ({
+    box: { x: TABLE_AT.x + dx!, z: TABLE_AT.z + dz!, w: 0.08, d: 0.08 },
+    h: 0.74,
+    y: tableGround,
+    color: timberTone,
+    texture: TEX_TIMBER,
+    roughness: 0.88,
+  })),
+  // Supply crate resting on the table.
+  { box: { x: TABLE_AT.x + 0.24, z: TABLE_AT.z - 0.04, w: 0.44, d: 0.34 }, h: 0.28, y: tableGround + 0.81, color: '#846b4e', texture: TEX_PLANK, roughness: 0.84 },
+]
+
+// Stacked cordwood firewood and corner camp posts.
+const firewoodAndPosts: readonly Prop[] = [
+  // Split firewood stack west of the tent, clear of DRIFTS[0] and HUB paths.
+  { box: { x: 2.9, z: -1.65, w: 0.62, d: 1.15 }, h: 0.34, y: groundY(2.9, -1.65), color: timberTone, texture: TEX_TIMBER, tile: [2, 1], roughness: 0.88 },
+  { box: { x: 2.9, z: -1.65, w: 0.5, d: 1.05 }, h: 0.24, y: groundY(2.9, -1.65) + 0.34, color: '#6b553f', texture: TEX_TIMBER, tile: [2, 1], roughness: 0.88 },
+  { box: { x: 2.9, z: -1.65, w: 0.54, d: 1.08 }, h: 0.05, y: groundY(2.9, -1.65) + 0.58, color: snowCap, roughness: 0.92, flat: true },
+  // Four corner camp guy-posts around the tent.
+  ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]): Prop => {
+    const px = TENT.x + sx! * (TENT.w / 2 + 0.65)
+    const pz = TENT.z + sz! * (TENT.d / 2 - 0.25)
+    return {
+      box: { x: px, z: pz, w: 0.1, d: 0.1 },
+      h: 0.72,
+      y: groundY(px, pz),
+      color: timberTone,
+      texture: TEX_TIMBER,
+      roughness: 0.88,
+      shape: 'cylinder',
+    }
+  }),
+]
+
+// Wall tent PBR canvas shell, ridge pole, stovepipe chimney, floorboard, and warm practical lantern/stove lights.
+const tentPbrDressing: readonly Prop[] = [
+  // Canvas roof slopes (proud of campView roof to avoid coplanar overlap).
+  {
+    box: { x: TENT.x - TENT.w / 4 - 0.02, z: TENT.z, w: tentRoofHalf, d: TENT.d + 0.34 },
+    h: 0.05,
+    y: tentGround + (TENT.wall + TENT.ridge) / 2 + 0.04,
+    color: canvasShade,
+    texture: TEX_CANVAS,
+    tile: [2, 2],
+    roughness: 0.88,
+    rot: [0, 0, tentSlopeDeg],
+  },
+  {
+    box: { x: TENT.x + TENT.w / 4 + 0.02, z: TENT.z, w: tentRoofHalf, d: TENT.d + 0.34 },
+    h: 0.05,
+    y: tentGround + (TENT.wall + TENT.ridge) / 2 + 0.04,
+    color: canvas,
+    texture: TEX_CANVAS,
+    tile: [2, 2],
+    roughness: 0.88,
+    rot: [0, 0, -tentSlopeDeg],
+  },
+  // Canvas side walls (offset 0.04 m outside campView walls).
+  { box: { x: TENT.x - TENT.w / 2 - 0.04, z: TENT.z, w: 0.04, d: TENT.d }, h: TENT.wall, y: tentGround, color: canvasShade, texture: TEX_CANVAS, tile: [2, 1], roughness: 0.88 },
+  { box: { x: TENT.x + TENT.w / 2 + 0.04, z: TENT.z, w: 0.04, d: TENT.d }, h: TENT.wall, y: tentGround, color: canvas, texture: TEX_CANVAS, tile: [2, 1], roughness: 0.88 },
+  { box: { x: TENT.x, z: TENT.z - TENT.d / 2 - 0.04, w: TENT.w, d: 0.04 }, h: TENT.wall, y: tentGround, color: canvasShade, texture: TEX_CANVAS, tile: [2, 1], roughness: 0.88 },
+  // Timber ridge pole extending past both gables.
+  { box: { x: TENT.x, z: TENT.z, w: 0.1, d: TENT.d + 0.72 }, h: 0.1, y: tentGround + TENT.ridge + 0.06, color: timberTone, texture: TEX_TIMBER, roughness: 0.86 },
+  // Stovepipe chimney and rain cap above the roof jack.
+  { box: { x: STOVE_AT.x + 0.15, z: STOVE_AT.z - 0.2, w: 0.15, d: 0.15 }, h: TENT.ridge + 0.45, y: tentGround + 0.52, color: ironTone, texture: TEX_METAL, roughness: 0.52, metalness: 0.45, shape: 'cylinder' },
+  { box: { x: STOVE_AT.x + 0.15, z: STOVE_AT.z - 0.2, w: 0.26, d: 0.26 }, h: 0.08, y: tentGround + TENT.ridge + 0.96, color: ironTone, texture: TEX_METAL, roughness: 0.54, metalness: 0.45, shape: 'cone' },
+  // Tent entry wood floorboard apron (flat overlay >= 0.01 m above campView floor planks).
+  { box: { x: TENT.x, z: TENT.z + TENT.d / 2 - 0.36, w: 1.5, d: 0.65 }, h: 0.02, y: tentGround + 0.055, color: plankTone, texture: TEX_FLOOR, tile: [2, 1], roughness: 0.82, flat: true },
+  // Camp kerosene lantern hung on the entry post with warm practical PropLight.
+  {
+    box: { x: TENT.x - TENT.w / 2 - 0.22, z: TENT.z + TENT.d / 2 + 0.2, w: 0.16, d: 0.16 },
+    h: 0.26,
+    y: tentGround + 1.02,
+    color: '#ffbe74',
+    glow: true,
+    roughness: 0.42,
+    shape: 'cylinder',
+    light: { color: '#ffb868', intensity: 1.8, range: 6.5, offsetY: 0.12 },
+  },
+]
+
 // The winter over the camp, on top of the prologue's props. The kicked-over stove and the plane on the ice stop Lucy;
 // the rest is cover.
 export const winter: readonly Prop[] = [
   // Drifts in the lee of the tent and the crates.
-  { box: DRIFTS[0]!, h: 0.35, color: drift },
-  { box: DRIFTS[1]!, h: 0.25, color: drift },
+  { box: DRIFTS[0]!, h: 0.35, color: drift, roughness: 0.92 },
+  { box: DRIFTS[1]!, h: 0.25, color: drift, roughness: 0.92 },
+  // Wall tent PBR canvas shell, ridge pole, stovepipe chimney, floorboard, and warm lantern light.
+  ...tentPbrDressing,
   // The tent slashed: its south wall hangs open in two flaps either side of the door.
-  { box: { x: TENT.x - 1.1, z: TENT.z + TENT.d / 2 + 0.2, w: 1.0, d: 0.06 }, h: 0.9, color: canvas },
-  { box: { x: TENT.x + 1.2, z: TENT.z + TENT.d / 2 + 0.25, w: 0.9, d: 0.06 }, h: 0.7, color: canvas },
-  // The stove kicked over out of the door onto its side, its pipe in the snow.
-  { box: { x: STOVE_AT.x + 1.9, z: STOVE_AT.z + 1.8, w: 0.75, d: 0.5 }, h: 0.45, color: '#403c38', solid: true },
-  { box: { x: STOVE_AT.x + 2.6, z: STOVE_AT.z + 2.2, w: 1.4, d: 0.12 }, h: 0.12, color: '#3a3836' },
-  // The crates emptied: lids off and what was in them thrown on the snow.
-  ...CRATES.map((c, i): Prop => ({ box: { x: c.at.x - 0.7, z: c.at.z + 0.3 * (i - 1), w: 0.6, d: 0.04 }, h: 0.02, color: '#7a6248', flat: true })),
-  { box: { x: 7.3, z: -0.7, w: 0.5, d: 0.35 }, h: 0.05, color: '#c9c0a8', flat: true },
-  { box: { x: 7.9, z: -0.3, w: 0.3, d: 0.4 }, h: 0.05, color: '#8a7c5a', flat: true },
+  { box: { x: TENT.x - 1.1, z: TENT.z + TENT.d / 2 + 0.2, w: 1.0, d: 0.06 }, h: 0.9, color: canvas, texture: TEX_CANVAS, roughness: 0.88 },
+  { box: { x: TENT.x + 1.2, z: TENT.z + TENT.d / 2 + 0.25, w: 0.9, d: 0.06 }, h: 0.7, color: canvas, texture: TEX_CANVAS, roughness: 0.88 },
+  // The cast-iron camp stove kicked over out of the door onto its side, its pipe in the snow, with lingering ember glow.
+  {
+    box: { x: STOVE_AT.x + 1.9, z: STOVE_AT.z + 1.8, w: 0.75, d: 0.5 },
+    h: 0.45,
+    color: ironTone,
+    texture: TEX_METAL,
+    roughness: 0.56,
+    metalness: 0.45,
+    solid: true,
+    light: { color: '#ff9648', intensity: 1.1, range: 4.5, offsetY: 0.28 },
+  },
+  { box: { x: STOVE_AT.x + 2.6, z: STOVE_AT.z + 2.2, w: 1.4, d: 0.14 }, h: 0.14, color: '#3a3836', texture: TEX_METAL, roughness: 0.54, metalness: 0.45 },
+  // Supply table, firewood stack, camp posts, wooden survey tripod, and survey stakes.
+  ...supplyTable,
+  ...firewoodAndPosts,
+  ...surveyTripod,
+  ...surveyStakes,
+  // The crates emptied: plank crates and tossed lids on the snow.
+  ...CRATES.flatMap((c, i): readonly Prop[] => [
+    { box: { x: c.at.x, z: c.at.z, w: 0.64, d: 0.48 }, h: 0.44, y: groundY(c.at.x, c.at.z) + 0.01, color: plankTone, texture: TEX_PLANK, roughness: 0.84 },
+    { box: { x: c.at.x - 0.7, z: c.at.z + 0.3 * (i - 1), w: 0.6, d: 0.04 }, h: 0.02, y: groundY(c.at.x - 0.7, c.at.z + 0.3 * (i - 1)) + 0.02, color: '#7a6248', texture: TEX_PLANK, roughness: 0.84, flat: true },
+  ]),
+  { box: { x: 7.3, z: -0.7, w: 0.5, d: 0.35 }, h: 0.05, y: 0.02, color: '#c9c0a8', texture: TEX_CANVAS, roughness: 0.88, flat: true },
+  { box: { x: 7.9, z: -0.3, w: 0.3, d: 0.4 }, h: 0.05, y: 0.02, color: '#8a7c5a', texture: TEX_PLANK, roughness: 0.84, flat: true },
+  // Snow-capped perimeter spruce surround.
+  ...WINTER_SPRUCE.flatMap(snowSpruce),
   // Jake's plane on the ice: on winter skis, high braced wing; cowling exhaust is drawn as a rising vapor plume in
   // render.ts (PLANE_EXHAUST).
   ...placeProps(

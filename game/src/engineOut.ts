@@ -8,7 +8,7 @@ import { add, angleTo, distance, scale, sub, vec } from './world.ts'
 import { CABIN_FLOOR, OWEN_SEAT, onBoard } from './flight.ts'
 import type { Night, Place } from './survivalPlay.ts'
 import { JAKE_HEIGHT, jakeLook } from './bushStrip.ts'
-import { WRECK_SPOTS, clueProps } from './wreck.ts'
+import { WRECK_SPOTS, clueProps, wreckDressing } from './wreck.ts'
 import { lucyFigure, reachSpot } from './brokenArm.ts'
 
 // Engine out (a3_crash; docs/acts/act3-missions.md section 2, issue #186): the crash as a set piece, and the hillside
@@ -149,22 +149,29 @@ const band = '#9b2f22'
 const alloy = '#b9bcbc'
 const spruce = '#1f2e24'
 const snow = '#e9edf1'
+const snowCap = '#e4e9ed'
+
+const TEX_METAL = 'textures/corrugated-hangar-metal-albedo.webp'
+const TEX_TIMBER = 'textures/log-cabin-timber-albedo.webp'
+const TEX_STONE = 'textures/courthouse-granite-albedo.webp'
 
 // The wreck, drawn only once the plane is down (the plane itself flies the glide, render.ts): the fuselage on its side
 // in the snow, the red band up its belly, the door to the sky; the torn-off wing across the slope, a float bent up,
 // the tail broken off at the spruce, and the snapped tops of the trees it went through. It stops Lucy.
-const wreckProps: readonly Prop[] = [
-  { box: { x: WRECK_AT.x, z: WRECK_AT.z, w: 5.0, d: 1.3 }, h: 1.2, color: cream, solid: true, occludes: true },
-  { box: { x: WRECK_AT.x, z: WRECK_AT.z - 0.66, w: 5.0, d: 0.06 }, h: 0.16, y: 0.55, color: band },
-  { box: { x: WRECK_AT.x - 0.2, z: WRECK_AT.z, w: 1.0, d: 0.9 }, h: 0.04, y: 1.2, color: '#2a2a28' },
-  { box: { x: WRECK_AT.x - 2.9, z: WRECK_AT.z, w: 0.9, d: 1.0 }, h: 0.9, color: '#3c3c3a', solid: true },
-  { box: { x: 3.4, z: -2.6, w: 1.6, d: 2.2 }, h: 0.12, color: cream },
-  { box: { x: 4.8, z: 1.4, w: 6.2, d: 1.5 }, h: 0.14, color: cream, solid: true },
-  { box: { x: 0.6, z: -2.2, w: 6.0, d: 0.5 }, h: 0.45, y: 0.4, color: alloy, solid: true },
-  { box: { x: -4.6, z: -3.4, w: 1.4, d: 0.4 }, h: 1.6, color: '#7a7a72' },
-  { box: { x: -7.2, z: -3.0, w: 0.3, d: 2.4 }, h: 0.3, color: '#3b2a1c' },
-  { box: { x: -5.4, z: -2.2, w: 0.3, d: 2.4 }, h: 0.3, color: '#3b2a1c' },
-].map((p): Prop => ({ ...p, while: 'wrecked' }))
+const wreckProps: readonly Prop[] = (
+  [
+    { box: { x: WRECK_AT.x, z: WRECK_AT.z, w: 5.0, d: 1.3 }, h: 1.2, color: cream, texture: TEX_METAL, tile: [3, 1], roughness: 0.46, metalness: 0.45, solid: true, occludes: true },
+    { box: { x: WRECK_AT.x, z: WRECK_AT.z - 0.67, w: 5.0, d: 0.04 }, h: 0.16, y: 0.55, color: band, roughness: 0.56 },
+    { box: { x: WRECK_AT.x - 0.2, z: WRECK_AT.z, w: 1.0, d: 0.9 }, h: 0.04, y: 1.21, color: '#2a2a28', roughness: 0.72 },
+    { box: { x: WRECK_AT.x - 2.9, z: WRECK_AT.z, w: 0.9, d: 1.0 }, h: 0.9, color: '#3c3c3a', texture: TEX_METAL, roughness: 0.44, metalness: 0.45, solid: true },
+    { box: { x: 3.4, z: -2.6, w: 1.6, d: 2.2 }, h: 0.12, color: cream, texture: TEX_METAL, tile: [2, 2], roughness: 0.46, metalness: 0.45 },
+    { box: { x: 4.8, z: 1.4, w: 6.2, d: 1.5 }, h: 0.14, color: cream, texture: TEX_METAL, tile: [3, 1], roughness: 0.46, metalness: 0.45, solid: true },
+    { box: { x: 0.6, z: -2.2, w: 6.0, d: 0.5 }, h: 0.45, y: 0.4, color: alloy, texture: TEX_METAL, tile: [3, 1], roughness: 0.44, metalness: 0.45, solid: true },
+    { box: { x: -4.6, z: -3.4, w: 1.4, d: 0.4 }, h: 1.6, color: '#7a7a72', texture: TEX_METAL, roughness: 0.48, metalness: 0.45 },
+    { box: { x: -7.2, z: -3.0, w: 0.3, d: 2.4 }, h: 0.3, color: '#3b2a1c', texture: TEX_TIMBER, roughness: 0.88 },
+    { box: { x: -5.4, z: -2.2, w: 0.3, d: 2.4 }, h: 0.3, color: '#3b2a1c', texture: TEX_TIMBER, roughness: 0.88 },
+  ] satisfies readonly Prop[]
+).map((p): Prop => ({ ...p, while: 'wrecked' }))
 
 // The black spruce of the hillside: a stand where the plane went in, thinning out down the open slope.
 const TREES: readonly (readonly [number, number, number])[] = [
@@ -190,25 +197,36 @@ const TREES: readonly (readonly [number, number, number])[] = [
 ]
 
 const trees: readonly Prop[] = TREES.flatMap(([x, z, h]): readonly Prop[] => [
-  { box: { x, z, w: 0.3, d: 0.3 }, h: 1.0, color: '#3b2a1c', solid: true, occludes: true },
-  { box: { x, z, w: h * 0.32, d: h * 0.32 }, h: h - 0.8, y: 0.8, color: spruce, shape: 'cone' },
+  { box: { x, z, w: 0.3, d: 0.3 }, h: 1.0, color: '#3b2a1c', texture: TEX_TIMBER, roughness: 0.88, solid: true, occludes: true },
+  { box: { x, z, w: h * 0.32, d: h * 0.32 }, h: h - 0.8, y: 0.8, color: spruce, roughness: 0.88, shape: 'cone' },
+  { box: { x, z, w: h * 0.23, d: h * 0.23 }, h: (h - 0.8) * 0.54, y: 0.8 + (h - 0.8) * 0.48, color: snowCap, roughness: 0.92, shape: 'cone', flat: true },
 ])
 
 // The fire in the lee of the fuselage: the stones ringed in the snow always, its glow only while it burns (render.ts
 // reads the night); the X stamped on the open slope once she has stamped it.
 const camp: readonly Prop[] = [
-  { box: { x: FIRE_AT.x, z: FIRE_AT.z, w: 1.0, d: 1.0 }, h: 0.12, color: '#5a5a58', shape: 'cylinder', while: 'wrecked' },
-  { box: { x: FIRE_AT.x, z: FIRE_AT.z, w: 0.6, d: 0.6 }, h: 0.5, y: 0.12, color: '#ff9a3a', glow: true, shape: 'cone', while: 'burning' },
-  { box: { x: 11, z: 9, w: 6, d: 0.9 }, h: 0.02, color: '#7d8a96', flat: true, while: 'stamped' },
-  { box: { x: 11, z: 9, w: 0.9, d: 6 }, h: 0.02, color: '#7d8a96', flat: true, while: 'stamped' },
+  { box: { x: FIRE_AT.x, z: FIRE_AT.z, w: 1.0, d: 1.0 }, h: 0.12, color: '#5a5a58', texture: TEX_STONE, roughness: 0.88, shape: 'cylinder', while: 'wrecked' },
+  {
+    box: { x: FIRE_AT.x, z: FIRE_AT.z, w: 0.6, d: 0.6 },
+    h: 0.5,
+    y: 0.12,
+    color: '#ff9a3a',
+    glow: true,
+    roughness: 0.5,
+    shape: 'cone',
+    light: { color: '#ff9640', intensity: 2.4, range: 9.0, offsetY: 0.35 },
+    while: 'burning',
+  },
+  { box: { x: 11, z: 9, w: 6, d: 0.9 }, h: 0.02, y: 0.015, color: '#7d8a96', roughness: 0.92, flat: true, while: 'stamped' },
+  { box: { x: 11, z: 9, w: 0.9, d: 6 }, h: 0.02, y: 0.015, color: '#7d8a96', roughness: 0.92, flat: true, while: 'stamped' },
 ]
 
 // The edge of the hillside: drifts the player never reaches, since the night's panel walks her.
 const drifts: readonly Prop[] = [
-  { box: { x: 0, z: -16, w: 34, d: 1 }, h: 1.2, color: snow, solid: true },
-  { box: { x: 0, z: 16, w: 34, d: 1 }, h: 0.6, color: snow, solid: true },
-  { box: { x: -16, z: 0, w: 1, d: 32 }, h: 1.2, color: snow, solid: true },
-  { box: { x: 16, z: 0, w: 1, d: 32 }, h: 0.6, color: snow, solid: true },
+  { box: { x: 0, z: -16, w: 34, d: 1 }, h: 1.2, color: snow, roughness: 0.92, solid: true },
+  { box: { x: 0, z: 16, w: 34, d: 1 }, h: 0.6, color: snow, roughness: 0.92, solid: true },
+  { box: { x: -16, z: 0, w: 1, d: 32 }, h: 1.2, color: snow, roughness: 0.92, solid: true },
+  { box: { x: 16, z: 0, w: 1, d: 32 }, h: 0.6, color: snow, roughness: 0.92, solid: true },
 ]
 
 // Jake, pinned at the cabin door (bushStrip.ts's Jake, six foot seven). Hidden while the plane is in the air: he is in
@@ -239,7 +257,7 @@ export const wreckSpace: Omit<Space, 'id'> = {
   ground: snow,
   spawn: COME_TO,
   spawnFacing: COME_TO_FACING,
-  props: [...wreckProps, ...clueProps, ...camp, ...trees, ...drifts],
+  props: [...wreckProps, ...clueProps, ...wreckDressing, ...camp, ...trees, ...drifts],
   figures: [jake, lucyFigure],
   spots: [reachSpot, ...WRECK_SPOTS, BUILD_FIRE_SPOT, FREE_JAKE_SPOT],
 }

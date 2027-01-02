@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
@@ -17,9 +18,11 @@ import {
   WRECK_SPOTS,
   YELL_NOTE,
   allExamined,
+  clueProps,
   examine,
   freshWreck,
   lucyFigure,
+  wreckDressing,
   wreckShot,
 } from './wreck.ts'
 import { REACH, REACH_AT } from './brokenArm.ts'
@@ -131,3 +134,41 @@ for (const [missionNote, choiceNote, shared] of [
     assert.equal(Boolean(done.story.sharedWreck), shared)
   })
 }
+
+// #635: Act 3 floatplane crash site PBR art pass — corrugated metal finish, roughness floors, practical lights, and unobstructed sightlines.
+test('every wreck PBR texture exists on disk, corrugated metal meets roughness >= 0.42 / metalness 0.45, and all props meet roughness >= 0.35', () => {
+  const allProps = spaces.wreck.props
+  const textures = new Set(allProps.flatMap((p) => (p.texture ? [p.texture] : [])))
+  for (const expected of [
+    'textures/corrugated-hangar-metal-albedo.webp',
+    'textures/plank-siding-albedo.webp',
+    'textures/log-cabin-timber-albedo.webp',
+    'textures/help-tent-canvas-albedo.webp',
+  ]) {
+    assert.ok(textures.has(expected), `missing expected wreck texture ${expected}`)
+  }
+  for (const tex of textures) {
+    assert.ok(existsSync(new URL(`../public/${tex}`, import.meta.url)), `texture missing on disk: ${tex}`)
+  }
+  for (const p of allProps) {
+    const r = p.roughness ?? p.rough
+    assert.ok(r !== undefined && r >= 0.35 && r <= 1, `wreck prop roughness ${r} must be in [0.35, 1]`)
+    if (p.texture === 'textures/corrugated-hangar-metal-albedo.webp') {
+      assert.ok(r >= 0.42, `corrugated metal roughness ${r} must be >= 0.42`)
+      assert.equal(p.metalness, 0.45, 'corrugated metal airframe uses metalness 0.45')
+    }
+    if (p.metalness !== undefined) assert.ok(p.metalness >= 0 && p.metalness <= 1, `invalid metalness ${p.metalness}`)
+    assert.ok([p.box.x, p.box.z, p.box.w, p.box.d, p.h, p.y ?? 0].every(Number.isFinite), 'finite prop geometry')
+  }
+})
+
+test('wreck dressing adds cockpit/beacon and campfire practical lights without blocking walk paths or a3_crash_come_to sightlines', () => {
+  assert.ok(wreckDressing.every((p) => !p.solid && p.while === 'wrecked'), 'wreck dressing is non-solid and appears once wrecked')
+  assert.ok(clueProps.every((p) => (p.roughness ?? 0) >= 0.42), 'clue hardware props meet matte roughness floor')
+  const lights = spaces.wreck.props.filter((p) => p.light !== undefined)
+  assert.ok(lights.some((p) => p.while === 'wrecked' && p.light!.intensity > 0 && p.light!.range > 0), 'cockpit/beacon practical light present')
+  assert.ok(lights.some((p) => p.while === 'burning' && p.light!.intensity > 0 && p.light!.range > 0), 'campfire practical light present')
+  // a3_crash_come_to camera sightlines: eye [2.6, 1.75, 3.6] -> [0.2, 0.9, -0.2] and [-1.8, 1.85, 4.4] -> [1.5, 0.8, 2.0].
+  const tallDressing = wreckDressing.filter((p) => (p.y ?? 0) + p.h > 0.6 && !p.glow)
+  assert.equal(tallDressing.length, 0, 'no tall opaque wreck dressing props obstruct crash-site camera sightlines')
+})
