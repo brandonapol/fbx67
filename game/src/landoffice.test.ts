@@ -9,7 +9,7 @@ import { startFrom } from './start.ts'
 import { hold, officeReach, officeStands, walk } from './drive.ts'
 import { solids, spaces } from './levels.ts'
 import { spaceFor } from './router.ts'
-import { LUCY_AT, LUCY_REACH, PILE_AT, RISE, SPAWN, STAIR_FOOT_Z, STAIR_X, STEPS, TREAD, handrail, holdsLedger, pieces, railPosts, takesIt } from './landoffice.ts'
+import { DOOR, LUCY_AT, LUCY_REACH, NORTH, PILE_AT, RISE, SPAWN, STAIR_FOOT_Z, STAIR_X, STEPS, TREAD, WATER, handrail, holdsLedger, pieces, railPosts, takesIt } from './landoffice.ts'
 import type { Vec } from './world.ts'
 import { RADIUS, angleTo, blocked, distance, hits, vec } from './world.ts'
 import { engineSenders, walk as walkStory } from './notesRatchet.ts'
@@ -288,4 +288,21 @@ test('the ledger is in his hands from the pile until Lucy has it', () => {
   assert.equal(holdsLedger(carrying), true)
   assert.equal(holdsLedger(officeReach(carrying, 'lucy')), false)
   assert.equal(holdsLedger({ space: 'jail', carrying: 'ledger' }), false)
+})
+
+// #643: Mop buckets stand cleanly proud of WATER (0.30) without Z-fighting submerged, and the north waterline strip
+// breaks cleanly across the front doorway (x = -DOOR/2..DOOR/2) in both office and records.
+test('office mop buckets rise cleanly above WATER and north waterline breaks cleanly across the front doorway (#643)', () => {
+  for (const p of pieces.mop) {
+    const top = (p.y ?? 0) + p.h
+    assert.ok(top > WATER + 0.05, `mop piece at (${p.box.x}, ${p.box.z}) top ${top} must sit cleanly proud of WATER (${WATER})`)
+  }
+  const northWaterline = pieces.waterline.filter((p) => Math.abs(p.box.z - NORTH) < 0.05)
+  assert.ok(northWaterline.length >= 4, 'north waterline and silt strips are split on both sides of the doorway')
+  const doorHalf = DOOR / 2
+  for (const p of northWaterline) {
+    const x0 = p.box.x - p.box.w / 2
+    const x1 = p.box.x + p.box.w / 2
+    assert.ok(x1 <= -doorHalf + 1e-6 || x0 >= doorHalf - 1e-6, `north waterline strip x=${x0}..${x1} bisects the front doorway (-${doorHalf}..${doorHalf})`)
+  }
 })

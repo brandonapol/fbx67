@@ -8,7 +8,7 @@ import { place } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
 import { available, focus, interact, press, start } from './prologue.ts'
 import { leaveBar, talk, toBed, upstairs, walk, walkLeg, writeLetter } from './drive.ts'
-import { BRIDGE, BRIDGE_WALKOUT, FACADE_OFFSET, FLOOD_GAUGE_AT, PARKING_METERS, PASSAGES, PLAY, STREET_BENCHES, STREET_LAMPS, TRASH_BARRELS, blocks, buildings, doors, downtownStreetFurniture, facadeTrim, gaps, landmarkDetails, legs, pieces, placements, powerLines, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
+import { BRIDGE, BRIDGE_WALKOUT, FACADE_OFFSET, FLOOD_GAUGE_AT, PARKING_METERS, PASSAGES, PLAY, STREET_BENCHES, STREET_LAMPS, TRASH_BARRELS, blocks, bridgeTruss, buildings, doors, downtownStreetFurniture, facadeTrim, gaps, landmarkDetails, legs, pieces, placements, powerLines, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
 import { slots } from './ambient.ts'
 import { signs } from './streetSigns.ts'
 import { townLayer } from './freezeup.ts'
@@ -144,9 +144,10 @@ test('no two flat pieces of street share a top where they overlap, so nothing z-
   )
 })
 
-test('the river blocks Owen except on the bridge deck and the float', () => {
+test('the river blocks Owen except on the bridge walkout deck and the float', () => {
   assert.ok(blocked(vec(50, -30), scene), 'open water')
-  assert.ok(!blocked(vec(0, -30), scene), 'the bridge deck')
+  assert.ok(!blocked(vec(0, -18), scene), 'the bridge walkout deck')
+  assert.ok(blocked(vec(0, BRIDGE_WALKOUT[2] - 0.2), scene), 'walkout boundary blocker at z = -24')
   assert.ok(blocked(vec(BRIDGE[1] + 0.1, -30), scene), 'the bridge rail')
   assert.ok(!blocked(vec(119, -16), scene), 'the float')
   assert.ok(!blocked(vec(40, -7), scene), 'the bank')
@@ -425,7 +426,12 @@ test('expanded downtown footprint lets Owen freely explore First–Third Ave, Cu
   reachableNear(0, -18, 'Cushman Bridge south walkout deck')
   reachableNear(-4, -18, 'Cushman Bridge west sidewalk')
   reachableNear(4, -18, 'Cushman Bridge east sidewalk')
-  reachableNear(0, -30, 'Cushman Bridge deck')
+  reachableNear(0, -22, 'Cushman Bridge walkout end')
+  assert.equal(
+    reached.some((p) => Math.abs(p.x) <= 6 && p.z < BRIDGE_WALKOUT[2]),
+    false,
+    'player cannot walk past the Cushman Street Bridge walkout boundary at z = -24 onto unfinished deck',
+  )
   reachableNear(40, 1, 'Chena Riverfront boardwalk')
   reachableNear(40, -7, 'Skiff landing on riverbank')
   reachableNear(118.5, -16, 'Float dock')
@@ -574,5 +580,66 @@ test('downtown street-level landmark details dress Theater, Nordale, Co-op Drug,
       landmarkDetails.every((p) => !spaces[id].props.includes(p)),
       `${id} adds zero draw calls from landmarkDetails`,
     )
+  }
+})
+
+// #643: Cushman Street Bridge diagonal struts span cleanly between bottom chord (0.10..0.38) and top chord
+// (3.85..4.13) without piercing sky or hovering, and brickBlock.glb's baked slanted awning never intersects
+// procedural marquee/awning/landmarkDetails geometry.
+test('Cushman Bridge Warren truss diagonal struts stay cleanly within bottom (0.10..0.38) and top (3.85..4.13) chords (#643)', () => {
+  const diagonals = bridgeTruss.filter((p) => p.rot !== undefined)
+  assert.equal(diagonals.length, 6, 'three diagonal struts on each side girder')
+  for (const d of diagonals) {
+    const yc = (d.y ?? 0) + d.h / 2
+    const rad = (Math.abs(d.rot![0]) * Math.PI) / 180
+    const yHalf = (d.box.d / 2) * Math.sin(rad) + (d.h / 2) * Math.cos(rad)
+    const yMin = yc - yHalf
+    const yMax = yc + yHalf
+    assert.ok(yMin >= 0.1 && yMin <= 0.38, `strut at (${d.box.x}, ${d.box.z}) yMin=${yMin.toFixed(3)} must seat inside bottom chord 0.10..0.38`)
+    assert.ok(yMax >= 3.85 && yMax <= 4.13, `strut at (${d.box.x}, ${d.box.z}) yMax=${yMax.toFixed(3)} must seat inside top chord 3.85..4.13`)
+  }
+})
+
+test('brickBlock.glb baked awnings never collide with procedural marquees, awnings, or landmarkDetails (#643)', () => {
+  const eps = 1e-4
+  const overlap1D = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 - eps && a1 > b0 + eps
+  const brickBuildings = buildings.filter((b) => ['theater', 'nordale', 'coop', 'nc'].includes(b.id))
+  assert.equal(brickBuildings.length, 4)
+
+  // Baked awning AABB from game/assets/environment.json brickBlock: x 0.5..4.1, y 2.60..3.15, projection 1.25.
+  const bakedAwnings = brickBuildings.map((b) => {
+    const [x0, x1, z0, z1] = b.rect
+    const w = x1 - x0
+    const d = z1 - z0
+    const sx = w / 10.4
+    const sy = b.h / 8.05
+    const sz = d / 14.0
+    const facesSouth = b.door?.z === z1
+    return {
+      id: b.id,
+      x0: facesSouth ? x1 - 4.1 * sx : x0 + 0.5 * sx,
+      x1: facesSouth ? x1 - 0.5 * sx : x0 + 4.1 * sx,
+      z0: facesSouth ? z1 : z0 - 1.25 * sz,
+      z1: facesSouth ? z1 + 1.25 * sz : z0,
+      y0: 2.6 * sy,
+      y1: 3.15 * sy,
+    }
+  })
+
+  const overlays = [
+    ...pieces.filter((p) => p.flat && (p.y ?? 0) >= 0.5),
+    ...landmarkDetails,
+  ]
+  for (const aw of bakedAwnings) {
+    for (const p of overlays) {
+      const px0 = p.box.x - p.box.w / 2
+      const px1 = p.box.x + p.box.w / 2
+      const pz0 = p.box.z - p.box.d / 2
+      const pz1 = p.box.z + p.box.d / 2
+      const py0 = p.y ?? 0
+      const py1 = py0 + p.h
+      const hit = overlap1D(px0, px1, aw.x0, aw.x1) && overlap1D(pz0, pz1, aw.z0, aw.z1) && overlap1D(py0, py1, aw.y0, aw.y1)
+      assert.equal(hit, false, `overlay ${JSON.stringify(p.box)} y=${py0}..${py1} overlaps ${aw.id} baked awning`)
+    }
   }
 })

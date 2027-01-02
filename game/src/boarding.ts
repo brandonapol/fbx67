@@ -30,7 +30,7 @@ const flat = (x: number, z: number, w: number, d: number, color: string, roughne
 })
 
 // Wainscot plank paneling + oak baseboard + chair-rail trim along an X-running wall at `z`.
-const wainscotX = (z: number, x0: number, x1: number, h: number, faceDir: 1 | -1): readonly Prop[] => {
+const wainscotX = (z: number, x0: number, x1: number, h: number, faceDir: 1 | -1, withChairRail = true): readonly Prop[] => {
   const w = x1 - x0
   const x = (x0 + x1) / 2
   const zPanel = z + faceDir * 0.02
@@ -46,12 +46,12 @@ const wainscotX = (z: number, x0: number, x1: number, h: number, faceDir: 1 | -1
       roughness: 0.84,
     },
     { box: { x, z: zTrim, w, d: 0.04 }, h: 0.11, y: 0.02, color: darkOak, flat: true, roughness: 0.72 },
-    { box: { x, z: zTrim, w, d: 0.05 }, h: 0.05, y: h, color: chairRail, flat: true, roughness: 0.68 },
+    ...(withChairRail ? [{ box: { x, z: zTrim, w, d: 0.05 }, h: 0.05, y: h, color: chairRail, flat: true, roughness: 0.68 }] : []),
   ]
 }
 
 // Wainscot plank paneling + oak baseboard + chair-rail trim along a Z-running wall at `x`.
-const wainscotZ = (x: number, z0: number, z1: number, h: number, faceDir: 1 | -1): readonly Prop[] => {
+const wainscotZ = (x: number, z0: number, z1: number, h: number, faceDir: 1 | -1, withChairRail = true): readonly Prop[] => {
   const d = z1 - z0
   const z = (z0 + z1) / 2
   const xPanel = x + faceDir * 0.02
@@ -67,7 +67,7 @@ const wainscotZ = (x: number, z0: number, z1: number, h: number, faceDir: 1 | -1
       roughness: 0.84,
     },
     { box: { x: xTrim, z, w: 0.04, d }, h: 0.11, y: 0.02, color: darkOak, flat: true, roughness: 0.72 },
-    { box: { x: xTrim, z, w: 0.05, d }, h: 0.05, y: h, color: chairRail, flat: true, roughness: 0.68 },
+    ...(withChairRail ? [{ box: { x: xTrim, z, w: 0.05, d }, h: 0.05, y: h, color: chairRail, flat: true, roughness: 0.68 }] : []),
   ]
 }
 
@@ -156,8 +156,10 @@ export const boardingDressing: readonly Prop[] = [
     texture: WOOD_FLOOR,
     tile: [6, 5],
   },
-  // Wainscot plank paneling with oak chair-rail and baseboard trim in the parlor and hallway.
-  ...wainscotZ(-7.88, -0.88, 6.88, 1.12, 1),
+  // Wainscot plank paneling with oak chair-rail and baseboard trim in the parlor and hallway (breaking cleanly around the parlor west window).
+  ...wainscotZ(-7.88, -0.88, 0.94, 1.12, 1),
+  ...wainscotZ(-7.88, 0.94, 2.26, 0.96, 1, false),
+  ...wainscotZ(-7.88, 2.26, 6.88, 1.12, 1),
   ...wainscotX(-0.88, -7.88, -1.32, 1.12, 1),
   ...wainscotX(6.88, -7.88, -1.32, 1.12, -1),
   ...wainscotZ(-1.32, -0.88, 2.45, 1.12, -1),
@@ -222,8 +224,8 @@ export const boardingDressing: readonly Prop[] = [
   },
   flat(-4.4, 3.6, 3.4, 2.6, '#7c553b', 0.92, 0.008),
   flat(-4.4, 3.6, 2.9, 2.1, '#a8875b', 0.92, 0.011),
-  // Parlor west window with wooden frame trim and warm midnight-sun glow.
-  { box: { x: -7.88, z: 1.6, w: 0.08, d: 1.2 }, h: 1.0, y: 1.0, color: '#ffd9a0', glow: true },
+  // Parlor west window with wooden frame trim and warm midnight-sun glow (pane east face -7.83 clears wainscot -7.84 and trim -7.82).
+  { box: { x: -7.85, z: 1.6, w: 0.04, d: 1.2 }, h: 1.0, y: 1.0, color: '#ffd9a0', glow: true },
   { box: { x: -7.84, z: 1.6, w: 0.1, d: 1.32 }, h: 0.06, y: 0.96, color: '#dfd6c2', flat: true, roughness: 0.78 },
   { box: { x: -7.84, z: 1.6, w: 0.1, d: 1.32 }, h: 0.06, y: 2.0, color: '#dfd6c2', flat: true, roughness: 0.78 },
 ]
@@ -238,8 +240,10 @@ export const roomDressing: readonly Prop[] = [
     texture: WOOD_FLOOR,
     tile: [3, 3],
   },
-  // Wainscot plank paneling with oak chair-rail and baseboard trim on all four walls (breaking at south door).
-  ...wainscotX(-2.83, -2.83, 2.83, 1.08, 1),
+  // Wainscot plank paneling with oak chair-rail and baseboard trim on all four walls (breaking at north window and south door).
+  ...wainscotX(-2.83, -2.83, 0.03, 1.08, 1),
+  ...wainscotX(-2.83, 0.03, 1.17, 0.96, 1, false),
+  ...wainscotX(-2.83, 1.17, 2.83, 1.08, 1),
   ...wainscotZ(-2.83, -2.83, 2.83, 1.08, 1),
   ...wainscotZ(2.83, -2.83, 2.83, 1.08, -1),
   ...wainscotX(2.83, -2.83, -0.52, 1.08, -1),

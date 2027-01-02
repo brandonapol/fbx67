@@ -244,8 +244,12 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     on(EAST - 0.35, -2.85, 0.03, 0.4, 1.5, 0.75, '#1f3a6a'),
   ],
   extinguisher: [can(EAST - 0.1, -4.05, 0.16, 0.5, '#8a2a24', 1.0)],
-  // Lucy's mop and buckets at the end of the counter, the water she is losing to.
-  mop: [can(1.85, -0.75, 0.32, 0.3, steel), can(1.85, -0.75, 0.04, 1.35, '#8a6a44'), can(2.0, -0.3, 0.3, 0.28, '#7a7c78')],
+  // Lucy's mop and galvanized buckets at the end of the counter, with tall rims standing cleanly above WATER (0.30).
+  mop: [
+    can(1.85, -0.75, 0.32, 0.46, steel, 0, 0.46, 0.55),
+    can(1.85, -0.75, 0.04, 1.45, '#8a6a44', 0, 0.78),
+    can(2.0, -0.3, 0.3, 0.42, '#7a7c78', 0, 0.46, 0.55),
+  ],
   // What floats on the river in the room: a ledger, the papers, a wastebasket on its side, a seat cushion.
   floating: [
     on(-4.6, -1.0, 0.36, 0.28, WATER - 0.02, 0.04, '#5b3a2a'),
@@ -256,10 +260,11 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
       flat(x, z, 0.22, 0.28, i % 2 ? paper : wetPaper, WATER + 0.005),
     ),
   ],
-  // The high-water line and damp flood-silt foundation trim along the lower walls, below the peak mark.
+  // The high-water line and damp flood-silt foundation trim along the lower walls, split cleanly across the north front doorway.
   waterline: [
     ...[
-      flat(0, NORTH + 0.005, W - 0.3, 0.01, '#5a5444', 0.62),
+      flat(-3.2, NORTH + 0.005, 5.2, 0.01, '#5a5444', 0.62),
+      flat(3.2, NORTH + 0.005, 5.2, 0.01, '#5a5444', 0.62),
       flat(0, SOUTH - 0.005, W - 0.3, 0.01, '#5a5444', 0.62),
       flat(EAST - 0.005, 0, 0.01, D - 0.3, '#5a5444', 0.62),
     ].map((p) => ({ ...p, h: 0.06 })),

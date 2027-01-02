@@ -340,7 +340,15 @@ export const GANGWAY: Rect = [117, 120, -10, 0]
 // span of the Cushman Street Bridge (x -5..5, z -24..2). Small truss members are `flat: true` so shadow-cascade draw
 // calls stay lean across downtown and Act 3's cushman space.
 const BRIDGE_STEEL = '#4f575c'
-const bridgeTruss: readonly Piece[] = [
+// Diagonal strut geometry connecting bottom chord center (y = 0.24) and top chord center (y = 3.99) across an 8 m bay.
+const TRUSS_BAY = 8
+const TRUSS_RISE = 3.75
+const TRUSS_DIAG_LEN = Math.hypot(TRUSS_RISE, TRUSS_BAY)
+const TRUSS_DIAG_DEG = (Math.atan2(TRUSS_RISE, TRUSS_BAY) * 180) / Math.PI
+const TRUSS_DIAG_THICK = 0.15
+const TRUSS_DIAG_Y = (0.24 + 3.99) / 2 - TRUSS_DIAG_THICK / 2
+
+export const bridgeTruss: readonly Piece[] = [
   // Sidewalk curbs flanking the bridge roadway (top 0.115 clears deck BOARDS 0.09 with zero z-fighting)
   piece([-5.45, -4.1, -24, 2], 0.115, color.walk, 'ground', undefined, TEX.concrete),
   piece([4.1, 5.45, -24, 2], 0.115, color.walk, 'ground', undefined, TEX.concrete),
@@ -359,16 +367,16 @@ const bridgeTruss: readonly Piece[] = [
       roughness: 0.56,
       metalness: 0.35,
     })),
-    // Alternating Warren diagonal struts
+    // Alternating Warren diagonal struts spanning cleanly between bottom (0.10..0.38) and top (3.85..4.13) chords
     ...([-4, -12, -20] as const).map((z, i): Piece => ({
-      box: { x, z, w: 0.15, d: 0.15 },
-      h: 5.2,
-      y: 0.15,
+      box: { x, z, w: TRUSS_DIAG_THICK, d: TRUSS_DIAG_LEN },
+      h: TRUSS_DIAG_THICK,
+      y: TRUSS_DIAG_Y,
       color: BRIDGE_STEEL,
       flat: true,
       roughness: 0.56,
       metalness: 0.35,
-      rot: [i % 2 === 0 ? 48 : -48, 0, 0],
+      rot: [i % 2 === 0 ? TRUSS_DIAG_DEG : -TRUSS_DIAG_DEG, 0, 0],
     })),
   ]),
   // Overhead portal cross-braces framing the bridge entrance and Chena River / White Mountains vista
@@ -393,6 +401,8 @@ const river: readonly Piece[] = [
     [FLOAT[1], PLAY[1], PLAY[2], WATER_EDGE],
   ] as const).map((r) => piece(r, 0.01, color.water, 'blocker')),
   piece([BRIDGE[0], BRIDGE[1], BRIDGE[2], BRIDGE[3]], BOARDS, color.deck, 'ground', undefined, TEX.concrete),
+  // Solid walkout boundary across the Cushman Street Bridge at z = -24 (end of BRIDGE_WALKOUT and truss).
+  piece([BRIDGE[0], BRIDGE[1], BRIDGE_WALKOUT[2] - 0.5, BRIDGE_WALKOUT[2]], 0.01, color.deck, 'blocker'),
   piece([BRIDGE[0] - 0.4, -5.45, BRIDGE[2], 0], 1.05, color.rail, 'solid', undefined, { roughness: 0.72 }),
   piece([5.45, BRIDGE[1] + 0.4, BRIDGE[2], 0], 1.05, color.rail, 'solid', undefined, { roughness: 0.72 }),
   piece(FLOAT, 0.12, color.boards, 'ground', undefined, TEX.boards),
@@ -638,20 +648,20 @@ export const TRASH_BARRELS: readonly (readonly [number, number])[] = [
 export const FLOOD_GAUGE_AT = vec(7.4, -1.6)
 
 export const landmarkDetails: readonly Piece[] = [
-  // Lacey Street Theater (south wall z = 48, marquee z = 48..49.8, door x = 66):
-  // Illuminated glass poster display cases flanking the entrance + warm marquee bulb trim.
+  // Lacey Street Theater (south wall z = 48, marquee z = 48..50.15, y = 3.56..4.28, door x = 66):
+  // Illuminated glass poster display cases flanking the entrance + warm marquee bulb trim clear of brickBlock's baked awning.
   ...[64.2, 67.8].flatMap((x): readonly Piece[] => [
     { box: { x, z: 48.07, w: 0.96, d: 0.08 }, h: 1.32, y: 0.94, color: '#b6924a', flat: true, roughness: 0.4, metalness: 0.55 },
     { box: { x, z: 48.12, w: 0.8, d: 0.03 }, h: 1.14, y: 1.03, color: '#e8c98e', flat: true, glow: true, roughness: 0.42 },
   ]),
-  { box: { x: 66.0, z: 49.86, w: 10.6, d: 0.06 }, h: 0.06, y: 3.03, color: '#ffe09a', flat: true, glow: true, roughness: 0.42 },
-  { box: { x: 66.0, z: 49.86, w: 10.6, d: 0.06 }, h: 0.06, y: 3.63, color: '#ffe09a', flat: true, glow: true, roughness: 0.42 },
+  { box: { x: 66.0, z: 50.21, w: 10.6, d: 0.06 }, h: 0.06, y: 3.59, color: '#ffe09a', flat: true, glow: true, roughness: 0.42 },
+  { box: { x: 66.0, z: 50.21, w: 10.6, d: 0.06 }, h: 0.06, y: 4.19, color: '#ffe09a', flat: true, glow: true, roughness: 0.42 },
 
-  // Nordale Hotel (north wall z = 64, canopy z = 62.8..64, door x = 28):
-  // Brass-trimmed entrance canopy fascia, slim jamb columns, and illuminated lobby transom window.
-  { box: { x: 28.0, z: 62.76, w: 7.1, d: 0.08 }, h: 0.22, y: 2.93, color: '#b89448', flat: true, roughness: 0.38, metalness: 0.6 },
-  { box: { x: 24.65, z: 63.75, w: 0.08, d: 0.08 }, h: 2.95, color: '#4d463e', flat: true, roughness: 0.52, metalness: 0.4 },
-  { box: { x: 31.35, z: 63.75, w: 0.08, d: 0.08 }, h: 2.95, color: '#4d463e', flat: true, roughness: 0.52, metalness: 0.4 },
+  // Nordale Hotel (north wall z = 64, canopy x = 26..30, z = 62.8..64, door x = 28):
+  // Brass-trimmed entrance canopy fascia, slim jamb columns, and illuminated lobby transom window, clear of brickBlock's baked awning (x 18.96..25.88).
+  { box: { x: 28.0, z: 62.76, w: 4.1, d: 0.08 }, h: 0.22, y: 2.93, color: '#b89448', flat: true, roughness: 0.38, metalness: 0.6 },
+  { box: { x: 26.15, z: 63.75, w: 0.08, d: 0.08 }, h: 2.95, color: '#4d463e', flat: true, roughness: 0.52, metalness: 0.4 },
+  { box: { x: 29.85, z: 63.75, w: 0.08, d: 0.08 }, h: 2.95, color: '#4d463e', flat: true, roughness: 0.52, metalness: 0.4 },
   { box: { x: 28.0, z: 63.94, w: 2.4, d: 0.06 }, h: 0.54, y: 2.28, color: '#e8c484', flat: true, glow: true, roughness: 0.42 },
 
   // Co-op Drugstore (north wall z = 64, display windows x = 41..46.5 & 49.5..55, door x = 48):
@@ -753,9 +763,8 @@ export const facadeTrim: readonly Piece[] = [
   windowBand('S', 48, 45.8, 48.6, 1.0, 1.3, '#cfa168', true),
   windowBand('S', 48, 51.4, 54.2, 1.0, 1.3, '#cfa168', true),
   fasciaSign('S', 48, 46.0, 54.0, 4.05, 0.55, '#523d2d'),
-  // Lacey Street Theater: lit marquee reader-board band, lobby windows, and Art Deco tower vertical trim
-  windowBand('S', 49.8, 61.0, 71.0, 3.12, 0.46, '#e5d6b2', true),
-  windowBand('S', 48, 58.0, 63.5, 1.0, 1.5, '#3b454e'),
+  // Lacey Street Theater: lit marquee reader-board band (clear of brickBlock's baked awning) and Art Deco tower vertical trim
+  windowBand('S', 50.15, 61.0, 71.0, 3.68, 0.46, '#e5d6b2', true),
   fasciaSign('S', 48, 71.5, 72.5, 5.2, 9.8, '#b89f74', 0.11),
   // The Blue Spruce Lounge
   windowBand('S', 48, 90.0, 93.4, 1.0, 1.35, '#bfa06e', true),
@@ -766,15 +775,8 @@ export const facadeTrim: readonly Piece[] = [
   windowBand('N', 64, 8.8, 10.8, 1.0, 1.4, '#e0b87a', true),
   windowBand('N', 64, 13.2, 15.8, 1.0, 1.4, '#e0b87a', true),
   fasciaSign('N', 64, 8.5, 15.8, 3.55, 0.55, '#663f38'),
-  // Nordale Hotel: lobby & upper window rows
-  windowBand('N', 64, 20.0, 26.2, 1.0, 1.5, '#505a62'),
-  windowBand('N', 64, 29.8, 36.0, 1.0, 1.5, '#505a62'),
-  windowBand('N', 64, 20.0, 36.0, 4.6, 1.2, '#48525a'),
-  windowBand('N', 64, 20.0, 36.0, 7.8, 1.2, '#48525a'),
-  // Co-op Drug: display windows, upper band, and painted fascia sign
-  windowBand('N', 64, 41.0, 46.5, 0.9, 1.6, '#64727c'),
-  windowBand('N', 64, 49.5, 55.0, 0.9, 1.6, '#64727c'),
-  windowBand('N', 64, 41.0, 55.0, 4.8, 1.2, '#4c565e'),
+  // Nordale Hotel uses brickBlock.glb's baked ground & upper window bays (no redundant windowBand overlays).
+  // Co-op Drug uses brickBlock.glb's baked window bays; keep its painted fascia sign above the awning line.
   fasciaSign('N', 64, 42.0, 54.0, 3.6, 0.6, '#46525c'),
   // The Land Office
   windowBand('N', 64, 101.8, 105.6, 1.0, 1.4, '#4c565e'),
@@ -794,9 +796,7 @@ export const facadeTrim: readonly Piece[] = [
   windowBand('E', -7, 83, 93, 1.4, 2.2, '#4a545e'),
   windowBand('E', -7, 67, 93, 5.4, 1.8, '#46505a'),
   windowBand('E', -7, 67, 93, 9.2, 1.8, '#46505a'),
-  // Northern Commercial Co.: display windows and painted fascia sign
-  windowBand('N', 16, -48, -34, 1.0, 1.6, '#56626c'),
-  windowBand('N', 16, -28, -14, 1.0, 1.6, '#56626c'),
+  // Northern Commercial Co. uses brickBlock.glb's baked window bays; keep its painted fascia sign.
   fasciaSign('N', 16, -38, -24, 3.6, 0.65, '#4c4640'),
   // Quonset float shed: sliding hangar door track
   fasciaSign('N', 18, 136, 144, 2.4, 0.16, '#484a4c'),
@@ -809,12 +809,12 @@ const facades: readonly Piece[] = [
   { box: box([38.53, 38.59, 34.4, 35.6]), h: DOOR_H, color: color.door, roughness: 0.84 },
   awning(9, 19, 48, 48.95, '#4b5d4e'),
   awning(45.5, 54.5, 48, 48.95, '#6a4f3a'),
-  { box: box([60.5, 71.5, 48, 49.8]), h: 0.72, y: 3.0, color: '#3d4248', flat: true, roughness: 0.68 },
+  { box: box([60.5, 71.5, 48, 50.15]), h: 0.72, y: 3.56, color: '#3d4248', flat: true, roughness: 0.68 },
   awning(89.5, 100.5, 48, 48.95, '#3e5446'),
   awning(8.5, 15.8, 63.05, 64, '#7d4b42'),
-  awning(24.5, 31.5, 62.8, 64, '#4a4642'),
+  awning(26.0, 30.0, 62.8, 64, '#4a4642'),
   { box: box([22.0, 22.8, 63.37, 63.97]), h: 4.1, y: 5.2, color: '#9c7d5c', flat: true, roughness: 0.72 },
-  awning(42, 54, 63.0, 64, '#525e68'),
+  awning(46.4, 55.2, 63.0, 64, '#525e68'),
   awning(102, 112, 63.1, 64, '#585248'),
   awning(131.5, 136.5, 96, 97.3, '#5e4c3c'),
   awning(86.8, 88, 21.5, 26.5, '#52565a'),

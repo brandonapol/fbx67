@@ -263,3 +263,32 @@ test('help tent art pass (#469): ridge poles, eaves framing, medicine table dres
     assert.equal(l.solid, undefined, 'practical light fixtures are non-solid')
   }
 })
+
+// #643: Aisle floor overlays (mud, puddles, duckboards, snowTracked) sit cleanly proud (>= +0.01 m) above the
+// y = 0.02 plank floor top face and never share a coplanar top with each other where they overlap.
+test('helpTent aisle overlays sit at least 0.01 m proud of the y = 0.02 plank floor with no coplanar Z-fighting (#643)', () => {
+  const plankFloor = tent.props.find((p) => p.flat && p.texture === 'textures/wood-floor-albedo.webp' && p.box.w >= 10)!
+  assert.ok(plankFloor, 'plank floor exists')
+  const floorTop = (plankFloor.y ?? 0) + plankFloor.h
+  assert.equal(floorTop, 0.02)
+
+  for (const [name, list] of [
+    ['mud', pieces.mud],
+    ['puddles', pieces.puddles],
+    ['duckboards', pieces.duckboards],
+    ['snowTracked', winterPieces.snowTracked],
+  ] as const) {
+    assert.ok(list.length > 0, `${name} overlays exist`)
+    for (const p of list) {
+      const top = (p.y ?? 0) + p.h
+      assert.ok(top >= floorTop + 0.01 - 1e-9, `${name} overlay top ${top.toFixed(4)} is not >= +0.01 m above floor (${floorTop})`)
+    }
+  }
+
+  // Overlapping mud/puddles and mud/duckboards have distinct top heights so they never Z-fight each other.
+  const mudTop = (pieces.mud[0]!.y ?? 0) + pieces.mud[0]!.h
+  const puddleTop = (pieces.puddles[0]!.y ?? 0) + pieces.puddles[0]!.h
+  const duckTop = (pieces.duckboards[0]!.y ?? 0) + pieces.duckboards[0]!.h
+  assert.ok(Math.abs(puddleTop - mudTop) >= 0.003, 'puddles sit cleanly proud of mud')
+  assert.ok(Math.abs(duckTop - mudTop) >= 0.01, 'duckboards sit cleanly proud of mud')
+})
