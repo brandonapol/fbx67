@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { goal, menu, place } from '../../text-game/src/story.ts'
 import { prologueThreads, prologueTown } from '../../text-game/src/ambient/prologueTown.ts'
 import type { Game } from './prologue.ts'
@@ -9,7 +10,7 @@ import { DT, HALL, talk, toBed, toHall, toRoom, typeOut, walk, walkLeg, writeLet
 import { spaceFor } from './router.ts'
 import { boarding, room, solids } from './levels.ts'
 import { doors, placements, spawnAt, toWorld } from './downtown.ts'
-import { blocked, distance } from './world.ts'
+import { blocked, distance, hits } from './world.ts'
 import { holds } from './soundscape.ts'
 
 const ids = (g: Game): readonly string[] => available(g).map((i) => i.id).sort()
@@ -118,4 +119,54 @@ test('the hall, the stair foot and every spot in both rooms that is not a person
   ;[boarding, room].forEach((s) => {
     ;[s.spawn, ...s.spots.filter((p) => !s.figures.some((f) => f.id === p.id))].forEach((p) => assert.equal(blocked(p, solids(s)), false, `${s.id}: ${p.x},${p.z}`))
   })
+})
+
+test('boarding and room wire existing PBR textures, honor roughness floors, and place practical lights and period furnishings clear of paths', () => {
+  for (const s of [boarding, room]) {
+    const textured = s.props.filter((p) => p.texture !== undefined)
+    assert.ok(textured.length >= 4, `${s.id} should wire PBR wood floor, wainscot, and framed prints/maps`)
+    for (const p of textured) {
+      assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `${s.id} missing texture ${p.texture}`)
+    }
+    for (const p of s.props) {
+      if (p.roughness !== undefined) {
+        assert.ok(p.roughness >= 0.35 && p.roughness <= 1, `${s.id} roughness ${p.roughness} violates 0.35 floor`)
+      }
+      assert.ok([p.box.x, p.box.z, p.box.w, p.box.d, p.h].every(Number.isFinite), `${s.id} prop dimensions are finite`)
+    }
+    const lights = s.props.filter((p) => p.light !== undefined)
+    assert.ok(lights.length >= 2, `${s.id} should carry practical PropLight fixtures`)
+    for (const p of lights) {
+      assert.ok(p.light!.intensity > 0 && p.light!.range >= 3, `${s.id} practical light has valid intensity/range`)
+    }
+  }
+
+  // Boarding house specifics: wood floor, wainscot planks, riverboat/dredge prints, sloped stair handrail, and runner rug.
+  const boardingTex = new Set(boarding.props.map((p) => p.texture).filter(Boolean))
+  assert.ok(boardingTex.has('textures/wood-floor-albedo.webp'))
+  assert.ok(boardingTex.has('textures/plank-siding-albedo.webp'))
+  assert.ok(boardingTex.has('textures/silver-pan-riverboat.webp'))
+  assert.ok(boardingTex.has('textures/silver-pan-dredge.webp'))
+  assert.ok(boarding.props.some((p) => p.pitch !== undefined && p.pitch > 0), 'boarding stair has a sloped handrail')
+  assert.ok(boarding.props.some((p) => p.box.x === 0 && p.box.d >= 8 && p.h >= 0.02), 'boarding hallway runner rug renders (h >= 0.02)')
+
+  // Room specifics: wood floor, wainscot planks, framed Interior plat map, brass desk lamp light, dresser, nightstand, and braided rug.
+  const roomTex = new Set(room.props.map((p) => p.texture).filter(Boolean))
+  assert.ok(roomTex.has('textures/wood-floor-albedo.webp'))
+  assert.ok(roomTex.has('textures/plank-siding-albedo.webp'))
+  assert.ok(roomTex.has('textures/land-office-plat.webp'))
+  assert.ok(room.props.some((p) => p.light !== undefined && p.box.x > 0.8 && p.box.z < -2.0), 'room has brass desk lamp practical light')
+  assert.ok(room.props.some((p) => p.solid && p.box.x < -1.5 && p.box.z < -2.0), 'room has wooden dresser in NW corner')
+  assert.ok(room.props.some((p) => p.solid && p.box.x < -2.0 && p.box.z < -0.7 && p.box.z > -1.5), 'room has nightstand by headboard')
+
+  // Cutscene camera eyes in boarding and room stay clear of solid/occluding props.
+  for (const id of ['p_boarding_landlady', 'p_letter_seal'] as const) {
+    const spec = getCutscene(id)
+    const space = spec.space === 'boarding' ? boarding : room
+    const boxes = solids(space)
+    for (const kf of spec.camera) {
+      const eye = { x: kf.shot.eye[0], z: kf.shot.eye[2] }
+      assert.equal(boxes.some((b) => hits(eye, b, 0.05)), false, `${id} camera eye blocked`)
+    }
+  }
 })
