@@ -45,7 +45,7 @@ import { route } from './router.ts'
 import { lighting } from './lighting.ts'
 import { soundscapes } from './soundscape.ts'
 import type { Game } from './prologue.ts'
-import { available, focus, footY, inWorld, interact, resume, skipActiveCutscene, still, tick } from './prologue.ts'
+import { available, focus, footY, inWorld, interact, resume, shows, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { engineSenders, walk } from './notesRatchet.ts'
 import { ACT4_PATH } from '../smoke/act4Plan.ts'
@@ -460,4 +460,20 @@ test('breakupTown and courthouse wire wet spring concrete sidewalks, practical s
   for (const spot of [TESTIFY_DOORS_SPOT, SILENT_WALK_SPOT]) {
     assert.equal(act4TownSpot(at('a4_testify'), 'courthouse', spot.id, 'a4_testify_clean'), true, `${spot.id} enabled`)
   }
+})
+
+// #648: Jake's crutches are gated on Jake being present and leaned cleanly against the storefront wall.
+test("Jake's crutches only show during a4_jake and lean against the storefront wall with a non-zero tilt (#648)", () => {
+  const crutches = breakupTown.props.filter((p) => p.while === 'jakePresent')
+  assert.equal(crutches.length, 2, 'two crutches gated by jakePresent')
+  for (const c of crutches) {
+    assert.ok(c.box.z <= -4.4, `crutch at z=${c.box.z} leans near storefront wall`)
+    assert.ok(c.rot !== undefined && c.rot.some((deg) => deg !== 0), 'crutch carries non-zero lean tilt')
+  }
+  const newsGame = resume(at('a4_news'), [1])
+  const curlyGame = resume(at('a4_curly'), [1])
+  const jakeGame = resume(at('a4_jake'), [1])
+  assert.equal(shows(newsGame, 'jakePresent'), false, 'crutches hidden during a4_news')
+  assert.equal(shows(curlyGame, 'jakePresent'), false, 'crutches hidden during a4_curly')
+  assert.equal(shows(jakeGame, 'jakePresent'), true, 'crutches shown during a4_jake')
 })

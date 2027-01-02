@@ -173,7 +173,6 @@ test('every highway PBR texture exists on disk, road/shoulder slabs are flat, an
   const textures = new Set(allProps.flatMap((p) => (p.texture ? [p.texture] : [])))
   for (const expected of [
     'textures/flood-concrete-albedo.webp',
-    'textures/courthouse-granite-albedo.webp',
     'textures/log-cabin-timber-albedo.webp',
   ]) {
     assert.ok(textures.has(expected), `missing expected highway texture ${expected}`)
@@ -205,4 +204,35 @@ test('highway pullout includes timber/steel guardrail, snow-dusted spruce/birch 
     assert.equal(lamp.glow, true)
     assert.ok(lamp.light !== undefined && lamp.light.intensity > 0 && lamp.light.range > 0, 'lightbar carries practical PropLight')
   }
+})
+
+// #648: Highway milepost sign offset, gravel turnout texture, and bare winter birch branch silhouettes.
+test('highway milepost face sits proud of its post, gravel pullout uses flood-concrete texture, and birches use slim winter branches (#648)', () => {
+  const [post, face, stripe] = pieces.milePost!
+  assert.ok(post && face && stripe, 'milepost has post, green sign face, and reflective stripe')
+  const postFront = post.box.z + post.box.d / 2
+  const faceBack = face.box.z - face.box.d / 2
+  const faceFront = face.box.z + face.box.d / 2
+  const stripeBack = stripe.box.z - stripe.box.d / 2
+  assert.ok(faceBack > postFront, `milepost sign face back (${faceBack.toFixed(3)}) must clear post front (${postFront.toFixed(3)})`)
+  assert.ok(stripeBack > faceFront, `milepost stripe back (${stripeBack.toFixed(3)}) must clear sign face front (${faceFront.toFixed(3)})`)
+
+  for (const slab of pieces.turnout!) {
+    assert.equal(slab.texture, 'textures/flood-concrete-albedo.webp', 'gravel shoulder/turnout uses flood-concrete texture')
+    assert.equal(slab.flat, true)
+    assert.ok((slab.roughness ?? 0) >= 0.85, `gravel slab roughness ${slab.roughness} >= 0.85`)
+  }
+  assert.equal(
+    highway.props.some((p) => p.texture === 'textures/courthouse-granite-albedo.webp'),
+    false,
+    'highway no longer uses masonry granite texture on gravel shoulders',
+  )
+
+  assert.equal(
+    pieces.spruce!.some((p) => p.shape === 'cone' && p.color === '#6b5e50'),
+    false,
+    'birch trees have no solid brown cone crowns',
+  )
+  const birchBranches = pieces.spruce!.filter((p) => p.shape === 'cylinder' && p.rot !== undefined && p.box.w <= 0.08)
+  assert.ok(birchBranches.length >= 24, `expected slim multi-tier winter birch branches; got ${birchBranches.length}`)
 })

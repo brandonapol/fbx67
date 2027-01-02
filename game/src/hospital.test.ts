@@ -292,3 +292,22 @@ test('helpTent aisle overlays sit at least 0.01 m proud of the y = 0.02 plank fl
   assert.ok(Math.abs(puddleTop - mudTop) >= 0.003, 'puddles sit cleanly proud of mud')
   assert.ok(Math.abs(duckTop - mudTop) >= 0.01, 'duckboards sit cleanly proud of mud')
 })
+
+// #648: Guy-ropes anchor cleanly from the floor to eaves along the tent perimeter, and static drips read as subtle water drops.
+test('helpTent guy-ropes anchor along the tent eaves/walls and drips read as subtle translucent water drops (#648)', () => {
+  const guyRopes = tent.props.filter((p) => p.color === '#9b8b6c' && p.shape === 'cylinder' && p.rot !== undefined)
+  assert.equal(guyRopes.length, 6, 'all 6 guy-ropes present')
+  for (const r of guyRopes) {
+    assert.equal(r.y ?? 0, 0, `guy-rope at (${r.box.x}, ${r.box.z}) anchors to floor (y=0), not midair`)
+    assert.ok((r.y ?? 0) + r.h >= 2.5, `guy-rope reaches eaves height (${(r.y ?? 0) + r.h})`)
+    assert.ok(
+      Math.abs(r.box.x) >= 5.8 || Math.abs(r.box.z) >= 4.3,
+      `guy-rope at (${r.box.x}, ${r.box.z}) hugs the tent perimeter wall/eaves`,
+    )
+  }
+  for (const d of pieces.drips) {
+    assert.ok(d.h <= 0.06 && d.box.w <= 0.02, `drip size (${d.box.w}x${d.h}) reads as a subtle droplet, not a solid bar`)
+    assert.ok(d.opacity !== undefined && d.opacity <= 0.5, `drip opacity (${d.opacity}) is subtly translucent`)
+    assert.equal(d.flat, true, 'drip casts no hard shadow')
+  }
+})

@@ -193,7 +193,7 @@ const birchBark = '#d4d0c6'
 const birchBand = '#3e3a34'
 
 const ASPHALT_TEX = 'textures/flood-concrete-albedo.webp'
-const GRAVEL_TEX = 'textures/courthouse-granite-albedo.webp'
+const GRAVEL_TEX = 'textures/flood-concrete-albedo.webp'
 const TIMBER_TEX = 'textures/log-cabin-timber-albedo.webp'
 
 const tree = (x: number, z: number, h: number): readonly Prop[] => [
@@ -203,12 +203,19 @@ const tree = (x: number, z: number, h: number): readonly Prop[] => [
   { box: { x, z, w: h * 0.24, d: h * 0.24 }, h: h * 0.42, y: 0.65 + h * 0.56, color: snow, shape: 'cone', roughness: 0.86, flat: true },
 ]
 
-// Slender Alaska paper birch trunks along the verge.
+// Slender Alaska paper birch trunks with bare multi-tier winter branches along the verge.
 const birch = (x: number, z: number, h: number): readonly Prop[] => [
-  { box: { x, z, w: 0.16, d: 0.16 }, h, color: birchBark, shape: 'cylinder', roughness: 0.84 },
-  { box: { x, z, w: 0.17, d: 0.17 }, h: 0.12, y: h * 0.35, color: birchBand, shape: 'cylinder', roughness: 0.86, flat: true },
-  { box: { x, z, w: 0.17, d: 0.17 }, h: 0.1, y: h * 0.68, color: birchBand, shape: 'cylinder', roughness: 0.86, flat: true },
-  { box: { x, z, w: h * 0.22, d: h * 0.22 }, h: h * 0.38, y: h * 0.65, color: '#6b5e50', shape: 'cone', roughness: 0.9, flat: true },
+  { box: { x, z, w: 0.16, d: 0.16 }, h: h * 0.88, color: birchBark, shape: 'cylinder', roughness: 0.84 },
+  { box: { x, z, w: 0.09, d: 0.09 }, h: h * 0.24, y: h * 0.78, color: birchBark, shape: 'cylinder', roughness: 0.84, flat: true },
+  { box: { x, z, w: 0.17, d: 0.17 }, h: 0.11, y: h * 0.32, color: birchBand, shape: 'cylinder', roughness: 0.86, flat: true },
+  { box: { x, z, w: 0.17, d: 0.17 }, h: 0.09, y: h * 0.62, color: birchBand, shape: 'cylinder', roughness: 0.86, flat: true },
+  // Slim multi-tier ascending winter limbs (no solid cone crown).
+  { box: { x: x - 0.32, z, w: 0.06, d: 0.06 }, h: h * 0.28, y: h * 0.54, color: '#6b5e50', shape: 'cylinder', roughness: 0.88, rot: [0, 0, 32], flat: true },
+  { box: { x: x + 0.32, z, w: 0.06, d: 0.06 }, h: h * 0.28, y: h * 0.56, color: '#6b5e50', shape: 'cylinder', roughness: 0.88, rot: [0, 0, -34], flat: true },
+  { box: { x, z: z + 0.28, w: 0.055, d: 0.055 }, h: h * 0.24, y: h * 0.68, color: '#5c5044', shape: 'cylinder', roughness: 0.88, rot: [30, 0, 8], flat: true },
+  { box: { x, z: z - 0.28, w: 0.055, d: 0.055 }, h: h * 0.24, y: h * 0.7, color: '#5c5044', shape: 'cylinder', roughness: 0.88, rot: [-30, 0, -8], flat: true },
+  { box: { x: x + 0.18, z: z + 0.12, w: 0.045, d: 0.045 }, h: h * 0.18, y: h * 0.82, color: '#5c5044', shape: 'cylinder', roughness: 0.88, rot: [18, 0, -26], flat: true },
+  { box: { x: x - 0.18, z: z - 0.12, w: 0.045, d: 0.045 }, h: h * 0.18, y: h * 0.84, color: '#5c5044', shape: 'cylinder', roughness: 0.88, rot: [-18, 0, 26], flat: true },
 ]
 
 const W = 40
@@ -286,11 +293,11 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
       { box: { x: -7.3, z: pz, w: 0.08, d: 0.08 }, h: 0.12, y: 6.44, color: '#8e9c9a', shape: 'cylinder', roughness: 0.45, flat: true },
     ]
   }).flat(),
-  // Generic unbranded highway milepost marker at the north end of the turnout.
+  // Generic unbranded highway milepost marker at the north end of the turnout (sign face proud of the post toward northbound traffic).
   milePost: [
     { box: { x: TURNOUT.x + 2.4, z: TURNOUT.z - 6, w: 0.12, d: 0.12 }, h: 1.5, color: '#5a5a52', roughness: 0.68, metalness: 0.2 },
-    { box: { x: TURNOUT.x + 2.4, z: TURNOUT.z - 6, w: 0.36, d: 0.05 }, h: 0.48, y: 1.08, color: '#2f5a3a', roughness: 0.56, flat: true },
-    { box: { x: TURNOUT.x + 2.4, z: TURNOUT.z - 6.03, w: 0.24, d: 0.02 }, h: 0.12, y: 1.26, color: '#d6dad4', roughness: 0.48, flat: true },
+    { box: { x: TURNOUT.x + 2.4, z: TURNOUT.z - 5.91, w: 0.36, d: 0.05 }, h: 0.48, y: 1.08, color: '#2f5a3a', roughness: 0.56, flat: true },
+    { box: { x: TURNOUT.x + 2.4, z: TURNOUT.z - 5.87, w: 0.24, d: 0.02 }, h: 0.12, y: 1.26, color: '#d6dad4', roughness: 0.48, flat: true },
   ],
 }
 

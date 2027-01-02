@@ -157,10 +157,11 @@ export const wardPieces: Readonly<Record<string, readonly Prop[]>> = {
       tile: [1, 1],
       roughness: 0.86,
     },
-    // Cast-iron steam radiator manifold, fin bank, riser pipe, and brass shutoff valve.
+    // Cast-iron steam radiator manifold, fin bank, wall-pier riser pipe, horizontal supply stub, and brass shutoff valve.
     { box: { x, z: -WARD_D / 2 + 0.3, w: 1.2, d: 0.22 }, h: 0.65, color: '#787a74', metalness: 0.48, roughness: 0.52, solid: true },
     { box: { x, z: -WARD_D / 2 + 0.32, w: 1.14, d: 0.18 }, h: 0.06, y: 0.62, color: '#6a6c66', metalness: 0.5, roughness: 0.5 },
-    { box: { x: x - 0.68, z: -WARD_D / 2 + 0.28, w: 0.055, d: 0.055 }, h: 2.8, color: steelDark, shape: 'cylinder', metalness: 0.5, roughness: 0.48 },
+    { box: { x: x - 1.18, z: -WARD_D / 2 + 0.28, w: 0.055, d: 0.055 }, h: 2.8, color: steelDark, shape: 'cylinder', metalness: 0.5, roughness: 0.48 },
+    { box: { x: x - 0.89, z: -WARD_D / 2 + 0.28, w: 0.58, d: 0.045 }, h: 0.045, y: 0.14, color: steelDark, metalness: 0.5, roughness: 0.48 },
     { box: { x: x - 0.64, z: -WARD_D / 2 + 0.3, w: 0.07, d: 0.07 }, h: 0.035, y: 0.16, color: brass, shape: 'cylinder', metalness: 0.65, roughness: 0.4 },
   ]),
   // Ward beds along the north wall: Jake's, Wade's, and a spare.

@@ -203,18 +203,18 @@ const props: readonly Prop[] = [
     shape: 'cylinder',
     roughness: 0.84,
   })),
-  // Taut guy-rope and eaves tension cords overhead at the flap posts and corners.
+  // Taut guy-rope and eaves tension cords anchored from perimeter eaves posts down to the canvas wall base.
   ...[
-    { x: -1.35, z: 4.18, rot: [0, 0, 28] as const },
-    { x: 1.35, z: 4.18, rot: [0, 0, -28] as const },
-    { x: -5.45, z: -3.95, rot: [22, 0, 24] as const },
-    { x: 5.45, z: -3.95, rot: [22, 0, -24] as const },
-    { x: -5.45, z: 3.95, rot: [-22, 0, 24] as const },
-    { x: 5.45, z: 3.95, rot: [-22, 0, -24] as const },
+    { x: -1.58, z: 4.34, rot: [0, 0, 18] as const },
+    { x: 1.58, z: 4.34, rot: [0, 0, -18] as const },
+    { x: -5.84, z: -3.92, rot: [-18, 0, 0] as const },
+    { x: 5.84, z: -3.92, rot: [-18, 0, 0] as const },
+    { x: -5.84, z: 3.92, rot: [18, 0, 0] as const },
+    { x: 5.84, z: 3.92, rot: [18, 0, 0] as const },
   ].map(({ x, z, rot }): Prop => ({
     box: { x, z, w: 0.025, d: 0.025 },
-    h: 0.9,
-    y: 1.98,
+    h: 2.56,
+    y: 0,
     color: ropeColor,
     shape: 'cylinder',
     roughness: 0.88,
@@ -362,8 +362,12 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     on(x, 4.15, 0.42, 0.28, 0, 0.16, '#8a7b5a', undefined, 0.92),
     on(x + 0.2, 4.15, 0.42, 0.28, 0.16, 0.15, '#857656', undefined, 0.92),
   ]),
-  // The ridge seam drips: the drop, the galvanized bucket under it, the puddle round it, and the stain on the canvas above.
-  drips: DRIPS.map(([x, z]) => on(x, z, 0.03, 0.03, 1.6, 0.16, '#a9b4b8', 'cylinder', 0.36)),
+  // The ridge seam drips: subtle translucent falling droplets, the galvanized bucket under them, the puddle round them, and the stain on the canvas above.
+  drips: DRIPS.map(([x, z], i) => ({
+    ...on(x, z, 0.016, 0.016, 1.95 + (i % 3) * 0.22, 0.045, '#b8c4c8', 'cylinder', 0.36),
+    opacity: 0.45,
+    flat: true,
+  })),
   buckets: DRIPS.filter((_, i) => i % 2 === 0).map(([x, z]) => can(x, z, 0.3, 0.32, '#6e7276', 0, 0.46, 0.55)),
   puddles: DRIPS.map(([x, z], i) => flat(x + 0.1, z + 0.1, 0.9 + (i % 2) * 0.4, 0.7, water, 0.36, 0.016)),
   stains: [-4.4, -1.6, 1.2, 4.0].map((x, i) => on(x, -4.36, 1.1 + (i % 2) * 0.5, 0.02, 1.2, 1.3, '#6f6a50', undefined, 0.92)),
