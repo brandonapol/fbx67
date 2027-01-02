@@ -9,7 +9,7 @@ import { available, focus, interact, label, press, shows, skipActiveCutscene, st
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
 import { spaces } from './levels.ts'
-import { BOOTH_SPOT, CURLY_SPOT, DOOR_H, HANGAR_SPAWN, JAKE_HEIGHT, JAKE_SPOT, PAN_SPAWN, STRIP_SPAWN, TIE_SHOT, WATCH_SPOT, loop, rollOut, tail, tieShot } from './bushStrip.ts'
+import { BOOTH_SPOT, CURLY_SPOT, DOOR_H, HANGAR_SPAWN, JAKE_HEIGHT, JAKE_SPOT, PAN_SPAWN, STRIP_SPAWN, TIE_SHOT, WATCH_SPOT, loop, rollOut, steakPieces, tail, tieShot } from './bushStrip.ts'
 import { engineSenders, walk } from './notesRatchet.ts'
 import { lighting } from './lighting.ts'
 import { ACT2_PATH } from '../smoke/act2Plan.ts'
@@ -232,4 +232,50 @@ test('the ratchet counts the strip, the booth and Jake as the senders of every n
   const all = stops.flatMap((s) => s.offers.map((o) => o.key)).filter((k) => k.split(':')[0] in scenes)
   assert.deepEqual([...new Set(at.map((s) => s.key))].sort(), [...new Set(all)].sort())
   at.forEach((s) => assert.deepEqual([s.space, s.spot], scenes[s.key.split(':')[0]], s.key))
+})
+
+const luma = (hex: string): number => {
+  const n = parseInt(hex.slice(1), 16)
+  return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
+}
+
+test('Steakhouse art pass (#624): PBR textures exist on disk and all steakhouse materials respect roughness and Rec.709 luma floors', () => {
+  const steakOwnProps = Object.values(steakPieces).flat()
+  const textured = steakOwnProps.filter((p) => p.texture !== undefined)
+  const paths = new Set(textured.map((p) => p.texture!))
+  for (const expected of [
+    'textures/wood-floor-albedo.webp',
+    'textures/plank-siding-albedo.webp',
+    'textures/silver-pan-riverboat.webp',
+    'textures/silver-pan-dredge.webp',
+  ]) {
+    assert.ok(paths.has(expected), `expected ${expected} wired in steakhouse`)
+  }
+  for (const p of textured) {
+    assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
+  }
+  for (const p of steakOwnProps) {
+    if (p.roughness !== undefined) assert.ok(p.roughness >= 0.35, `roughness floor violated (${p.roughness})`)
+    if (p.rough !== undefined) assert.ok(p.rough >= 0.35, `rough floor violated (${p.rough})`)
+    assert.ok(luma(p.color) >= 16, `Rec.709 luma floor violated (${p.color})`)
+  }
+})
+
+test('Steakhouse art pass (#624): oxblood booths, cream tablecloths, tableware, practical brass lights, wall prints, and coat rack', () => {
+  assert.ok(steakPieces.floor.some((p) => p.flat && p.texture === 'textures/wood-floor-albedo.webp' && p.roughness === 0.78))
+  assert.ok(steakPieces.wainscoting.some((p) => p.texture === 'textures/plank-siding-albedo.webp' && p.roughness === 0.85))
+  assert.ok(steakPieces.booth.some((p) => p.color === '#ebe4d4'), 'crisp cream tablecloths on booths')
+  assert.ok(steakPieces.booth.filter((p) => p.color === '#6b2322').length >= 4, 'oxblood upholstered booth cushions')
+  assert.ok(steakPieces.tableware.some((p) => (p.opacity ?? 1) < 0.5 && p.shape === 'cylinder'), 'translucent glassware on booth tables')
+  assert.ok(steakPieces.wallPrints.some((p) => p.texture === 'textures/silver-pan-riverboat.webp'))
+  assert.ok(steakPieces.wallPrints.some((p) => p.texture === 'textures/silver-pan-dredge.webp'))
+  assert.ok(steakPieces.coatRack.length >= 6 && steakPieces.coatRack.every((p) => !p.solid), 'wooden coat rack near door is non-solid')
+
+  const lights = steakPieces.lamps.filter((p) => p.light !== undefined)
+  assert.ok(lights.length >= 4, `expected at least 4 practical brass lamps/sconces; got ${lights.length}`)
+  for (const l of lights) {
+    assert.equal(l.solid, undefined, 'practical lamps are non-solid')
+    assert.equal(l.glow, true, 'practical lamps have visible emissive glow')
+    assert.ok(l.light!.intensity > 0 && l.light!.range > 0)
+  }
 })

@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { initialState } from '../../text-game/src/state.ts'
 import { place } from '../../text-game/src/story.ts'
 import { sceneIds } from '../../text-game/src/sceneIds.ts'
 import type { SceneId, State } from '../../text-game/src/types.ts'
-import { CAFE_SCENES, COUNTER_SPOT, SPAWN, WADE_STOOL, cafe, counterSpot, props, visiting } from './dottiesCafe.ts'
+import { CAFE_SCENES, COUNTER_SPOT, SPAWN, WADE_STOOL, cafe, counterSpot, pieces, props, visiting } from './dottiesCafe.ts'
 import { angleTo, distance, hits, sub, vec } from './world.ts'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu } from '../../text-game/src/story.ts'
@@ -144,4 +145,45 @@ test('the ratchet counts the counter as the sender of every a2_heat_gossip note'
   assert.ok(all.size > 0)
   assert.deepEqual([...new Set(at.map((s) => s.key))].sort(), [...all].sort())
   at.forEach((s) => assert.deepEqual([s.space, s.spot], ['cafe', COUNTER_SPOT.id]))
+})
+
+const luma = (hex: string): number => {
+  const n = parseInt(hex.slice(1), 16)
+  return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
+}
+
+test('Dottie\'s Cafe art pass (#624): PBR textures exist on disk and all materials respect roughness and Rec.709 luma floors', () => {
+  const textured = props.filter((p) => p.texture !== undefined)
+  const paths = new Set(textured.map((p) => p.texture!))
+  assert.ok(paths.has('textures/flooded-linoleum-albedo.webp'), 'linoleum floor albedo is wired')
+  assert.ok(paths.has('textures/plank-siding-albedo.webp'), 'wainscot plank-siding albedo is wired')
+  for (const p of textured) {
+    assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
+  }
+  for (const p of props) {
+    if (p.roughness !== undefined) assert.ok(p.roughness >= 0.35, `roughness floor violated (${p.roughness})`)
+    if (p.rough !== undefined) assert.ok(p.rough >= 0.35, `rough floor violated (${p.rough})`)
+    assert.ok(luma(p.color) >= 16, `Rec.709 luma floor violated (${p.color})`)
+  }
+})
+
+test('Dottie\'s Cafe art pass (#624): diner dressing, chrome trim, practical pendant lights, and clear aisle', () => {
+  assert.ok(pieces.floor.some((p) => p.flat && p.texture === 'textures/flooded-linoleum-albedo.webp' && p.roughness === 0.72))
+  assert.ok(pieces.wainscoting.some((p) => p.texture === 'textures/plank-siding-albedo.webp' && p.roughness === 0.84))
+  assert.ok(pieces.counter.some((p) => (p.metalness ?? 0) >= 0.5 && p.roughness === 0.36), 'Formica counter has metallic chrome edge trim')
+  assert.ok(pieces.stools.length >= 30, 'swivel stools have chrome bases, pedestals, footrings, bezels, and vinyl cushions')
+  assert.ok(pieces.pieCase.some((p) => (p.opacity ?? 1) < 0.5 && p.shape === 'cylinder'), 'glass pie dome on cake stand')
+  assert.ok(pieces.burner.filter((p) => (p.metalness ?? 0) >= 0.5 && p.shape === 'cylinder').length >= 3, 'stainless coffee pots and chrome urn')
+  assert.ok(pieces.cup.filter((p) => p.shape === 'cylinder').length >= 6, 'Wade\'s cup plus stoneware mug stack')
+  assert.ok(pieces.menuBoard.length >= 8, 'chalkboard wall menu with abstract chalk lines')
+  assert.ok(pieces.booths.filter((p) => (p.metalness ?? 0) >= 0.5).length >= 6, 'booth chrome trim, napkin dispensers, and shaker caps')
+  assert.ok(pieces.windows.some((p) => p.glow && (p.roughness ?? 0) >= 0.35), 'frosted front windows')
+
+  const lights = props.filter((p) => p.light !== undefined)
+  assert.ok(lights.length >= 5, `expected at least 5 warm pendant lamps; got ${lights.length}`)
+  for (const l of lights) {
+    assert.equal(l.solid, undefined, 'pendant lamps are non-solid')
+    assert.equal(l.glow, true, 'pendant lamps carry emissive bulbs')
+    assert.ok(l.light!.intensity > 0 && l.light!.range > 0)
+  }
 })
