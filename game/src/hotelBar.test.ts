@@ -18,6 +18,7 @@ import {
   SONGS,
   SONG_TIME,
   SPAWN,
+  TOLLIVER_AT,
   arrival,
   barSpot,
   begin,
@@ -44,7 +45,7 @@ import type { Game } from './prologue.ts'
 import { available, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route, spaceFor } from './router.ts'
-import { solids, spaces } from './levels.ts'
+import { solids, seatAt, spaces } from './levels.ts'
 import { TABLE_SPOT } from './kitchen.ts'
 import { SET, engineSenders, walk as ratchetWalk } from './notesRatchet.ts'
 import { cueOf } from './soundscape.ts'
@@ -404,5 +405,21 @@ test('hotelBar includes mahogany bar, brass footrail, backbar mirror/bottles, an
   assert.equal(blocked(SPAWN, roomSolids), false, 'SPAWN remains clear')
   for (const s of seats) {
     assert.equal(blocked(s.at, roomSolids), false, `playable seat ${s.id} remains clear`)
+  }
+})
+
+// #644: Booth seating height and whiskey glass placement on Tolliver's table.
+test('Tolliver and Quiet Man seat cleanly on the booth benches and both whiskey glasses rest on the booth table (#644)', () => {
+  const tolliverSeat = seatAt(hotelBar, TOLLIVER_AT)
+  const quietSeat = seatAt(hotelBar, QUIET_AT)
+  assert.ok(tolliverSeat !== undefined && tolliverSeat >= 0.45 && tolliverSeat < 0.75, `Tolliver seatAt=${tolliverSeat}`)
+  assert.ok(quietSeat !== undefined && quietSeat >= 0.45 && quietSeat < 0.75, `Quiet Man seatAt=${quietSeat}`)
+
+  const glasses = hotelBar.props.filter((p) => p.shape === 'cylinder' && p.color === '#c8b88a')
+  assert.equal(glasses.length, 2, 'two whiskey glasses on Tolliver booth table')
+  for (const g of glasses) {
+    assert.ok(Math.abs(g.box.x - 5.5) <= 0.45, `glass x=${g.box.x} must sit on booth tabletop (5.5 ± 0.45)`)
+    assert.ok(Math.abs(g.box.z - 3.9) <= 0.6, `glass z=${g.box.z} must sit on booth tabletop (3.9 ± 0.6), not outside south wall`)
+    assert.ok(Math.abs(g.box.z) < hotelBar.size.d / 2, `glass z=${g.box.z} must stay inside room`)
   }
 })

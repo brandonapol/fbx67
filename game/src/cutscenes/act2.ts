@@ -14,6 +14,7 @@ import { DESK_AT as RECORDS_DESK_AT, DESK_FACING as RECORDS_DESK_FACING } from '
 import { DOTTIE_AT, WADE_STOOL as CAFE_STOOL } from '../dottiesCafe.ts'
 import { OFFICER, OFFICER_AT } from '../officerStop.ts'
 import { TURNOUT, WINDOW_AT } from '../roadsideStop.ts'
+import { SUPERVISOR_AT } from '../actTransitions.ts'
 
 // Staged Act 2 cutscenes (#589), replacing modal #panel decision boxes across eielson, kitchen, hotelBar, hall,
 // strip, steak, records, hangar, street, highway, cafe, and letGo while keeping text-game/src/scenes/act2.ts as
@@ -41,7 +42,6 @@ const CAFE_STAND = vec(-0.2, 0.8)
 const STREET_STAND = vec(OFFICER_AT.x - 1.4, OFFICER_AT.z + 0.3)
 const HIGHWAY_SEAT = vec(TURNOUT.x - 0.4, TURNOUT.z - 0.5)
 const LET_GO_STAND = vec(0.5, 2.0)
-const SUPERVISOR_AT = vec(-2.5, 3.85)
 
 // 1. The Major's office (a2_major): Dekker waves Wade to a chair and hints at what he reads.
 export const a2MajorOffice: CutsceneSpec = {
@@ -157,8 +157,8 @@ export const a2PhotosDrawers: CutsceneSpec = {
   duration: 6.0,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [165.6, EIELSON_FLOOR + 1.65, 55.2], at: [168.0, EIELSON_FLOOR + 1.3, 57.5] }, fov: 36 },
-    { at: 3.0, shot: { eye: [169.4, EIELSON_FLOOR + 1.6, 54.8], at: [168.0, EIELSON_FLOOR + 1.25, 57.5] }, fov: 35, ease: 'smooth' },
+    { at: 0, shot: { eye: [163.4, EIELSON_FLOOR + 1.72, 53.8], at: [168.2, EIELSON_FLOOR + 1.22, 57.4] }, fov: 40 },
+    { at: 3.0, shot: { eye: [171.2, EIELSON_FLOOR + 1.68, 53.6], at: [167.8, EIELSON_FLOOR + 1.2, 57.4] }, fov: 38, ease: 'smooth' },
   ],
   actors: [
     { at: 0, actor: 'player', pos: DRAWERS_STAND, y: EIELSON_FLOOR, facing: angleTo(DRAWERS_STAND, vec(168.0, 57.5)), clip: 'idle', lookAt: [168.0, EIELSON_FLOOR + 1.2, 57.5] },
@@ -228,8 +228,8 @@ export const a2HotelHeard: CutsceneSpec = {
   duration: 7.6,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [1.6, 1.55, 3.4], at: [TOLLIVER_AT.x, 1.25, TOLLIVER_AT.z] }, fov: 36 },
-    { at: 3.8, shot: { eye: [2.1, 1.5, 3.8], at: [QUIET_AT.x, 1.28, QUIET_AT.z] }, fov: 34, ease: 'smooth' },
+    { at: 0, shot: { eye: [2.4, 1.62, 2.45], at: [TOLLIVER_AT.x, 1.25, TOLLIVER_AT.z] }, fov: 36 },
+    { at: 3.8, shot: { eye: [2.3, 1.54, 3.6], at: [QUIET_AT.x, 1.28, QUIET_AT.z] }, fov: 34, ease: 'smooth' },
   ],
   actors: [
     { at: 0, actor: 'player', pos: BOOTH_STOOL, facing: Math.PI / 2, activity: 'sit', lookAt: 'tolliver' },
@@ -268,8 +268,8 @@ export const a2HotelPieces: CutsceneSpec = {
   duration: 6.4,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [-3.8, 1.65, -3.1], at: [TOLLIVER_AT.x, 1.25, TOLLIVER_AT.z] }, fov: 36 },
-    { at: 3.2, shot: { eye: [-1.4, 1.6, -1.8], at: [QUIET_AT.x, 1.28, QUIET_AT.z] }, fov: 35, ease: 'smooth' },
+    { at: 0, shot: { eye: [-1.6, 1.68, 1.6], at: [TOLLIVER_AT.x, 1.25, TOLLIVER_AT.z] }, fov: 36 },
+    { at: 3.2, shot: { eye: [-0.2, 1.62, 2.2], at: [QUIET_AT.x, 1.28, QUIET_AT.z] }, fov: 35, ease: 'smooth' },
   ],
   actors: [
     { at: 0, actor: 'player', pos: DOOR_STOOL, facing: Math.PI / 2, activity: 'sit', lookAt: 'tolliver' },
@@ -653,7 +653,7 @@ export const a2LetGoDesk: CutsceneSpec = {
   duration: 7.4,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [-0.8, 1.55, 2.4], at: [SUPERVISOR_AT.x, 1.45, SUPERVISOR_AT.z] }, fov: 35 },
+    { at: 0, shot: { eye: [0.3, 1.62, 1.35], at: [SUPERVISOR_AT.x, 1.38, SUPERVISOR_AT.z] }, fov: 40 },
     { at: 3.6, shot: { eye: [1.6, 1.58, 1.4], at: [-0.2, 1.1, 2.0] }, fov: 35, ease: 'cut' },
   ],
   actors: [

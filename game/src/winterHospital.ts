@@ -32,6 +32,8 @@ export const HOSPITAL_SPAWN = vec(0, 2.2)
 export const ELI_WARD_AT = vec(1.8, -1.2)
 export const JOAN_WARD_AT = vec(-3.1, 1.8)
 export const JAKE_BED_AT = vec(-2.6, -3.1)
+// Seated on the east edge of his mattress facing east into the open aisle so his shins and boots clear the solid bed.
+export const JAKE_SEAT_AT = vec(JAKE_BED_AT.x + 0.42, JAKE_BED_AT.z + 0.1)
 
 export const ELI_WARD_SPOT: Interactable = {
   id: 'eli',
@@ -257,8 +259,8 @@ const wardFigures: readonly Figure[] = [
   {
     id: 'jake',
     cast: 'jake',
-    at: JAKE_BED_AT,
-    facing: 0,
+    at: JAKE_SEAT_AT,
+    facing: Math.PI / 2,
     height: 2.0,
     activity: 'sit',
     when: (s) => handFor(s) !== 'joan',

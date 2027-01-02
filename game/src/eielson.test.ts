@@ -173,3 +173,16 @@ test('Major Dekker at his desk wears the rigged dekker cast model with no gray-b
   assert.equal(major.cast, 'dekker')
   assert.deepEqual([major.coat, major.skin, major.hair], [undefined, undefined, undefined])
 })
+
+// #644: Photo lab records room steel drawer bank carries recessed seams, dividers, brass pulls, and label holders.
+test('photo lab records drawer bank includes recessed seams, bay dividers, brass pulls, and label holders (#644)', () => {
+  const faceProps = eielson.props.filter((p) => !p.solid && p.box.z >= 57.4 && p.box.z <= 57.5 && p.box.x >= 164 && p.box.x <= 186)
+  const seams = faceProps.filter((p) => p.box.w > 15 && p.h < 0.05)
+  const dividers = faceProps.filter((p) => p.box.w < 0.08 && p.h >= 2.0)
+  const pulls = faceProps.filter((p) => p.color === '#b89b52' && (p.metalness ?? 0) >= 0.5)
+  const labels = faceProps.filter((p) => p.color === '#ddd5be')
+  assert.ok(seams.length >= 5, `expected >= 5 horizontal drawer seams, got ${seams.length}`)
+  assert.ok(dividers.length >= 6, `expected >= 6 vertical bay dividers, got ${dividers.length}`)
+  assert.ok(pulls.length >= 20, `expected >= 20 brass drawer pulls, got ${pulls.length}`)
+  assert.ok(labels.length >= 20, `expected >= 20 index label holders, got ${labels.length}`)
+})

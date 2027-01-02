@@ -536,9 +536,14 @@ const props: readonly Prop[] = [
     solid: true,
     occludes: true,
   },
-  { box: BOOTH, h: 0.75, color: mahogany, roughness: 0.68, solid: true },
+  { box: BOOTH, h: 0.46, color: mahogany, roughness: 0.68, solid: true },
+  // Cushioned booth benches under the quiet man and Tolliver (top = 0.50 < TABLE_TOP so seatAt() grounds both cleanly).
+  on(4.65, 3.9, 0.52, 1.9, 0.46, 0.04, '#5a3b2e', false, 0.78),
+  on(6.45, 3.9, 0.52, 1.9, 0.46, 0.04, '#5a3b2e', false, 0.78),
+  // Booth table pedestal, tabletop, and two whiskey glasses resting on the table between the two men.
+  on(5.5, 3.9, 0.22, 0.7, 0.46, 0.29, mahogany, false, 0.66),
   on(5.5, 3.9, 0.9, 1.2, 0.75, 0.025, mahoganyTop, false, 0.46),
-  ...[5.3, 5.7].map((z) => ({ ...on(5.5, z - 0.15, 0.09, 0.09, 0.775, 0.13, '#c8b88a', false, 0.38), shape: 'cylinder' as const })),
+  ...[[5.25, 3.78], [5.75, 4.02]].map(([x, z]) => ({ ...on(x!, z!, 0.09, 0.09, 0.775, 0.13, '#c8b88a', false, 0.38), shape: 'cylinder' as const })),
   // Practical brass pendants over the booth and the bar.
   ...barPendant(5.5, 3.9, 1.05, 5.2),
   ...barPendant(-5.2, -1.5, 1.05, 5.4),

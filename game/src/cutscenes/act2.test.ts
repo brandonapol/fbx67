@@ -17,6 +17,8 @@ import {
   a2HeatBarnette,
   a2HeatQuiet,
   a2HotelAsk,
+  a2HotelHeard,
+  a2HotelPieces,
   a2JakeHangar,
   a2LetGoDesk,
   a2MajorOffice,
@@ -27,16 +29,18 @@ import {
   a2OfficerHanging,
   a2PhotosAsk,
   a2PhotosCounter,
+  a2PhotosDrawers,
   a2RecordsDesk,
   a2SteakPan,
 } from './act2.ts'
 import { available, interact, skipActiveCutscene, still, tick } from '../prologue.ts'
 import { startFrom } from '../start.ts'
 import { spaces } from '../levels.ts'
-import { ALCOVE_X } from '../hotelBar.ts'
+import { ALCOVE_X, QUIET_AT, TOLLIVER_AT } from '../hotelBar.ts'
+import { SUPERVISOR_AT } from '../actTransitions.ts'
 import { ACT2_PATH } from '../../smoke/act2Plan.ts'
 import { starts } from '../../smoke/starts.ts'
-import { angleTo, vec } from '../world.ts'
+import { angleTo, lineOfSight, vec } from '../world.ts'
 
 const VALID_CLIPS = new Set<string>(clipIds)
 const CEILING_MAX = 2.7
@@ -149,6 +153,43 @@ describe('Act 2 CutsceneSpecs — structural invariants', () => {
     // Lucy stands at (-1.3, 4.8) facing north (-z); camera must be north of her and aimed at her, not Ashby (2.7, 3.4).
     assert.ok(lucyShot.eye[2] < 4.8, `Shot 3 camera z=${lucyShot.eye[2]} behind Lucy`)
     assert.ok(Math.hypot(lucyShot.at[0] - -1.3, lucyShot.at[2] - 4.8) < 0.5, 'Shot 3 must aim at Lucy, not Ashby')
+  })
+
+  // #644: hotelBar, eielson records drawers, and letGo supervisor camera framing regressions.
+  test('a2_hotel_pieces_cut and a2_hotel_heard_cut keep Tolliver clear of PARTITION and quietMan (#644)', () => {
+    const occluders = spaces.hotelBar.props.filter((p) => p.occludes).map((p) => p.box)
+    for (const t of storyboardTimestamps(a2HotelPieces)) {
+      const { shot } = evaluateCutscene(a2HotelPieces, t)
+      const eye = vec(shot.eye[0], shot.eye[2])
+      assert.equal(lineOfSight(eye, TOLLIVER_AT, occluders), true, `a2_hotel_pieces_cut @ t=${t} occluded by PARTITION`)
+    }
+    const heardShot0 = evaluateCutscene(a2HotelHeard, 0.5).shot
+    const eye0 = vec(heardShot0.eye[0], heardShot0.eye[2])
+    assert.equal(lineOfSight(eye0, TOLLIVER_AT, occluders), true, 'a2_hotel_heard_cut shot 0 clear of PARTITION')
+    // Lateral distance from QUIET_AT to the sightline ray eye0 -> TOLLIVER_AT must clear quietMan's head (>= 0.4 m).
+    const dx = TOLLIVER_AT.x - eye0.x
+    const dz = TOLLIVER_AT.z - eye0.z
+    const perp = Math.abs((QUIET_AT.x - eye0.x) * dz - (QUIET_AT.z - eye0.z) * dx) / Math.hypot(dx, dz)
+    assert.ok(perp >= 0.4, `a2_hotel_heard_cut shot 0 ray passes ${perp.toFixed(2)}m from quietMan (too close)`)
+  })
+
+  test('a2_photos_drawers frames the records room aisle and drawer bank with depth (#644)', () => {
+    for (const t of [0, 3.0]) {
+      const frame = evaluateCutscene(a2PhotosDrawers, t)
+      const dist = Math.hypot(frame.shot.at[0] - frame.shot.eye[0], frame.shot.at[2] - frame.shot.eye[2])
+      assert.ok(dist >= 4.5, `a2_photos_drawers @ t=${t} too close to drawer face (${dist.toFixed(2)}m)`)
+      assert.ok(frame.fov >= 38, `a2_photos_drawers @ t=${t} fov ${frame.fov} too tight`)
+    }
+  })
+
+  test('a2_let_go_desk keeps supervisor clear of the chair backrest with full headroom (#644)', () => {
+    // Clerk's chair sits at (-2.5, 3.5), backrest at z = 3.69, x in [-2.71, -2.29].
+    assert.ok(Math.abs(SUPERVISOR_AT.x - -2.5) >= 0.5, 'supervisor stands clear of the clerk chair backrest')
+    const frame = evaluateCutscene(a2LetGoDesk, 0.5)
+    const dist = Math.hypot(SUPERVISOR_AT.x - frame.shot.eye[0], SUPERVISOR_AT.z - frame.shot.eye[2])
+    const halfH = dist * Math.tan(((frame.fov / 2) * Math.PI) / 180)
+    const topY = frame.shot.at[1] + halfH
+    assert.ok(topY >= 1.74 + 0.4, `supervisor headroom insufficient: topY=${topY.toFixed(2)}m`)
   })
 })
 
