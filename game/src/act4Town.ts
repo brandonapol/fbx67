@@ -63,8 +63,10 @@ export const sheen = {
   dampPlank: { color: '#54442f', rough: 0.45 },
   wetGranite: { color: '#5f5d59', rough: 0.45 },
   glass: { color: '#39434a', rough: 0.35 },
+  tumbler: { color: '#9ab0ba', rough: 0.36 },
   brass: { color: '#9a7b45', rough: 0.35 },
   china: { color: '#d5d0c4', rough: 0.4 },
+  stoneware: { color: '#c2b6a2', rough: 0.52 },
   coffee: { color: '#2e1f16', rough: 0.4 },
   silver: { color: '#8d8f8e', rough: 0.4 },
   oakVarnish: { color: '#4a3020', rough: 0.55 },
@@ -75,6 +77,7 @@ export const matte = {
   mudbank: { color: '#625647', rough: 0.95 },
   oldSnow: { color: '#a19f99', rough: 0.8 },
   snow: { color: '#bcbcba', rough: 0.8 },
+  concreteWet: { color: '#8c8982', rough: 0.72 },
   plank: { color: '#6b5a45', rough: 0.8 },
   plankWorn: { color: '#776650', rough: 0.85 },
   clapboard: { color: '#6f695c', rough: 0.85 },
@@ -90,10 +93,16 @@ export const matte = {
   graniteDark: { color: '#6c6a65', rough: 0.85 },
   graniteBlock: { color: '#c4bfb4', rough: 0.82 },
   iron: { color: '#2f3132', rough: 0.65 },
+  woodFloor: { color: '#8c6e4e', rough: 0.78 },
   wainscot: { color: '#4b3525', rough: 0.7 },
+  wainscotPlank: { color: '#6e5038', rough: 0.84 },
   wainscotRail: { color: '#5a4130', rough: 0.65 },
+  oakRail: { color: '#5c3f29', rough: 0.68 },
+  credenza: { color: '#4e3524', rough: 0.72 },
+  tablecloth: { color: '#ddd6c6', rough: 0.88 },
   linen: { color: '#cfc8b8', rough: 0.9 },
   napkin: { color: '#b9b2a4', rough: 0.9 },
+  printMat: { color: '#d8d2c4', rough: 0.72 },
   curtain: { color: '#6f4a40', rough: 0.95 },
   plaster: { color: '#8b8171', rough: 0.95 },
   shade: { color: '#3f4a3e', rough: 0.7 },
@@ -101,12 +110,21 @@ export const matte = {
   skylightFaint: { color: '#6a5746', rough: 0.85 },
 } as const satisfies Readonly<Record<string, Finish>>
 
+const WOOD_FLOOR_TEX = 'textures/wood-floor-albedo.webp'
+const PLANK_SIDING_TEX = 'textures/plank-siding-albedo.webp'
+const CONCRETE_TEX = 'textures/flood-concrete-albedo.webp'
+const RIVERBOAT_TEX = 'textures/silver-pan-riverboat.webp'
+const DREDGE_TEX = 'textures/silver-pan-dredge.webp'
+
 // A dressing piece: never solid, so it changes nothing about where Wade can walk. `trim` is one too thin to need a shadow.
 const piece = (m: Finish, x: number, z: number, w: number, d: number, y: number, h: number, shape?: 'cylinder' | 'cone'): Prop => ({
   ...on(x, z, w, d, y, h, m.color, shape),
   rough: m.rough,
+  roughness: m.rough,
 })
 const trim = (...a: Parameters<typeof piece>): Prop => ({ ...piece(...a), flat: true })
+const textured = (p: Prop, texture: string, tile: readonly [number, number]): Prop => ({ ...p, texture, tile })
+const metal = (p: Prop, metalness = 0.65): Prop => ({ ...p, metalness })
 
 // Count of evenly spaced centers across a span.
 const spread = (n: number, from: number, to: number): readonly number[] => Array.from({ length: n }, (_, i) => from + ((to - from) * (i + 0.5)) / n)
@@ -187,6 +205,25 @@ const door = (x: number, m: Finish): readonly Prop[] => [
   trim(matte.trim, x, FRONT + 0.05, 1.24, 0.1, 2.34, 0.14),
 ]
 
+const woodenBench = (x: number, z: number, w: number, baseY: number, backDir: 1 | -1 = -1): readonly Prop[] => [
+  // Cast-iron end legs, weathered plank seat, and slat backrest tucked flush against a wall or curb.
+  ...[-1, 1].map((s) => metal(piece(matte.iron, x + s * (w / 2 - 0.12), z, 0.06, 0.28, baseY, 0.3), 0.5)),
+  textured(piece(matte.plank, x, z, w, 0.32, baseY + 0.3, 0.05), WOOD_FLOOR_TEX, [2, 1]),
+  textured(piece(matte.plankWorn, x, z + backDir * 0.13, w, 0.05, baseY + 0.42, 0.28), PLANK_SIDING_TEX, [2, 1]),
+]
+
+const streetlampGlobe = (x: number, z: number, headY: number): readonly Prop[] => [
+  metal(piece(matte.iron, x, z, 0.3, 0.3, 0, 0.32, 'cylinder'), 0.5),
+  metal(piece(matte.iron, x + 0.16, z, 0.36, 0.06, headY - 0.06, 0.06), 0.5),
+  {
+    ...on(x + 0.32, z, 0.36, 0.36, headY - 0.24, 0.28, '#ffd9a0', 'cylinder'),
+    glow: true,
+    roughness: 0.45,
+    light: { color: '#ffd9a0', intensity: 1.1, range: 7.5, offsetY: -0.05 },
+  },
+  metal(piece(matte.iron, x + 0.32, z, 0.32, 0.32, headY + 0.04, 0.08, 'cone'), 0.5),
+]
+
 export const townDressing: readonly Prop[] = [
   // The café, west: clapboard laps, a wide shop window under a striped awning, a painted board above.
   ...spread(15, 0.2, 4.2).map((y) => trim(matte.clapboard, -7.2, FRONT + 0.015, 7.6, 0.03, y, 0.2)),
@@ -211,9 +248,14 @@ export const townDressing: readonly Prop[] = [
   ...door(7.9, matte.darkTrim),
   piece(matte.granite, 7.4, FRONT + 0.06, 7.2, 0.12, 2.75, 0.22),
   ...cornice(7.4, 7.2, 5.0, matte.granite),
-  piece(matte.iron, VISITING_COUNTER_AT.x, VISITING_COUNTER_AT.z - 0.22, 1.36, 0.07, 2.18, 0.06),
-  // Boardwalk planks over the deck, its dark showing in the gaps; every third one still soaked.
-  ...spread(40, -10, 10).map((x, i) => trim(i % 3 === 0 ? sheen.dampPlank : i % 3 === 1 ? matte.plank : matte.plankWorn, x, -3.4, 0.46, 2.38, 0.13, 0.02)),
+  metal(piece(matte.iron, VISITING_COUNTER_AT.x, VISITING_COUNTER_AT.z - 0.22, 1.36, 0.07, 2.18, 0.06), 0.5),
+  // Damp plank sheen patches over the PBR wood-plank boardwalk deck, plus two storefront wooden benches.
+  ...[-8.2, -5.0, -1.8, 1.4, 4.6, 7.8].map((x) => trim(sheen.dampPlank, x, -3.4, 0.9, 2.2, 0.13, 0.02)),
+  ...woodenBench(-8.2, -4.52, 1.5, WALK_TOP, -1),
+  ...woodenBench(-1.9, -4.52, 1.3, WALK_TOP, -1),
+  // Wet spring concrete sidewalk aprons along both curbs.
+  textured(trim(matte.concreteWet, 0, -1.75, 20, 0.9, 0, 0.028), CONCRETE_TEX, [6, 1]),
+  textured(trim(matte.concreteWet, 0, 7.1, 20, 1.0, 0, 0.028), CONCRETE_TEX, [6, 1]),
   // Wheel ruts the length of the street, half thawed.
   ...[0.2, 1.7, 3.9, 5.4].flatMap((z, i) => [
     trim(sheen.wetMud, i % 2 === 0 ? -1.5 : 1.2, z, 18, 0.34, 0, 0.022),
@@ -232,33 +274,39 @@ export const townDressing: readonly Prop[] = [
     heap([matte.mudbank, matte.oldSnow, matte.mudbank, matte.snow], x, 8.2, w, 1.15, 0.5, h),
   ),
   ...[-10.3, 10.3].flatMap((x) => heap([matte.mudbank, matte.mudbank, matte.oldSnow], x, 4.6, 1.3, 4.6, 0, 0.33)),
+  // Warm streetlamp globe, bracket, and cap.
+  ...streetlampGlobe(TOWN_LAMP.x, TOWN_LAMP.z, TOWN_LAMP_HEAD),
 ]
 
 const townProps: readonly Prop[] = [
   // Storefronts along the north edge of the boardwalk: the café/porch west, porch center, jail annex east.
-  wall(-7.2, -6.2, 7.6, 3.0, siding, 4.8),
+  { ...wall(-7.2, -6.2, 7.6, 3.0, siding, 4.8), roughness: 0.84, texture: PLANK_SIDING_TEX, tile: [4, 2] },
   wall(0.2, -6.2, 7.2, 3.0, timber, 4.5),
   wall(7.4, -6.2, 7.2, 3.0, brick, 5.0),
   // Wooden boardwalk along the frontage (deck, not solid).
-  { box: { x: 0, z: -3.4, w: 20, d: 2.4 }, h: WALK_TOP, color: '#3d3226', deck: true },
+  { box: { x: 0, z: -3.4, w: 20, d: 2.4 }, h: WALK_TOP, color: '#6b5a45', roughness: 0.78, texture: WOOD_FLOOR_TEX, tile: [10, 2], deck: true },
   // Slush bank along the south curb.
-  { box: { x: 0, z: 8.2, w: TOWN_W, d: 1.2 }, h: 0.5, color: slush, solid: true },
+  { box: { x: 0, z: 8.2, w: TOWN_W, d: 1.2 }, h: 0.5, color: slush, roughness: 0.85, solid: true },
   // Radio and reel-to-reel table on the west boardwalk (news beat).
-  { box: { x: NEWS_TABLE_AT.x, z: NEWS_TABLE_AT.z, w: 1.2, d: 0.7 }, h: 0.78, color: '#5a3f2a', solid: true },
+  { box: { x: NEWS_TABLE_AT.x, z: NEWS_TABLE_AT.z, w: 1.2, d: 0.7 }, h: 0.78, color: '#5a3f2a', roughness: 0.78, solid: true },
   on(NEWS_TABLE_AT.x - 0.28, NEWS_TABLE_AT.z, 0.36, 0.22, 0.78, 0.24, '#4a3524'),
-  { ...on(NEWS_TABLE_AT.x - 0.28, NEWS_TABLE_AT.z + 0.12, 0.18, 0.03, 0.86, 0.07, '#ffc27a'), glow: true },
+  {
+    ...on(NEWS_TABLE_AT.x - 0.28, NEWS_TABLE_AT.z + 0.12, 0.18, 0.03, 0.86, 0.07, '#ffc27a'),
+    glow: true,
+    roughness: 0.45,
+    light: { color: '#ffc27a', intensity: 0.35, range: 2.0, offsetY: 0.04 },
+  },
   on(NEWS_TABLE_AT.x + 0.26, NEWS_TABLE_AT.z, 0.44, 0.32, 0.78, 0.14, '#3a3a38'),
   on(NEWS_TABLE_AT.x + 0.16, NEWS_TABLE_AT.z, 0.16, 0.16, 0.92, 0.03, '#8a8a86', 'cylinder'),
   on(NEWS_TABLE_AT.x + 0.36, NEWS_TABLE_AT.z, 0.16, 0.16, 0.92, 0.03, '#8a8a86', 'cylinder'),
   // Visiting counter and barred window on the east boardwalk (visiting hours beat).
-  { box: { x: VISITING_COUNTER_AT.x, z: VISITING_COUNTER_AT.z, w: 1.8, d: 0.6 }, h: 0.85, color: '#4d4640', solid: true },
-  ...[-0.6, -0.2, 0.2, 0.6].map((dx): Prop => on(VISITING_COUNTER_AT.x + dx, VISITING_COUNTER_AT.z - 0.22, 0.05, 0.05, 0.85, 1.35, '#2c2c2c', 'cylinder')),
+  { box: { x: VISITING_COUNTER_AT.x, z: VISITING_COUNTER_AT.z, w: 1.8, d: 0.6 }, h: 0.85, color: '#4d4640', roughness: 0.82, solid: true },
+  ...[-0.6, -0.2, 0.2, 0.6].map((dx): Prop => ({ ...on(VISITING_COUNTER_AT.x + dx, VISITING_COUNTER_AT.z - 0.22, 0.05, 0.05, 0.85, 1.35, '#2c2c2c', 'cylinder'), roughness: 0.55, metalness: 0.5 })),
   // Jake's crutches leaning beside the center porch rail (family beat).
   on(JAKE_AT.x + 0.65, JAKE_AT.z, 0.06, 0.06, 0.14, 1.35, '#8c6e4a'),
   on(JAKE_AT.x + 0.8, JAKE_AT.z, 0.06, 0.06, 0.14, 1.35, '#8c6e4a'),
-  // Streetlamp on the west side of the street.
-  { box: { x: TOWN_LAMP.x, z: TOWN_LAMP.z, w: 0.18, d: 0.18 }, h: TOWN_LAMP_HEAD, color: '#3b3d3e', solid: true, shape: 'cylinder' },
-  { ...on(TOWN_LAMP.x + 0.3, TOWN_LAMP.z, 0.38, 0.38, TOWN_LAMP_HEAD - 0.1, 0.18, '#ffd9a0', 'cylinder'), glow: true },
+  // Streetlamp post on the west side of the street (globe and bracket in townDressing).
+  { box: { x: TOWN_LAMP.x, z: TOWN_LAMP.z, w: 0.18, d: 0.18 }, h: TOWN_LAMP_HEAD, color: '#3b3d3e', roughness: 0.58, metalness: 0.5, solid: true, shape: 'cylinder' },
   ...townDressing,
 ]
 
@@ -309,42 +357,61 @@ const CEILING = 3.2
 export const HOTEL_PENDANT_Y = 1.95
 const TABLE_TOP = 0.76
 
-// Wood paneling to a chair rail along one wall: (x, z) its middle, on the inside face, running `len` along x or z.
+// Wood paneling to an oak chair rail along one wall: (x, z) its middle, on the inside face, running `len` along x or z.
 const wainscot = (x: number, z: number, len: number, along: 'x' | 'z'): readonly Prop[] => {
   const run = (m: Finish, thick: number, y: number, h: number): Prop => (along === 'x' ? trim(m, x, z, len, thick, y, h) : trim(m, x, z, thick, len, y, h))
-  const stiles = spread(Math.round(len / 0.7), -len / 2, len / 2).map((t) =>
-    along === 'x' ? trim(matte.wainscotRail, x + t, z, 0.09, 0.09, 0.14, 0.82) : trim(matte.wainscotRail, x, z + t, 0.09, 0.09, 0.14, 0.82),
+  const stiles = spread(Math.round(len / 0.8), -len / 2, len / 2).map((t) =>
+    along === 'x' ? trim(matte.oakRail, x + t, z, 0.08, 0.08, 0.14, 0.82) : trim(matte.oakRail, x, z + t, 0.08, 0.08, 0.14, 0.82),
   )
-  return [run(matte.wainscot, 0.05, 0, 1), run(matte.wainscotRail, 0.11, 0, 0.14), run(matte.wainscotRail, 0.14, 0.96, 0.07), ...stiles]
+  return [
+    textured(run(matte.wainscotPlank, 0.05, 0, 1), PLANK_SIDING_TEX, [Math.max(1, Math.round(len / 2)), 1]),
+    run(matte.oakRail, 0.11, 0, 0.14),
+    run(matte.oakRail, 0.14, 0.96, 0.07),
+    ...stiles,
+  ]
 }
 
 const hotelWindow = (x: number): readonly Prop[] => {
   const z = -INNER_Z + 0.08
   return [
-    ...[-0.6, 0, 0.6].map((dx) => trim(matte.wainscotRail, x + dx, z, 0.06, 0.08, 0.95, 1.8)),
-    trim(matte.wainscotRail, x, z, 2.4, 0.08, 1.95, 0.06),
-    trim(matte.wainscotRail, x, z, 2.7, 0.12, 2.75, 0.14),
-    piece(matte.wainscotRail, x, z + 0.04, 2.7, 0.2, 0.87, 0.08),
+    ...[-0.6, 0, 0.6].map((dx) => trim(matte.oakRail, x + dx, z, 0.06, 0.08, 0.95, 1.8)),
+    trim(matte.oakRail, x, z, 2.4, 0.08, 1.95, 0.06),
+    trim(matte.oakRail, x, z, 2.7, 0.12, 2.75, 0.14),
+    piece(matte.oakRail, x, z + 0.04, 2.7, 0.2, 0.87, 0.08),
     // Drapes in folds, drawn half back.
     ...[-1, 1].flatMap((s) => [0, 1, 2].map((k) => piece(matte.curtain, x + s * (1.3 - k * 0.14), z + 0.08, 0.13, k % 2 === 0 ? 0.1 : 0.14, 0.75, 2.05))),
-    // The gray north light it lets onto the boards, in panes, longer and fainter into the room.
-    ...[-0.9, -0.3, 0.3, 0.9].flatMap((dx) => [trim(matte.skylight, x + dx, -3.85, 0.5, 1.2, 0, 0.021), trim(matte.skylightFaint, x + dx * 1.1, -2.75, 0.54, 0.9, 0, 0.021)]),
+    // The spring north light it lets onto the wood boards, in panes, longer and fainter into the room.
+    ...[-0.9, -0.3, 0.3, 0.9].flatMap((dx) => [trim(matte.skylight, x + dx, -3.85, 0.5, 1.2, 0.008, 0.02), trim(matte.skylightFaint, x + dx * 1.1, -2.75, 0.54, 0.9, 0.008, 0.02)]),
   ]
 }
 
-// A place laid: saucer, cup and coffee, a folded napkin, a fork and a knife; `s` is the side the guest sits.
+// A place laid: dinner plate, saucer and stoneware coffee cup, glass water tumbler, folded napkin, fork and knife; `s` is the side the guest sits.
 const setting = (x: number, z: number, s: 1 | -1): readonly Prop[] => [
+  trim(sheen.china, x, z, 0.26, 0.26, TABLE_TOP, 0.02, 'cylinder'),
   trim(sheen.china, x + 0.24, z, 0.15, 0.15, TABLE_TOP, 0.02, 'cylinder'),
-  piece(sheen.china, x + 0.24, z, 0.08, 0.08, TABLE_TOP + 0.02, 0.07, 'cylinder'),
-  trim(sheen.coffee, x + 0.24, z, 0.065, 0.065, TABLE_TOP + 0.075, 0.02, 'cylinder'),
-  trim(matte.napkin, x - 0.22, z + s * 0.02, 0.1, 0.18, TABLE_TOP, 0.02),
-  ...[-0.16, 0.16].map((dx) => trim(sheen.silver, x + dx, z, 0.02, 0.19, TABLE_TOP, 0.02)),
+  piece(sheen.stoneware, x + 0.24, z, 0.085, 0.085, TABLE_TOP + 0.02, 0.075, 'cylinder'),
+  trim(sheen.coffee, x + 0.24, z, 0.065, 0.065, TABLE_TOP + 0.08, 0.02, 'cylinder'),
+  piece(sheen.tumbler, x - 0.18, z - s * 0.1, 0.075, 0.075, TABLE_TOP, 0.12, 'cylinder'),
+  trim(matte.napkin, x - 0.24, z + s * 0.02, 0.1, 0.18, TABLE_TOP, 0.02),
+  ...[-0.16, 0.16].map((dx) => metal(trim(sheen.silver, x + dx, z, 0.02, 0.19, TABLE_TOP, 0.02), 0.55)),
 ]
 
-// A tablecloth's hem and corner folds below the table's edge.
+// A crisp cream tablecloth's top, hem and corner folds over the table.
 const cloth = (x: number, z: number, w: number, d: number): readonly Prop[] => [
-  trim(matte.linen, x, z, w + 0.05, d + 0.05, TABLE_TOP - 0.34, 0.35),
+  trim(matte.tablecloth, x, z, w + 0.05, d + 0.05, TABLE_TOP - 0.34, 0.35),
   ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => trim(matte.napkin, x + (sx * w) / 2, z + (sz * d) / 2, 0.09, 0.09, TABLE_TOP - 0.42, 0.42))),
+]
+
+// Warm brass table lamp with a glowing shade and practical PropLight.
+const tableLamp = (x: number, z: number, intensity = 0.65): readonly Prop[] => [
+  metal(piece(sheen.brass, x, z, 0.14, 0.14, TABLE_TOP, 0.04, 'cylinder')),
+  metal(piece(sheen.brass, x, z, 0.04, 0.04, TABLE_TOP + 0.04, 0.14, 'cylinder')),
+  {
+    ...on(x, z, 0.2, 0.2, TABLE_TOP + 0.16, 0.16, '#ffd28e', 'cone'),
+    glow: true,
+    roughness: 0.45,
+    light: { color: '#ffd08a', intensity, range: 3.6, offsetY: 0.08 },
+  },
 ]
 
 const ashtray = (x: number, z: number): readonly Prop[] => [
@@ -353,45 +420,79 @@ const ashtray = (x: number, z: number): readonly Prop[] => [
   trim(sheen.china, x + 0.06, z, 0.08, 0.02, TABLE_TOP + 0.035, 0.02),
 ]
 
-const pendant = (x: number, z: number, y: number): readonly Prop[] => [
-  trim(matte.iron, x, z, 0.03, 0.03, y + 0.24, CEILING - y - 0.24),
+const pendant = (x: number, z: number, y: number, intensity = 0.85): readonly Prop[] => [
+  metal(trim(sheen.brass, x, z, 0.14, 0.14, CEILING - 0.04, 0.04, 'cylinder')),
+  metal(trim(sheen.brass, x, z, 0.03, 0.03, y + 0.24, CEILING - y - 0.24)),
   trim(matte.shade, x, z, 0.24, 0.24, y + 0.16, 0.1, 'cylinder'),
   trim(matte.shade, x, z, 0.46, 0.46, y + 0.06, 0.1, 'cylinder'),
-  { ...on(x, z, 0.4, 0.4, y, 0.06, '#ffd29a', 'cylinder'), glow: true },
+  {
+    ...on(x, z, 0.4, 0.4, y, 0.06, '#ffd29a', 'cylinder'),
+    glow: true,
+    roughness: 0.45,
+    light: { color: '#ffd29a', intensity, range: 5.5, offsetY: -0.05 },
+  },
 ]
+
+// Framed Fairbanks riverboat or dredge print mounted flush on an interior wall.
+const framedPrint = (x: number, z: number, along: 'x' | 'z', inward: 1 | -1, y: number, tex: string): readonly Prop[] =>
+  along === 'x'
+    ? [
+        piece(matte.oakRail, x, z, 0.86, 0.04, y, 0.64),
+        textured(trim(matte.printMat, x, z + inward * 0.025, 0.74, 0.02, y + 0.06, 0.52), tex, [1, 1]),
+      ]
+    : [
+        piece(matte.oakRail, x, z, 0.04, 0.86, y, 0.64),
+        textured(trim(matte.printMat, x + inward * 0.025, z, 0.02, 0.74, y + 0.06, 0.52), tex, [1, 1]),
+      ]
 
 export const hotelDressing: readonly Prop[] = [
   trim(matte.plaster, 0, 0, HOTEL_W, HOTEL_D, CEILING, 0.05),
-  // Paneling to a chair rail on all four walls, open at the door.
+  // PBR wood plank floor.
+  textured(trim(matte.woodFloor, 0, 0, 2 * INNER_X, 2 * INNER_Z, 0, 0.02), WOOD_FLOOR_TEX, [5, 4]),
+  // Warm wainscot paneling with oak chair rail on all four walls, open at the door.
   ...wainscot(0, -INNER_Z, 2 * INNER_X, 'x'),
   ...[-1, 1].flatMap((s) => [...wainscot(s * 3.35, INNER_Z, 5.2, 'x'), ...wainscot(s * INNER_X, 0, 2 * INNER_Z, 'z')]),
-  ...[-0.76, 0.76].map((x) => trim(matte.wainscotRail, x, INNER_Z, 0.14, 0.12, 0, 2.3)),
+  ...[-0.76, 0.76].map((x) => trim(matte.oakRail, x, INNER_Z, 0.14, 0.12, 0, 2.3)),
   ...hotelWindow(-2.5),
   ...hotelWindow(2.5),
-  // Floorboards.
-  ...spread(20, -INNER_X, INNER_X).map((x) => trim(matte.wainscot, x, 0, 0.02, 2 * INNER_Z, 0, 0.024)),
-  // Ashby's table: laid for two, an ashtray going between them, and the one lamp hung low over it.
+  // Framed Fairbanks riverboat and dredge prints on east, west, and south walls.
+  ...framedPrint(INNER_X - 0.03, -1.6, 'z', -1, 1.55, RIVERBOAT_TEX),
+  ...framedPrint(INNER_X - 0.03, 1.8, 'z', -1, 1.55, DREDGE_TEX),
+  ...framedPrint(-INNER_X + 0.03, -2.3, 'z', 1, 1.55, DREDGE_TEX),
+  ...framedPrint(-INNER_X + 0.03, 1.9, 'z', 1, 1.55, RIVERBOAT_TEX),
+  ...framedPrint(-3.2, INNER_Z - 0.03, 'x', -1, 1.55, RIVERBOAT_TEX),
+  ...framedPrint(3.2, INNER_Z - 0.03, 'x', -1, 1.55, DREDGE_TEX),
+  // Ashby's table: crisp cream tablecloth, laid for two, brass table lamp, ashtray, and low warm pendant.
   ...cloth(ASHBY_BOOTH_AT.x, ASHBY_BOOTH_AT.z, 1.4, 0.9),
   ...setting(ASHBY_BOOTH_AT.x - 0.25, ASHBY_BOOTH_AT.z - 0.2, -1),
   ...setting(ASHBY_BOOTH_AT.x - 0.25, ASHBY_BOOTH_AT.z + 0.2, 1),
-  ...ashtray(ASHBY_BOOTH_AT.x + 0.38, ASHBY_BOOTH_AT.z),
-  piece(sheen.silver, ASHBY_BOOTH_AT.x - 0.58, ASHBY_BOOTH_AT.z, 0.1, 0.1, TABLE_TOP, 0.12, 'cylinder'),
+  ...ashtray(ASHBY_BOOTH_AT.x + 0.26, ASHBY_BOOTH_AT.z),
+  ...tableLamp(ASHBY_BOOTH_AT.x + 0.52, ASHBY_BOOTH_AT.z, 0.75),
+  metal(piece(sheen.silver, ASHBY_BOOTH_AT.x - 0.58, ASHBY_BOOTH_AT.z, 0.1, 0.1, TABLE_TOP, 0.12, 'cylinder'), 0.55),
   ...spread(5, ASHBY_BOOTH_AT.x - 0.8, ASHBY_BOOTH_AT.x + 0.8).map((x) => trim(matte.wainscot, x, ASHBY_BOOTH_AT.z - 1.13, 0.03, 0.03, 0.48, 0.6)),
-  trim(sheen.brass, ASHBY_BOOTH_AT.x, ASHBY_BOOTH_AT.z - 1.2, 1.64, 0.14, 1.1, 0.04),
-  ...pendant(ASHBY_BOOTH_AT.x, ASHBY_BOOTH_AT.z, HOTEL_PENDANT_Y),
-  // The other two tables, laid and empty, their chairs pushed in.
+  metal(trim(sheen.brass, ASHBY_BOOTH_AT.x, ASHBY_BOOTH_AT.z - 1.2, 1.64, 0.14, 1.1, 0.04)),
+  ...pendant(ASHBY_BOOTH_AT.x, ASHBY_BOOTH_AT.z, HOTEL_PENDANT_Y, 0.9),
+  // Hanging warm dining pendants along the center aisle, clear above Wade's hat and cutscene sightlines.
+  ...pendant(0, -1.2, 2.55, 0.8),
+  ...pendant(0, 1.6, 2.55, 0.8),
+  // The other two dining tables, dressed with cream tablecloths, settings, brass table lamps, and chairs pushed in.
   ...[-1.8, 1.4].flatMap((z) => [
     ...cloth(-3.4, z, 1.2, 1),
     ...setting(-3.4, z - 0.28, -1),
     ...setting(-3.4, z + 0.28, 1),
-    ...ashtray(-3.0, z),
+    ...tableLamp(-2.98, z, 0.55),
     ...[-1, 1].map((s) => piece(matte.wainscot, -3.4, z + s * 0.81, 0.42, 0.05, 0.46, 0.46)),
   ]),
-  // The sideboard: a runner, a coffee urn, stacked cups.
-  trim(matte.linen, -5.45, -0.2, 0.5, 1.9, 0.9, 0.02),
-  piece(sheen.silver, -5.5, -0.8, 0.28, 0.28, 0.92, 0.42, 'cylinder'),
-  piece(sheen.brass, -5.5, -0.8, 0.1, 0.1, 1.34, 0.06, 'cylinder'),
-  ...[0.1, 0.28, 0.46].map((z, i) => piece(sheen.china, -5.45, z, 0.13, 0.13, 0.92, 0.08 + 0.05 * i, 'cylinder')),
+  // The sideboard credenza: oak top trim, paneled cabinet doors with brass pulls, runner, coffee urn, and stacked stoneware cups.
+  trim(sheen.oakVarnish, -5.45, -0.2, 0.7, 2.26, 0.88, 0.03),
+  ...[-0.85, -0.2, 0.45].flatMap((z) => [
+    trim(matte.credenza, -5.11, z, 0.03, 0.54, 0.16, 0.62),
+    metal(trim(sheen.brass, -5.09, z, 0.03, 0.12, 0.72, 0.03)),
+  ]),
+  trim(matte.tablecloth, -5.45, -0.2, 0.5, 1.9, 0.91, 0.02),
+  metal(piece(sheen.silver, -5.5, -0.8, 0.28, 0.28, 0.93, 0.42, 'cylinder'), 0.6),
+  metal(piece(sheen.brass, -5.5, -0.8, 0.1, 0.1, 1.35, 0.06, 'cylinder')),
+  ...[0.1, 0.28, 0.46].map((z, i) => piece(sheen.stoneware, -5.45, z, 0.13, 0.13, 0.93, 0.08 + 0.05 * i, 'cylinder')),
 ]
 
 const hotelProps: readonly Prop[] = [
@@ -401,29 +502,22 @@ const hotelProps: readonly Prop[] = [
   wall(3.35, HOTEL_D / 2, 5.3, 0.25, hotelWall),
   wall(-HOTEL_W / 2, 0, 0.25, HOTEL_D, hotelWall),
   wall(HOTEL_W / 2, 0, 0.25, HOTEL_D, hotelWall),
-  // Tall dining-room windows along the north wall overlooking spring breakup light on Second.
-  { ...on(-2.5, -HOTEL_D / 2 + 0.14, 2.4, 0.06, 0.95, 1.8, '#9fadb9'), glow: true },
-  { ...on(2.5, -HOTEL_D / 2 + 0.14, 2.4, 0.06, 0.95, 1.8, '#9fadb9'), glow: true },
-  // Ashby's corner booth: white-clothed table, cushioned benches, plates, glasses, and a shaded brass lamp.
-  { box: { x: ASHBY_BOOTH_AT.x, z: ASHBY_BOOTH_AT.z, w: 1.4, d: 0.9 }, h: 0.76, color: linen, solid: true },
-  { box: { x: ASHBY_BOOTH_AT.x, z: ASHBY_BOOTH_AT.z - 0.95, w: 1.6, d: 0.5 }, h: 0.48, color: boothLeather, solid: true },
-  { box: { x: ASHBY_BOOTH_AT.x, z: ASHBY_BOOTH_AT.z - 1.2, w: 1.6, d: 0.12 }, h: 1.1, color: '#3e231c', solid: true },
-  { box: { x: ASHBY_BOOTH_AT.x, z: ASHBY_BOOTH_AT.z + 0.95, w: 1.6, d: 0.5 }, h: 0.48, color: boothLeather, solid: true },
-  on(ASHBY_BOOTH_AT.x - 0.25, ASHBY_BOOTH_AT.z - 0.2, 0.28, 0.28, 0.76, 0.02, '#f0ece2', 'cylinder'),
-  on(ASHBY_BOOTH_AT.x - 0.25, ASHBY_BOOTH_AT.z + 0.2, 0.28, 0.28, 0.76, 0.02, '#f0ece2', 'cylinder'),
-  on(ASHBY_BOOTH_AT.x + 0.22, ASHBY_BOOTH_AT.z - 0.18, 0.08, 0.08, 0.76, 0.13, '#c8d6dc', 'cylinder'),
-  on(ASHBY_BOOTH_AT.x + 0.22, ASHBY_BOOTH_AT.z + 0.18, 0.08, 0.08, 0.76, 0.13, '#c8d6dc', 'cylinder'),
-  { ...on(ASHBY_BOOTH_AT.x + 0.52, ASHBY_BOOTH_AT.z, 0.18, 0.18, 0.76, 0.32, '#ffd28e', 'cylinder'), glow: true },
+  // Tall spring-lit dining-room windows along the north wall overlooking breakup light on Second.
+  { ...on(-2.5, -HOTEL_D / 2 + 0.14, 2.4, 0.06, 0.95, 1.8, '#b6c5d0'), glow: true, roughness: 0.5, light: { color: '#c8d6e0', intensity: 0.45, range: 4.5, offsetY: 0.4 } },
+  { ...on(2.5, -HOTEL_D / 2 + 0.14, 2.4, 0.06, 0.95, 1.8, '#b6c5d0'), glow: true, roughness: 0.5, light: { color: '#c8d6e0', intensity: 0.45, range: 4.5, offsetY: 0.4 } },
+  // Ashby's corner booth: cream-clothed table and cushioned benches (place settings and brass lamp in hotelDressing).
+  { box: { x: ASHBY_BOOTH_AT.x, z: ASHBY_BOOTH_AT.z, w: 1.4, d: 0.9 }, h: 0.76, color: linen, roughness: 0.88, solid: true },
+  { box: { x: ASHBY_BOOTH_AT.x, z: ASHBY_BOOTH_AT.z - 0.95, w: 1.6, d: 0.5 }, h: 0.48, color: boothLeather, roughness: 0.65, solid: true },
+  { box: { x: ASHBY_BOOTH_AT.x, z: ASHBY_BOOTH_AT.z - 1.2, w: 1.6, d: 0.12 }, h: 1.1, color: '#3e231c', roughness: 0.72, solid: true },
+  { box: { x: ASHBY_BOOTH_AT.x, z: ASHBY_BOOTH_AT.z + 0.95, w: 1.6, d: 0.5 }, h: 0.48, color: boothLeather, roughness: 0.65, solid: true },
   // Two other dining tables on the west side, clear of the center aisle.
   ...[-1.8, 1.4].flatMap((z): readonly Prop[] => [
-    { box: { x: -3.4, z, w: 1.2, d: 1.0 }, h: 0.76, color: linen, solid: true },
-    on(-3.4, z - 0.75, 0.42, 0.42, 0, 0.46, '#4a3222'),
-    on(-3.4, z + 0.75, 0.42, 0.42, 0, 0.46, '#4a3222'),
+    { box: { x: -3.4, z, w: 1.2, d: 1.0 }, h: 0.76, color: linen, roughness: 0.88, solid: true },
+    { ...on(-3.4, z - 0.75, 0.42, 0.42, 0, 0.46, '#4a3222'), roughness: 0.75 },
+    { ...on(-3.4, z + 0.75, 0.42, 0.42, 0, 0.46, '#4a3222'), roughness: 0.75 },
   ]),
-  // Sideboard along the west wall and ceiling fixtures.
-  { box: { x: -5.45, z: -0.2, w: 0.65, d: 2.2 }, h: 0.9, color: '#4a3222', solid: true },
-  { ...on(0, -1.2, 0.35, 0.35, 2.7, 0.18, '#ffd29a', 'cylinder'), glow: true },
-  { ...on(0, 1.6, 0.35, 0.35, 2.7, 0.18, '#ffd29a', 'cylinder'), glow: true },
+  // Sideboard credenza along the west wall.
+  { box: { x: -5.45, z: -0.2, w: 0.65, d: 2.2 }, h: 0.9, color: '#5c412c', roughness: 0.72, texture: WOOD_FLOOR_TEX, tile: [1, 2], solid: true },
   ...hotelDressing,
 ]
 
@@ -503,22 +597,23 @@ const leaf = (s: 1 | -1): readonly Prop[] => {
     trim(sheen.oakVarnish, x, z, 1.02, 0.06, LANDING, 2.75),
     trim(sheen.glass, x, z + 0.04, 0.6, 0.03, LANDING + 1.35, 1.1),
     trim(matte.wainscot, x, z + 0.04, 0.6, 0.04, LANDING + 0.45, 0.65),
-    trim(sheen.brass, x, z + 0.04, 0.94, 0.03, LANDING + 0.05, 0.26),
-    trim(sheen.brass, x, z + 0.05, 0.7, 0.03, LANDING + 2.45, 0.05),
-    trim(sheen.brass, x, z + 0.05, 0.7, 0.03, LANDING + 1.3, 0.05),
-    ...[-0.33, 0.33].map((dx) => trim(sheen.brass, x + dx, z + 0.05, 0.05, 0.03, LANDING + 1.3, 1.2)),
-    trim(sheen.brass, s * 0.13, z + 0.08, 0.05, 0.06, LANDING + 0.85, 0.45),
+    metal(trim(sheen.brass, x, z + 0.04, 0.94, 0.03, LANDING + 0.05, 0.26)),
+    metal(trim(sheen.brass, x, z + 0.05, 0.7, 0.03, LANDING + 2.45, 0.05)),
+    metal(trim(sheen.brass, x, z + 0.05, 0.7, 0.03, LANDING + 1.3, 0.05)),
+    ...[-0.33, 0.33].map((dx) => metal(trim(sheen.brass, x + dx, z + 0.05, 0.05, 0.03, LANDING + 1.3, 1.2))),
+    metal(trim(sheen.brass, s * 0.13, z + 0.08, 0.05, 0.06, LANDING + 0.85, 0.45)),
   ]
 }
 
-// The iron rail up one side of the steps, on a granite cheek: a post a step, and a handrail and midrail in lengths
-// short enough to read as one slope.
+// The iron-and-brass rail up one side of the steps, on a granite cheek: iron posts, brass handrail cap and newel finials.
 const stepRail = (x: number): readonly Prop[] => [
   ...Array.from({ length: STEPS }, (_, i) => piece(matte.granite, x, 1.35 - i * 0.84, 0.34, 0.84, 0, 0.18 * (i + 1) + 0.1)),
-  ...Array.from({ length: STEPS }, (_, i) => piece(matte.iron, x, 1.5 - i * 0.9, 0.05, 0.05, 0.18 * (i + 1), 0.95)),
-  ...spread(30, 1.77, -2.37).flatMap((z) => {
+  ...Array.from({ length: STEPS }, (_, i) => metal(piece(matte.iron, x, 1.5 - i * 0.9, 0.05, 0.05, 0.18 * (i + 1), 0.92), 0.5)),
+  metal(piece(sheen.brass, x, 1.5, 0.09, 0.09, 1.12, 0.08, 'cylinder')),
+  metal(piece(sheen.brass, x, 1.5 - (STEPS - 1) * 0.9, 0.09, 0.09, 0.18 * STEPS + 0.94, 0.08, 'cylinder')),
+  ...spread(24, 1.77, -2.37).flatMap((z) => {
     const y = 0.18 + (1.5 - z) * 0.2
-    return [piece(matte.iron, x, z, 0.06, 0.15, y + 0.9, 0.09), trim(matte.iron, x, z, 0.035, 0.15, y + 0.45, 0.07)]
+    return [metal(piece(sheen.brass, x, z, 0.065, 0.18, y + 0.9, 0.08)), metal(trim(matte.iron, x, z, 0.035, 0.18, y + 0.45, 0.07), 0.5)]
   }),
 ]
 
@@ -529,16 +624,27 @@ export const courthouseDressing: readonly Prop[] = [
   piece(matte.granite, 0, FACADE + 0.05, 18, 0.1, 4.35, 0.24),
   piece(matte.granite, 0, FACADE + 0.14, 18, 0.28, 7.2, 0.3),
   ...[-7.4, -3.15, 3.15, 7.4].flatMap((x) => [...sash(matte.granite, x, 1.9, 1.3, 1.9, FACADE, 2), ...sash(matte.granite, x, 4.95, 1.3, 1.6, FACADE, 2)]),
-  // The doorway: granite jambs, a transom, a carved lintel on brackets, and the oak doors in their brass.
+  // The doorway: granite jambs, brass threshold and transom bar, carved lintel, warm brass wall lanterns, and oak doors in brass trim.
   ...leaf(-1),
   ...leaf(1),
-  trim(sheen.brass, 0, FACADE + 0.2, 0.05, 0.04, LANDING, 2.75),
+  metal(trim(sheen.brass, 0, FACADE + 0.2, 0.05, 0.04, LANDING, 2.75)),
+  metal(trim(sheen.brass, 0, FACADE + 0.22, 2.16, 0.18, LANDING, 0.02)),
+  metal(trim(sheen.brass, 0, FACADE + 0.18, 2.16, 0.05, LANDING + 2.76, 0.05)),
   ...[-1, 1].map((s) => piece(matte.granite, s * 1.24, FACADE + 0.15, 0.32, 0.3, LANDING, 2.85)),
   piece(matte.granite, 0, FACADE + 0.15, 3.0, 0.3, 3.75, 0.36),
   piece(matte.granite, 0, FACADE + 0.17, 3.2, 0.34, 4.11, 0.12),
   ...spread(13, -1.35, 1.35).map((x) => trim(matte.graniteDark, x, FACADE + 0.31, 0.1, 0.04, 3.98, 0.1)),
   ...spread(5, -1.2, 1.2).map((x) => trim(matte.graniteDark, x, FACADE + 0.305, 0.22, 0.03, 3.81, 0.12, 'cylinder')),
-  ...[-1.62, 1.62].flatMap((x) => [piece(matte.iron, x, FACADE + 0.1, 0.16, 0.2, 2.5, 0.08), piece(sheen.china, x, FACADE + 0.14, 0.13, 0.13, 2.58, 0.34), piece(matte.iron, x, FACADE + 0.14, 0.18, 0.18, 2.92, 0.06)]),
+  ...[-1.62, 1.62].flatMap((x): readonly Prop[] => [
+    metal(piece(sheen.brass, x, FACADE + 0.1, 0.16, 0.2, 2.5, 0.08)),
+    {
+      ...on(x, FACADE + 0.14, 0.14, 0.14, 2.58, 0.34, '#ffe0b2', 'cylinder'),
+      glow: true,
+      roughness: 0.45,
+      light: { color: '#ffd9a0', intensity: 0.75, range: 4.5, offsetY: 0.12 },
+    },
+    metal(piece(matte.iron, x, FACADE + 0.14, 0.18, 0.18, 2.92, 0.06), 0.5),
+  ]),
   // The portico: fluted columns under architrave, dentils and cornice.
   ...COLUMN_XS.flatMap(column),
   graniteTex(piece(matte.graniteBlock, 0, -4.1, 10.2, 1.8, LANDING + COLUMN_H, 0.45), [4, 1]),
@@ -548,15 +654,19 @@ export const courthouseDressing: readonly Prop[] = [
   ...Array.from({ length: STEPS }, (_, i) => trim(matte.graniteDark, 0, 1.94 - i * 0.9, 7.2, 0.05, 0.18 * (i + 1) - 0.04, 0.042)),
   ...([[-2.4, 0, 1.5], [-2.2, 1, 1.2], [2.3, 0, 1.1], [2.5, 2, 1.3], [-2.6, 3, 1.0]] as const).map(([x, i, w]) => trim(sheen.wetGranite, x, 1.5 - i * 0.9, w, 0.82, 0.18 * (i + 1) - 0.015, 0.022, 'cylinder')),
   ...RAIL_XS.flatMap(stepRail),
-  // The plaza: granite flags and their joints, the snow drawing back off them and its water running down to the curb.
-  graniteTex(trim(matte.graniteBlock, 0, 4.75, 18, 5.6, 0, 0.022), [6, 2]),
-  ...spread(9, -9, 9).map((x) => trim(matte.darkTrim, x, 4.75, 0.03, 5.6, 0, 0.026)),
+  // The plaza: granite flags meeting the wet spring concrete sidewalk along the south curb, plus an east sidewalk bench.
+  graniteTex(trim(matte.graniteBlock, 0, 4.45, 18, 4.3, 0, 0.022), [6, 2]),
+  textured(trim(matte.concreteWet, 0, 7.1, 20, 1.0, 0, 0.026), CONCRETE_TEX, [6, 1]),
+  ...woodenBench(6.2, 7.42, 1.5, 0.026, 1),
+  ...spread(9, -9, 9).map((x) => trim(matte.darkTrim, x, 4.45, 0.03, 4.3, 0, 0.026)),
   ...[3.35, 4.75, 6.15].map((z) => trim(matte.darkTrim, 0, z, 18, 0.03, 0, 0.026)),
   ...([[-5.2, 2.9, 3.0, 1.0], [4.9, 3.0, 3.4, 1.2], [-3.0, 5.4, 2.6, 0.8], [3.2, 6.6, 4.4, 0.9]] as const).flatMap(([x, z, w, d]) => puddle(x, z, w, d, sheen.wetGranite)),
   ...([[-6.6, 0.9, 3.8, 2.0, 0.3], [6.5, 0.7, 3.9, 2.2, 0.32], [-8.6, -2.6, 3.0, 2.6, 0.33], [8.6, -2.4, 3.0, 2.8, 0.33], [-6.0, 2.3, 1.8, 0.7, 0.1], [5.7, 2.2, 2.0, 0.8, 0.12], [8.3, 4.6, 2.0, 2.4, 0.2], [-9.4, 6.0, 1.8, 1.6, 0.2]] as const).flatMap(([x, z, w, d, h]) =>
     heap([matte.oldSnow, matte.snow, matte.snow], x, z, w, d, 0, h),
   ),
   ...([[-7.5, 4.6, 0.3], [-2.2, 4.0, 0.22], [2.6, 4.4, 0.28], [7.8, 4.2, 0.4]] as const).flatMap(([x, w, h]) => heap([matte.mudbank, matte.oldSnow, matte.snow], x, 8.2, w, 1.15, 0.5, h)),
+  // Warm streetlamp globe, bracket, and cap.
+  ...streetlampGlobe(COURTHOUSE_LAMP.x, COURTHOUSE_LAMP.z, COURTHOUSE_LAMP_HEAD),
 ]
 
 const courthouseProps: readonly Prop[] = [
@@ -578,12 +688,11 @@ const courthouseProps: readonly Prop[] = [
     occludes: true,
     shape: 'cylinder',
   })),
-  // The handrails flanking the steps stop Wade as one box each; `stepRail` draws their iron.
+  // The handrails flanking the steps stop Wade as one box each; `stepRail` draws their iron and brass.
   ...RAIL_XS.map((x): Prop => ({ box: { x, z: -0.3, w: 0.14, d: 4.2 }, h: 1.3, color: matte.iron.color, solid: true, unseen: true })),
-  // Slush banks along the south curb and a streetlamp on the walk.
-  { box: { x: 0, z: 8.2, w: COURT_W, d: 1.2 }, h: 0.5, color: slush, solid: true },
-  { box: { x: COURTHOUSE_LAMP.x, z: COURTHOUSE_LAMP.z, w: 0.18, d: 0.18 }, h: COURTHOUSE_LAMP_HEAD, color: '#3b3d3e', solid: true, shape: 'cylinder' },
-  { ...on(COURTHOUSE_LAMP.x + 0.3, COURTHOUSE_LAMP.z, 0.38, 0.38, COURTHOUSE_LAMP_HEAD - 0.1, 0.18, '#ffd9a0', 'cylinder'), glow: true },
+  // Slush banks along the south curb and a streetlamp post on the walk (globe and bracket in courthouseDressing).
+  { box: { x: 0, z: 8.2, w: COURT_W, d: 1.2 }, h: 0.5, color: slush, roughness: 0.85, solid: true },
+  { box: { x: COURTHOUSE_LAMP.x, z: COURTHOUSE_LAMP.z, w: 0.18, d: 0.18 }, h: COURTHOUSE_LAMP_HEAD, color: '#3b3d3e', roughness: 0.58, metalness: 0.5, solid: true, shape: 'cylinder' },
   ...courthouseDressing,
 ]
 
