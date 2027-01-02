@@ -148,14 +148,31 @@ export const staged = (s: State, stop: number | undefined): boolean => stop !== 
 // The skip during the stage, where the truck is: interact takes it to the end and the menu.
 export const skipAt = (at: Vec): Interactable => ({ id: WHEEL.id, x: at.x, z: at.z, r: 1, prompt: SKIP_PROMPT })
 
-const snow = '#e6ebee'
-const asphalt = '#3a3c3e'
+const snow = '#e2e8ec'
+const snowShadow = '#cfd8df'
+const asphalt = '#46494c'
 const spruce = '#24382c'
-const trunk = '#3e2e22'
+const trunk = '#4a3829'
+const birchBark = '#d4d0c6'
+const birchBand = '#3e3a34'
+
+const ASPHALT_TEX = 'textures/flood-concrete-albedo.webp'
+const GRAVEL_TEX = 'textures/courthouse-granite-albedo.webp'
+const TIMBER_TEX = 'textures/log-cabin-timber-albedo.webp'
 
 const tree = (x: number, z: number, h: number): readonly Prop[] => [
-  { box: { x, z, w: 0.25, d: 0.25 }, h: 0.8, color: trunk, shape: 'cylinder' },
-  { box: { x, z, w: h * 0.35, d: h * 0.35 }, h, y: 0.6, color: spruce, shape: 'cone' },
+  { box: { x, z, w: 0.26, d: 0.26 }, h: 0.9, color: trunk, texture: TIMBER_TEX, tile: [1, 1], shape: 'cylinder', roughness: 0.88 },
+  { box: { x, z, w: h * 0.36, d: h * 0.36 }, h, y: 0.65, color: spruce, shape: 'cone', roughness: 0.86 },
+  // Snow-dusted upper spruce crown cap.
+  { box: { x, z, w: h * 0.24, d: h * 0.24 }, h: h * 0.42, y: 0.65 + h * 0.56, color: snow, shape: 'cone', roughness: 0.86, flat: true },
+]
+
+// Slender Alaska paper birch trunks along the verge.
+const birch = (x: number, z: number, h: number): readonly Prop[] => [
+  { box: { x, z, w: 0.16, d: 0.16 }, h, color: birchBark, shape: 'cylinder', roughness: 0.84 },
+  { box: { x, z, w: 0.17, d: 0.17 }, h: 0.12, y: h * 0.35, color: birchBand, shape: 'cylinder', roughness: 0.86, flat: true },
+  { box: { x, z, w: 0.17, d: 0.17 }, h: 0.1, y: h * 0.68, color: birchBand, shape: 'cylinder', roughness: 0.86, flat: true },
+  { box: { x, z, w: h * 0.22, d: h * 0.22 }, h: h * 0.38, y: h * 0.65, color: '#6b5e50', shape: 'cone', roughness: 0.9, flat: true },
 ]
 
 const W = 40
@@ -167,38 +184,124 @@ const TREES: readonly (readonly [number, number, number])[] = Array.from({ lengt
   return [side * (10 + ((i * 7) % 9)), -70 + i * 4.7, 5 + ((i * 5) % 4)] as const
 })
 
+const BIRCHES: readonly (readonly [number, number, number])[] = [
+  [-11.5, -56, 6.2],
+  [12.4, -42, 5.8],
+  [-13.2, -28, 6.6],
+  [11.8, -14, 5.4],
+  [-11.8, 4, 6.0],
+  [13.0, 22, 6.4],
+  [-12.6, 42, 5.6],
+  [12.2, 56, 6.1],
+]
+
+// Timber guardrail posts with a galvanized steel W-beam along the east edge of the pullout.
+const GUARDRAIL_X = TURNOUT.x + 2.25
+const GUARDRAIL_ZS = Array.from({ length: 9 }, (_, i) => TURNOUT.z - 8 + i * 3)
+
 export const pieces: Readonly<Record<string, readonly Prop[]>> = {
-  road: [{ box: { x: 0, z: 0, w: 7.2, d: D }, h: 0.02, color: asphalt, flat: true }],
-  centerLine: Array.from({ length: 25 }, (_, i): Prop => ({ box: { x: 0, z: -72 + i * 6, w: 0.12, d: 3 }, h: 0.03, color: '#d8c86a', flat: true })),
-  // The plowed shoulder and the turnout on the east side, packed snow over gravel.
-  turnout: [{ box: { x: TURNOUT.x, z: TURNOUT.z + 4, w: 4, d: 22 }, h: 0.03, color: '#b9b4a8', flat: true }],
-  // The banks the plow left, waist high, along both sides.
-  banks: [
-    { box: { x: -5.2, z: 0, w: 2.4, d: D }, h: 0.9, color: snow },
-    { box: { x: 8.4, z: 0, w: 2.2, d: D }, h: 0.9, color: snow },
+  road: [
+    { box: { x: 0, z: 0, w: 7.2, d: D }, h: 0.02, color: asphalt, texture: ASPHALT_TEX, tile: [2, 36], roughness: 0.84, flat: true },
+    // Weathered white shoulder fog lines along both edges of the asphalt.
+    { box: { x: -3.35, z: 0, w: 0.1, d: D }, h: 0.025, color: '#cfd2cc', roughness: 0.86, flat: true },
+    { box: { x: 3.35, z: 0, w: 0.1, d: D }, h: 0.025, color: '#cfd2cc', roughness: 0.86, flat: true },
   ],
-  spruce: TREES.flatMap(([x, z, h]) => tree(x, z, h)),
-  // Power poles on the west side and their line, and a mile post at the turnout.
-  poles: Array.from({ length: 6 }, (_, i): Prop => ({ box: { x: -8, z: -60 + i * 24, w: 0.25, d: 0.25 }, h: 7, color: '#4a3a2a', shape: 'cylinder' })),
-  milePost: [{ box: { x: TURNOUT.x + 2.4, z: TURNOUT.z - 6, w: 0.12, d: 0.12 }, h: 1.4, color: '#5a5a52' }, { box: { x: TURNOUT.x + 2.4, z: TURNOUT.z - 6, w: 0.35, d: 0.05 }, h: 0.45, y: 1.1, color: '#2f5a3a' }],
+  centerLine: Array.from({ length: 25 }, (_, i): Prop => ({ box: { x: 0, z: -72 + i * 6, w: 0.12, d: 3 }, h: 0.03, color: '#d8c86a', roughness: 0.82, flat: true })),
+  // Packed gravel shoulders and the plowed turnout apron on the east side.
+  turnout: [
+    { box: { x: -4.1, z: 0, w: 1.2, d: D }, h: 0.022, color: '#8f897e', texture: GRAVEL_TEX, tile: [1, 40], roughness: 0.9, flat: true },
+    { box: { x: 4.1, z: 0, w: 1.2, d: D }, h: 0.022, color: '#8f897e', texture: GRAVEL_TEX, tile: [1, 40], roughness: 0.9, flat: true },
+    { box: { x: TURNOUT.x, z: TURNOUT.z + 4, w: 4.2, d: 24 }, h: 0.03, color: '#a8a296', texture: GRAVEL_TEX, tile: [2, 10], roughness: 0.88, flat: true },
+  ],
+  // The snowbanks the plow left, waist high, along both sides, plus roadside ditch dressing & winter brush.
+  banks: [
+    { box: { x: -5.4, z: 0, w: 2.2, d: D }, h: 0.9, color: snow, roughness: 0.86 },
+    { box: { x: -6.9, z: 0, w: 1.2, d: D }, h: 0.25, color: snowShadow, roughness: 0.88, flat: true },
+    { box: { x: 8.8, z: 0, w: 2.2, d: D }, h: 0.9, color: snow, roughness: 0.86 },
+    { box: { x: 10.3, z: 0, w: 1.2, d: D }, h: 0.25, color: snowShadow, roughness: 0.88, flat: true },
+    // Frozen ditch alder/willow brush stubs poking through the snow along both verges.
+    ...[-54, -34, -12, 8, 28, 48].flatMap((bz, i): readonly Prop[] => [
+      { box: { x: -7.1 - (i % 2) * 0.4, z: bz, w: 0.45, d: 0.45 }, h: 0.75 + (i % 3) * 0.15, y: 0.15, color: '#584b3e', shape: 'cone', roughness: 0.92, flat: true },
+      { box: { x: 10.2 + (i % 2) * 0.4, z: bz + 6, w: 0.45, d: 0.45 }, h: 0.7 + ((i + 1) % 3) * 0.15, y: 0.15, color: '#584b3e', shape: 'cone', roughness: 0.92, flat: true },
+    ]),
+  ],
+  // Timber guardrail posts with a continuous galvanized steel beam along the east turnout edge.
+  guardrail: [
+    ...GUARDRAIL_ZS.map((gz): Prop => ({
+      box: { x: GUARDRAIL_X, z: gz, w: 0.16, d: 0.16 },
+      h: 0.85,
+      color: '#6b5642',
+      texture: TIMBER_TEX,
+      tile: [1, 1],
+      roughness: 0.84,
+    })),
+    { box: { x: GUARDRAIL_X - 0.1, z: TURNOUT.z + 4, w: 0.08, d: 24.4 }, h: 0.28, y: 0.48, color: '#9aa0a4', roughness: 0.46, metalness: 0.45, flat: true },
+    { box: { x: GUARDRAIL_X - 0.14, z: TURNOUT.z - 8, w: 0.04, d: 0.14 }, h: 0.16, y: 0.54, color: '#c8a852', roughness: 0.42, flat: true },
+    { box: { x: GUARDRAIL_X - 0.14, z: TURNOUT.z + 16, w: 0.04, d: 0.14 }, h: 0.16, y: 0.54, color: '#c8a852', roughness: 0.42, flat: true },
+  ],
+  spruce: [...TREES.flatMap(([x, z, h]) => tree(x, z, h)), ...BIRCHES.flatMap(([x, z, h]) => birch(x, z, h))],
+  // Timber utility poles on the west side with crossarms and insulators.
+  poles: Array.from({ length: 6 }, (_, i): readonly Prop[] => {
+    const pz = -60 + i * 24
+    return [
+      { box: { x: -8, z: pz, w: 0.26, d: 0.26 }, h: 7, color: '#544332', texture: TIMBER_TEX, tile: [1, 4], shape: 'cylinder', roughness: 0.85 },
+      { box: { x: -8, z: pz, w: 1.8, d: 0.14 }, h: 0.14, y: 6.3, color: '#5b4836', roughness: 0.84, flat: true },
+      { box: { x: -8.7, z: pz, w: 0.08, d: 0.08 }, h: 0.12, y: 6.44, color: '#8e9c9a', shape: 'cylinder', roughness: 0.45, flat: true },
+      { box: { x: -7.3, z: pz, w: 0.08, d: 0.08 }, h: 0.12, y: 6.44, color: '#8e9c9a', shape: 'cylinder', roughness: 0.45, flat: true },
+    ]
+  }).flat(),
+  // Generic unbranded highway milepost marker at the north end of the turnout.
+  milePost: [
+    { box: { x: TURNOUT.x + 2.4, z: TURNOUT.z - 6, w: 0.12, d: 0.12 }, h: 1.5, color: '#5a5a52', roughness: 0.68, metalness: 0.2 },
+    { box: { x: TURNOUT.x + 2.4, z: TURNOUT.z - 6, w: 0.36, d: 0.05 }, h: 0.48, y: 1.08, color: '#2f5a3a', roughness: 0.56, flat: true },
+    { box: { x: TURNOUT.x + 2.4, z: TURNOUT.z - 6.03, w: 0.24, d: 0.02 }, h: 0.12, y: 1.26, color: '#d6dad4', roughness: 0.48, flat: true },
+  ],
 }
 
 // The truck and the cruiser in their own frames, as the boats are (boat.ts): x across, z forward, centered.
-export const TRUCK_HULL: readonly Prop[] = highwayPickup(TRUCK_LENGTH, 1.9)
+export const TRUCK_HULL: readonly Prop[] = [
+  ...highwayPickup(TRUCK_LENGTH, 1.9),
+  // Winter cargo & snow dusting in the borrowed pickup's bed and on its cab roof / hood.
+  { box: { x: -0.34, z: -0.78, w: 0.64, d: 0.52 }, h: 0.34, y: 0.66, color: '#8e714f', roughness: 0.82, flat: true },
+  { box: { x: 0.32, z: -1.15, w: 0.48, d: 1.15 }, h: 0.14, y: 0.66, color: '#cfd7df', roughness: 0.86, flat: true },
+  { box: { x: 0, z: 0.56, w: 1.56, d: 1.12 }, h: 0.05, y: 1.98, color: '#dfe4e8', roughness: 0.86, flat: true },
+  { box: { x: 0, z: 1.88, w: 1.66, d: 1.22 }, h: 0.04, y: 1.18, color: '#dfe4e8', roughness: 0.86, flat: true },
+]
 
-export const CRUISER_HULL: readonly Prop[] = policeCruiser({
-  length: 5.0,
-  width: 1.9,
-  bodyColor: '#2d3b4d',
-  doorColor: '#dadad4',
-  roofColor: '#dadad4',
-  beacon: 'bar',
-})
+export const CRUISER_HULL: readonly Prop[] = [
+  ...policeCruiser({
+    length: 5.0,
+    width: 1.9,
+    bodyColor: '#2d3b4d',
+    doorColor: '#dadad4',
+    roofColor: '#dadad4',
+    beacon: 'bar',
+  }),
+  // Period front push-bumper bar and light winter frost on the trunk deck.
+  { box: { x: 0, z: 2.6, w: 0.98, d: 0.08 }, h: 0.34, y: 0.36, color: '#303436', roughness: 0.72, flat: true },
+  { box: { x: 0, z: -1.55, w: 1.6, d: 1.2 }, h: 0.04, y: 1.02, color: '#dfe4e8', roughness: 0.86, flat: true },
+]
 
 // The light bar on the cruiser's roof, its two lamps; the view lights one at a time from lightColor.
 export const LIGHT_BAR: Readonly<Record<'red' | 'blue', Prop>> = {
-  red: { box: { x: -0.45, z: -0.2, w: 0.5, d: 0.3 }, h: 0.2, y: 1.72, color: '#b84a44', roughness: 0.46, glow: true },
-  blue: { box: { x: 0.45, z: -0.2, w: 0.5, d: 0.3 }, h: 0.2, y: 1.72, color: '#4a6ab5', roughness: 0.46, glow: true },
+  red: {
+    box: { x: -0.45, z: -0.2, w: 0.5, d: 0.3 },
+    h: 0.2,
+    y: 1.72,
+    color: '#b84a44',
+    roughness: 0.46,
+    glow: true,
+    light: { color: '#ff5248', intensity: 1.6, range: 14, offsetY: 0.1 },
+  },
+  blue: {
+    box: { x: 0.45, z: -0.2, w: 0.5, d: 0.3 },
+    h: 0.2,
+    y: 1.72,
+    color: '#4a6ab5',
+    roughness: 0.46,
+    glow: true,
+    light: { color: '#5882ff', intensity: 1.6, range: 14, offsetY: 0.1 },
+  },
 }
 
 const figures: readonly Figure[] = [
