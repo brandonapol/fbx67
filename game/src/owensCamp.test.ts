@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { initialState } from '../../text-game/src/state.ts'
@@ -145,4 +146,42 @@ test('the light spent runs from none, stepping off the plane, to all of it when 
   // A dig that starts in the dark, and one that starts later in the day: each by its own light.
   assert.equal(lightSpent({ ...d, start: '1967-12-12T20:00' }), 1)
   assert.ok(lightSpent({ ...d, start: '1967-12-12T13:30', played: 100 }) > spent(100))
+})
+
+// #635: Act 3 Owen's winter survey camp PBR art pass — textures on disk, roughness floors, practical lights, and winter dressing.
+test('every winter camp PBR texture exists on disk and all winter props meet roughness >= 0.35', () => {
+  const textures = new Set(winter.flatMap((p) => (p.texture ? [p.texture] : [])))
+  for (const expected of [
+    'textures/help-tent-canvas-albedo.webp',
+    'textures/wood-floor-albedo.webp',
+    'textures/plank-siding-albedo.webp',
+    'textures/log-cabin-timber-albedo.webp',
+    'textures/corrugated-hangar-metal-albedo.webp',
+  ]) {
+    assert.ok(textures.has(expected), `missing expected owensCamp texture ${expected}`)
+  }
+  for (const tex of textures) {
+    assert.ok(existsSync(new URL(`../public/${tex}`, import.meta.url)), `texture missing on disk: ${tex}`)
+  }
+  for (const p of winter) {
+    const r = p.roughness ?? p.rough
+    assert.ok(r !== undefined && r >= 0.35 && r <= 1, `winter camp prop roughness ${r} must be in [0.35, 1]`)
+    if (p.metalness !== undefined) assert.ok(p.metalness >= 0 && p.metalness <= 1, `invalid metalness ${p.metalness}`)
+    assert.ok([p.box.x, p.box.z, p.box.w, p.box.d, p.h, p.y ?? 0].every(Number.isFinite), 'finite prop geometry')
+  }
+})
+
+test('winter camp includes warm lantern/stove practical lights, snow-capped spruce surround, and preserves spots', () => {
+  const lights = winter.filter((p) => p.light !== undefined)
+  assert.ok(lights.length >= 2, 'warm lantern and camp stove practical lights present')
+  for (const p of lights) {
+    assert.ok(p.light!.intensity > 0 && p.light!.range > 0, 'practical light has positive intensity and range')
+  }
+  const snowCaps = winter.filter((p) => p.shape === 'cone' && p.flat)
+  assert.ok(snowCaps.length >= 6, 'snow-capped spruce surround present')
+  assert.deepEqual(
+    owensCamp.spots.map((s) => s.id),
+    ['stove', 'cache', 'marker', JAKE],
+    'all camp spots preserved',
+  )
 })

@@ -96,12 +96,53 @@ export const CLUE_DETAIL: Readonly<Record<ClueId, Readonly<{ title: string; text
   },
 }
 
+const TEX_METAL = 'textures/corrugated-hangar-metal-albedo.webp'
+const TEX_PLANK = 'textures/plank-siding-albedo.webp'
+const TEX_TIMBER = 'textures/log-cabin-timber-albedo.webp'
+const TEX_CANVAS = 'textures/help-tent-canvas-albedo.webp'
+
 // Small hardware props on the engine cowling, drawn once the plane is down.
 export const clueProps: readonly Prop[] = [
-  { box: { x: -1.9, z: -0.05, w: 0.14, d: 0.14 }, h: 0.06, y: 0.95, color: '#8a2b20', shape: 'cylinder', while: 'wrecked' },
-  { box: { x: -2.95, z: -0.08, w: 0.12, d: 0.12 }, h: 0.16, y: 0.35, color: '#c8dce6', shape: 'cylinder', while: 'wrecked' },
-  { box: { x: -3.38, z: -0.6, w: 0.1, d: 0.08 }, h: 0.08, y: 0.28, color: '#a88456', while: 'wrecked' },
+  { box: { x: -1.9, z: -0.05, w: 0.14, d: 0.14 }, h: 0.06, y: 0.95, color: '#8a2b20', roughness: 0.46, metalness: 0.45, shape: 'cylinder', while: 'wrecked' },
+  { box: { x: -2.95, z: -0.08, w: 0.12, d: 0.12 }, h: 0.16, y: 0.35, color: '#c8dce6', roughness: 0.42, shape: 'cylinder', while: 'wrecked' },
+  { box: { x: -3.38, z: -0.6, w: 0.1, d: 0.08 }, h: 0.08, y: 0.28, color: '#a88456', texture: TEX_TIMBER, roughness: 0.84, while: 'wrecked' },
 ]
+
+// Winter crash-site dressing (non-solid, drawn once the plane is down): snow-banked crash trench, spilled wooden
+// supply crates, broken spruce limbs, torn cowling skin, and a subtle warm cockpit/beacon PropLight — all positioned
+// clear of walkable paths, wreckBot.ts routes, and Act 3 cutscene camera sightlines (including a3_crash_come_to).
+export const wreckDressing: readonly Prop[] = (
+  [
+    // Snow-banked crash trench skid and flanking berms leading east-southeast into the overturned fuselage.
+    { box: { x: 4.4, z: -0.55, w: 5.2, d: 1.45 }, h: 0.03, y: 0.015, color: '#cad4dc', roughness: 0.92, flat: true },
+    { box: { x: 0.2, z: -1.55, w: 5.6, d: 0.55 }, h: 0.28, y: 0, color: '#dce3e9', roughness: 0.92 },
+    { box: { x: 4.6, z: -1.45, w: 4.4, d: 0.5 }, h: 0.24, y: 0, color: '#dce3e9', roughness: 0.92 },
+    { box: { x: 4.9, z: 0.32, w: 3.6, d: 0.45 }, h: 0.2, y: 0, color: '#dce3e9', roughness: 0.92 },
+    // Subtle warm cockpit instrument / emergency beacon glow inside the overturned cabin dash.
+    {
+      box: { x: -1.55, z: -0.6, w: 0.18, d: 0.18 },
+      h: 0.14,
+      y: 0.92,
+      color: '#ffaa58',
+      glow: true,
+      roughness: 0.42,
+      shape: 'cylinder',
+      light: { color: '#ff9d4a', intensity: 1.4, range: 5.5, offsetY: 0.22 },
+    },
+    // Spilled wooden supply crates and shattered lids clear of the cabin door, fire, and engine walk paths.
+    { box: { x: 2.3, z: -3.55, w: 0.68, d: 0.5 }, h: 0.44, y: 0, color: '#7d6448', texture: TEX_PLANK, roughness: 0.84, rot: [0, 14, 0] },
+    { box: { x: 3.1, z: -3.85, w: 0.58, d: 0.44 }, h: 0.38, y: 0, color: '#6e583e', texture: TEX_PLANK, roughness: 0.84, rot: [0, -22, 8] },
+    { box: { x: 5.7, z: 2.85, w: 0.66, d: 0.48 }, h: 0.42, y: 0, color: '#7c6449', texture: TEX_PLANK, roughness: 0.84, rot: [0, 18, 0] },
+    { box: { x: 6.4, z: 2.45, w: 0.56, d: 0.42 }, h: 0.04, y: 0.02, color: '#866c50', texture: TEX_PLANK, roughness: 0.84, flat: true, rot: [0, -12, 0] },
+    { box: { x: -4.9, z: -1.85, w: 0.62, d: 0.46 }, h: 0.4, y: 0, color: '#755e44', texture: TEX_PLANK, roughness: 0.84, rot: [0, 26, 0] },
+    // Torn corrugated skin panels, canvas pack bundle, and snapped spruce limbs scattered in the snow.
+    { box: { x: 3.2, z: 2.45, w: 0.95, d: 0.55 }, h: 0.03, y: 0.02, color: '#b4b8b8', texture: TEX_METAL, roughness: 0.46, metalness: 0.45, flat: true, rot: [0, 24, 0] },
+    { box: { x: -3.6, z: -2.4, w: 0.82, d: 0.48 }, h: 0.03, y: 0.02, color: '#9ea4a6', texture: TEX_METAL, roughness: 0.48, metalness: 0.45, flat: true, rot: [0, -18, 0] },
+    { box: { x: 2.65, z: -2.85, w: 0.64, d: 0.36 }, h: 0.24, y: 0, color: '#9a9178', texture: TEX_CANVAS, roughness: 0.88, rot: [0, -15, 0] },
+    { box: { x: -6.2, z: -1.4, w: 0.18, d: 1.85 }, h: 0.16, y: 0, color: '#493728', texture: TEX_TIMBER, roughness: 0.88, rot: [0, 22, 0] },
+    { box: { x: -4.1, z: -4.2, w: 0.2, d: 1.6 }, h: 0.18, y: 0, color: '#493728', texture: TEX_TIMBER, roughness: 0.88, rot: [0, -28, 0] },
+  ] satisfies readonly Prop[]
+).map((p): Prop => ({ ...p, while: 'wrecked' }))
 
 // Close-up camera shots for each clue on the engine.
 export const CLUE_SHOTS: Readonly<Record<ClueId, Shot>> = {
