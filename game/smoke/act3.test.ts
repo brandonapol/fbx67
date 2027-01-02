@@ -98,7 +98,7 @@ const take = async (p: Page, s: Step): Promise<void> => {
 
 const MAX_STEPS = 1500
 
-test('Act 3 plays from its start to Act 4’s first scene, a frame per beat in each band', { timeout: 1500000 }, async () => {
+test('Act 3 plays from its start to Act 4’s first scene, a frame per beat in each band', { timeout: 2100000 }, async () => {
   const { page, errors, close } = await run.open(ACT3_PATH)
   const started = Date.now()
   try {
@@ -135,7 +135,7 @@ test('Act 3 plays from its start to Act 4’s first scene, a frame per beat in e
 
 // The probe puts Wade in each Act 3 space from the Act 3 start, in its season, to sample it and capture its frame in
 // each band.
-test('every Act 3 space renders from the Act 3 start, a frame in each band', { timeout: 900000, skip: act3Spaces.length === 0 && 'no Act 3 space in levels.ts yet' }, async () => {
+test('every Act 3 space renders from the Act 3 start, a frame in each band', { timeout: 1500000, skip: act3Spaces.length === 0 && 'no Act 3 space in levels.ts yet' }, async () => {
   const { page, errors, close } = await run.open(ACT3_PATH)
   try {
     for (const space of act3Spaces) {

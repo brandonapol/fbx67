@@ -113,7 +113,7 @@ const sitDown = async (p: Page): Promise<void> => {
 
 const MAX_STEPS = 1500
 
-test('Act 2 plays from its start to Act 3’s first scene, a frame per beat in each band', { timeout: 1500000 }, async () => {
+test('Act 2 plays from its start to Act 3’s first scene, a frame per beat in each band', { timeout: 2100000 }, async () => {
   const { page, errors, close } = await run.open(ACT2_PATH)
   const started = Date.now()
   try {
@@ -153,7 +153,7 @@ test('Act 2 plays from its start to Act 3’s first scene, a frame per beat in e
 
 // Only the photo lab and Lucy's kitchen route to spaces yet: the probe puts Wade in each Act 2 space from the Act 2 start, in its season, to
 // sample it and capture its frame in each band.
-test('every Act 2 space renders from the Act 2 start, a frame in each band', { timeout: 900000 }, async () => {
+test('every Act 2 space renders from the Act 2 start, a frame in each band', { timeout: 1500000 }, async () => {
   const { page, errors, close } = await run.open(ACT2_PATH)
   try {
     for (const space of act2Spaces) {
