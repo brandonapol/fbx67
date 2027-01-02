@@ -36,20 +36,21 @@ Generated from parameters by committed code; no third-party content except the m
 | `pickup50s` | `vehiclePieces` in `game/tools/procedural.ts` | `buildings.pickup50s` in `environment.json` |
 | `wagon50s` | `vehiclePieces` in `game/tools/procedural.ts` | `buildings.wagon50s` in `environment.json` |
 | Silver Pan dressing | `pieces` in `game/src/silverPan.ts` | Gray-box primitives (box, cylinder, cone) in flat colors, no textures or meshes |
-| Help tent dressing (St. Joseph's in the flood) | `pieces` and the furniture in `game/src/hospital.ts` | Gray-box primitives (box, cylinder) in flat colors, no textures or meshes |
-| Land office dressing (Act 1, after the water) | `pieces` in `game/src/landoffice.ts` | Gray-box primitives (box, cylinder) in flat colors, no textures or meshes |
+| Help tent dressing (St. Joseph's in the flood) | `pieces` and the furniture in `game/src/hospital.ts` | Grounded 1967 PBR primitives with Nano Banana albedos (`help-tent-canvas-albedo`, `wood-floor-albedo`, `plank-siding-albedo`) and practical 2700 K drop lamps (#469) |
+| Land office dressing (Act 1, after the water) | `pieces` in `game/src/landoffice.ts` | Grounded 1967 PBR primitives with Nano Banana albedos (`flooded-linoleum-albedo`, `wood-floor-albedo`, `plank-siding-albedo`, `flood-concrete-albedo`, `land-office-plat`, `land-office-survey-photo`) and practical desk/counter lamps (#469) |
 
 The Silver Pan's neon and tin signs advertise made-up brands and carry no lettering, logos or real trade dress. Its
 framed photographs of a gold dredge and a sternwheeler riverboat now have original Nano Banana art in
 `game/public/textures/` (#463); wiring them onto the room's frame meshes waits for #468.
 
-The help tent's dressing is original, ours: the hospital's crates, records boxes and the crucifix carry no
-lettering, names or marks. Its Act 1 target frame (`docs/art/targets/help-tent.webp`, #120) sets the lighting and
-palette; real 3D art waits for the art pass.
+The help tent's dressing is original, ours: the hospital's slatted crates, records boxes, medicine table, and crucifix
+carry no lettering, names or marks, and its weathered olive canvas shell, plank floor, duckboards, and slatted crates
+use Nano Banana textures in `game/public/textures/` with practical 2700 K bare-bulb drop lamps and cool flap fill (#463, #469).
 
-The land office's dressing is original, ours: its ledgers, notices and flags carry no lettering, seals or marks, and
-its framed survey photographs, township plats, silt-tracked linoleum floor, upper wood stair/mezzanine and damp
-foundation trim use Nano Banana textures in `game/public/textures/` (#463, #469).
+The land office's dressing is original, ours: its ledgers, notices, filing cabinets, counter railing, and flags carry
+no lettering, trademarks, seals or marks, and its framed survey photographs, township plats, silt-tracked linoleum
+floor, wainscot wall paneling, upper wood stair/mezzanine, drafting table, and damp foundation trim use Nano Banana
+textures in `game/public/textures/` (#463, #469).
 
 ## Characters
 
