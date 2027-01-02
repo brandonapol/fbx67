@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
@@ -7,12 +8,14 @@ import type { Game } from './prologue.ts'
 import { available, focus, interact, label, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
-import { GO, SPAWN, TABLE_SPOT } from './kitchen.ts'
+import { GO, SPAWN, TABLE_AT, TABLE_SPOT, kitchen } from './kitchen.ts'
+import { winterKitchen } from './confession.ts'
+import { solids } from './levels.ts'
 import { DIAL_SPOT, LAB_SPOT, spawnAt } from './eielson.ts'
 import type { MissionEnding } from '../../text-game/src/missions.ts'
 import { SET, engineSenders, walk } from './notesRatchet.ts'
 import { ACT2_PATH } from '../smoke/act2Plan.ts'
-import { angleTo, distance, sub, vec } from './world.ts'
+import { angleTo, blocked, distance, sub, vec } from './world.ts'
 
 // Lucy's kitchen (kitchen.ts): the hotel bar (a2_hotel) and the Major's cabinet (a2_co_ask) start at her table.
 // Wade comes in at the door, walks to the table, and the scene's own menu asks what he does; the mission plays on
@@ -180,4 +183,61 @@ test("the ratchet counts Lucy's table as the sender of the photo lab's refusal",
   const at = engineSenders(walk()).filter((s) => s.key === 'thePhotoLab:refused')
   assert.ok(at.length > 0)
   at.forEach((s) => assert.deepEqual([s.space, s.spot], ['kitchen', TABLE_SPOT.id]))
+})
+
+const luma709 = (hex: string): number => {
+  const n = Number.parseInt(hex.slice(1), 16)
+  return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
+}
+
+// #626: Eli & Lucy's kitchen (Act 2 autumn + Act 3 winter) art pass — PBR textures, roughness/luma floors, lighting, and dressing.
+test('kitchen and winterKitchen PBR textures exist on disk and meet roughness and Rec.709 luma floors', () => {
+  for (const space of [kitchen, winterKitchen]) {
+    const textures = new Set(space.props.flatMap((p) => (p.texture ? [p.texture] : [])))
+    for (const expected of ['textures/wood-floor-albedo.webp', 'textures/plank-siding-albedo.webp']) {
+      assert.ok(textures.has(expected), `${space.id} missing expected texture ${expected}`)
+    }
+    for (const tex of textures) {
+      assert.ok(existsSync(new URL(`../public/${tex}`, import.meta.url)), `texture missing on disk: ${tex}`)
+    }
+    for (const p of space.props) {
+      const r = p.roughness ?? p.rough
+      if (r !== undefined) assert.ok(r >= 0.35 && r <= 1, `${space.id}: roughness ${r} violates >= 0.35 floor`)
+      if (p.metalness !== undefined) assert.ok(p.metalness >= 0 && p.metalness <= 1, `${space.id}: invalid metalness ${p.metalness}`)
+      assert.ok(luma709(p.color) >= 16, `${space.id}: color ${p.color} violates Rec.709 luma >= 16`)
+      assert.ok([p.box.x, p.box.z, p.box.w, p.box.d, p.h, p.y ?? 0].every(Number.isFinite), `${space.id}: prop geometry must be finite`)
+    }
+  }
+})
+
+test('kitchen and winterKitchen carry hanging pendant lights, domestic dressing, and frosted winter panes clear of paths', () => {
+  for (const space of [kitchen, winterKitchen]) {
+    const props = space.props
+    const lights = props.filter((p) => p.light !== undefined)
+    assert.ok(lights.length >= 2, `${space.id}: expected pendant and window practical lights`)
+    assert.ok(
+      lights.some((p) => Math.abs(p.box.x - TABLE_AT.x) < 0.1 && Math.abs(p.box.z - TABLE_AT.z) < 0.1 && (p.y ?? 0) > 2.0),
+      `${space.id}: warm hanging kitchen pendant lamp over table`,
+    )
+    assert.ok(props.some((p) => p.flat && p.texture === 'textures/wood-floor-albedo.webp' && p.roughness === 0.8), `${space.id}: PBR wood floor`)
+    assert.ok(props.some((p) => p.texture === 'textures/plank-siding-albedo.webp' && p.roughness === 0.86), `${space.id}: timber wainscot`)
+    assert.ok(props.some((p) => p.shape === 'cylinder' && p.h >= 2.0 && p.box.x < -2.0 && p.box.z > 1.5), `${space.id}: vertical stovepipe`)
+    assert.ok(props.some((p) => p.shape === 'cylinder' && p.box.x < -2.0 && p.box.z > 1.5 && (p.y ?? 0) > 0.85 && p.h < 0.3), `${space.id}: enamel kettle`)
+    assert.ok(props.some((p) => p.solid && Math.abs((p.y ?? 0) + p.h - 0.75) < 1e-6 && p.box.x === TABLE_AT.x && p.box.z === TABLE_AT.z), `${space.id}: pine table top at y=0.75`)
+    assert.ok(props.some((p) => p.flat && Math.abs((p.y ?? 0) - 0.75) < 0.01 && p.box.z === TABLE_AT.z), `${space.id}: woven table runner`)
+    assert.ok(props.some((p) => p.flat && (p.y ?? 0) < 0.05 && p.box.w > 1.4 && p.box.w < 2.0), `${space.id}: braided kitchen rug`)
+    assert.ok(props.filter((p) => p.shape === 'cylinder' && Math.abs((p.y ?? 0) - 0.75) < 0.01).length >= 2, `${space.id}: enamel coffee mugs`)
+    assert.ok(props.filter((p) => p.shape === 'cylinder' && Math.abs((p.y ?? 0) - 0.9) < 0.01 && p.box.x > 2.2).length >= 3, `${space.id}: tin canisters`)
+    assert.ok(props.filter((p) => p.shape === 'cylinder' && (p.y ?? 0) > 1.4 && (p.y ?? 0) < 2.0).length >= 8, `${space.id}: dry-goods jars on wall shelves`)
+    assert.ok(props.filter((p) => p.shape === 'cylinder' && p.box.z < -2.2 && (p.y ?? 0) > 1.5).length >= 4, `${space.id}: wooden coat hooks by door`)
+
+    const roomSolids = solids(space)
+    assert.equal(blocked(SPAWN, roomSolids), false, `${space.id}: SPAWN clear`)
+    assert.equal(blocked(vec(-0.5, 0), roomSolids), false, `${space.id}: walking lane to table clear`)
+  }
+  // winterKitchen swaps the autumn glow window for frosted winter panes + frost rime + curtains.
+  assert.ok(
+    winterKitchen.props.some((p) => p.box.x > 2.8 && p.box.z === 0 && !p.glow && p.color === '#8ca2b8'),
+    'winterKitchen frosted winter windowpane',
+  )
 })

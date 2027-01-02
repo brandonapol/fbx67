@@ -8,7 +8,7 @@ import type { Interactable, Vec } from './world.ts'
 import { angleTo, vec } from './world.ts'
 import { eielson, spawnAt } from './eielson.ts'
 import { yawOf } from './downtown.ts'
-import { SPAWN as KITCHEN_DOOR, SPAWN_FACING as KITCHEN_FACING, TABLE_AT, kitchen } from './kitchen.ts'
+import { SPAWN as KITCHEN_DOOR, SPAWN_FACING as KITCHEN_FACING, TABLE_AT, kitchen, kitchenProps } from './kitchen.ts'
 
 // Lucy's confession (design.md, "Lucy's Confession"; #148) and what comes of it. She stops Wade where his rash plan
 // left him: on the street short of Tolliver's office, on the cabin road, or outside his house (`tollivers`, three sets
@@ -215,13 +215,13 @@ const KITCHEN_CHOICES: readonly Interactable[] = [
   { id: 'turn:lucysKitchen', x: -1.4, z: 0.8, r: 1.6, note: 'turn' },
 ]
 
-// The room from the fall (kitchen.ts) with the curtains shut over its window, and the folder on the table.
+// The room from the fall (kitchen.ts) with frosted winter windowpanes and curtains, and the folder on the table.
 export const winterKitchen: Space = {
   ...kitchen,
   id: 'winterKitchen',
   act: WINTER,
   scenes: confessionsAt((p) => p === 'lucysKitchen'),
-  props: [...kitchen.props.map((p): Prop => (p.glow ? { ...p, color: '#7d4a3a', glow: false } : p)), ...folderAt(vec(TABLE_AT.x + 0.42, TABLE_AT.z + 0.1), 0.75)],
+  props: [...kitchenProps(true), ...folderAt(vec(TABLE_AT.x + 0.42, TABLE_AT.z + 0.1), 0.75)],
   spots: [KITCHEN_SPOT, ...KITCHEN_CHOICES],
 }
 
