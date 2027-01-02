@@ -263,46 +263,288 @@ export const overheard = (s: State, bar: Bar | undefined): readonly Overheard[] 
 
 // --- The room ---
 
-const wall = (x: number, z: number, w: number, d: number, color: string): Prop => ({ box: { x, z, w, d }, h: CEILING, color, solid: true, occludes: true })
+const FLOOR_Y = 0.02
+const NORTH = -D / 2 + 0.1
+const SOUTH = D / 2 - 0.1
+const WEST = -W / 2 + 0.1
+const EAST = W / 2 - 0.1
 
-const panel = '#6b4a32'
-const plaster = '#a89a80'
-const oak = '#5a4630'
-const brass = '#9a8040'
+const panel = '#5e422e'
+const plaster = '#9c8d74'
+const mahogany = '#4a2b1d'
+const mahoganyTop = '#3c2217'
+const oak = '#5a422c'
+const brass = '#b89444'
+const oxblood = '#6b2c26'
+const tungsten = '#ffb870'
+const bulbGlow = '#ffe2a4'
 
-const on = (x: number, z: number, w: number, d: number, y: number, h: number, color: string, solid = false): Prop => ({ box: { x, z, w, d }, h, y, color, ...(solid ? { solid } : {}) })
+const wall = (x: number, z: number, w: number, d: number, color = plaster): Prop => ({
+  box: { x, z, w, d },
+  h: CEILING,
+  color,
+  roughness: 0.88,
+  solid: true,
+  occludes: true,
+})
 
-const stool = (s: Seat): readonly Prop[] => [on(s.at.x, s.at.z, 0.36, 0.36, 0, 0.62, '#3e2f20')]
+const on = (
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  y: number,
+  h: number,
+  color: string,
+  solid = false,
+  roughness = 0.72,
+  metalness?: number,
+): Prop => ({
+  box: { x, z, w, d },
+  h,
+  y,
+  color,
+  roughness,
+  ...(metalness !== undefined ? { metalness } : {}),
+  ...(solid ? { solid } : {}),
+})
+
+const wainscot = (x: number, z: number, w: number, d: number, h = 1.15): Prop => ({
+  box: { x, z, w, d },
+  h,
+  y: FLOOR_Y,
+  color: panel,
+  texture: 'textures/plank-siding-albedo.webp',
+  tile: [Math.max(1, Math.round(Math.max(w, d) / 1.8)), 1],
+  roughness: 0.84,
+})
+
+const chairRail = (x: number, z: number, w: number, d: number, y = 1.17): readonly Prop[] => [
+  on(x, z, w, d, y, 0.05, oak, false, 0.62),
+  on(x, z, w, d, y + 0.05, 0.018, brass, false, 0.38, 0.52),
+]
+
+// Cushioned barstool: turned oak pedestal, brass footrest ring, and oxblood leather seat (top = 0.62, non-solid).
+const cushionedStool = (x: number, z: number): readonly Prop[] => [
+  { ...on(x, z, 0.34, 0.34, FLOOR_Y, 0.03, '#3b281c', false, 0.7), shape: 'cylinder' },
+  { ...on(x, z, 0.08, 0.08, FLOOR_Y + 0.03, 0.49, oak, false, 0.66), shape: 'cylinder' },
+  { ...on(x, z, 0.3, 0.3, 0.22, 0.025, brass, false, 0.38, 0.5), shape: 'cylinder' },
+  { ...on(x, z, 0.36, 0.36, 0.54, 0.08, oxblood, false, 0.56), shape: 'cylinder' },
+]
+
+// Lounge chair for seated patrons (non-solid, seat top = 0.46).
+const loungeChair = (x: number, z: number, backDx: number, backDz: number): readonly Prop[] => [
+  on(x, z, 0.44, 0.44, 0.41, 0.05, oxblood, false, 0.62),
+  ...[[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]].map(([dx, dz]) =>
+    on(x + dx!, z + dz!, 0.045, 0.045, FLOOR_Y, 0.39, mahoganyTop, false, 0.68),
+  ),
+  on(
+    x + backDx * 0.2,
+    z + backDz * 0.2,
+    backDx !== 0 ? 0.05 : 0.44,
+    backDz !== 0 ? 0.05 : 0.44,
+    0.46,
+    0.44,
+    mahogany,
+    false,
+    0.66,
+  ),
+]
+
+// Warm brass table lamp resting on a 0.75 m tabletop.
+const tableLamp = (x: number, z: number): readonly Prop[] => [
+  { ...on(x, z, 0.14, 0.14, 0.75, 0.03, brass, false, 0.38, 0.55), shape: 'cylinder' },
+  { ...on(x, z, 0.035, 0.035, 0.78, 0.2, brass, false, 0.38, 0.55), shape: 'cylinder' },
+  {
+    ...on(x, z, 0.22, 0.22, 0.96, 0.16, '#edd5a4', false, 0.68),
+    shape: 'cone',
+    glow: true,
+    light: { color: tungsten, intensity: 0.72, range: 4.2, offsetY: 0.04 },
+  },
+]
+
+// Low-key brass wall sconce with frosted warm shade and practical point light.
+const wallSconce = (x: number, z: number, facing: 'south' | 'north' | 'west'): readonly Prop[] => {
+  const dx = facing === 'west' ? -0.06 : 0
+  const dz = facing === 'south' ? 0.06 : facing === 'north' ? -0.06 : 0
+  return [
+    on(x, z, facing === 'west' ? 0.03 : 0.12, facing === 'west' ? 0.12 : 0.03, 1.88, 0.18, brass, false, 0.38, 0.55),
+    on(x + dx * 0.6, z + dz * 0.6, 0.04, 0.04, 1.94, 0.04, brass, false, 0.38, 0.55),
+    {
+      ...on(x + dx, z + dz, 0.12, 0.12, 1.98, 0.15, '#ffd89e', false, 0.58),
+      shape: 'cylinder',
+      glow: true,
+      light: { color: '#ffb468', intensity: 0.65, range: 4.6, offsetY: 0.02 },
+    },
+  ]
+}
+
+// Framed period print (riverboat or dredge) hung flat on a wall.
+const framedPrint = (
+  x: number,
+  z: number,
+  along: 'x' | 'z',
+  span: number,
+  h: number,
+  y: number,
+  texture: string,
+  faceDir: 1 | -1,
+): readonly Prop[] => [
+  on(x, z, along === 'x' ? span + 0.08 : 0.03, along === 'z' ? span + 0.08 : 0.03, y - 0.04, h + 0.08, mahoganyTop, false, 0.62),
+  {
+    ...on(
+      x + (along === 'z' ? faceDir * 0.02 : 0),
+      z + (along === 'x' ? faceDir * 0.02 : 0),
+      along === 'x' ? span : 0.012,
+      along === 'z' ? span : 0.012,
+      y,
+      h,
+      '#e4ddd0',
+      false,
+      0.66,
+    ),
+    texture,
+  },
+]
+
+// Brass ceiling pendant fixture over the bar and Tolliver's booth (y >= 2.34, clear of cutscene sightlines).
+const barPendant = (x: number, z: number, intensity: number, range: number): readonly Prop[] => [
+  { ...on(x, z, 0.03, 0.03, 2.52, 0.48, brass, false, 0.4, 0.52), shape: 'cylinder' },
+  { ...on(x, z, 0.34, 0.34, 2.38, 0.16, '#384a3c', false, 0.48), shape: 'cone' },
+  {
+    ...on(x, z, 0.14, 0.14, 2.34, 0.07, bulbGlow, false, 0.5),
+    shape: 'cylinder',
+    glow: true,
+    light: { color: tungsten, intensity, range, offsetY: -0.14 },
+  },
+]
+
+const bottleColors = ['#6e4424', '#3f5734', '#563424', '#b8b29c', '#4b3b28']
 
 const props: readonly Prop[] = [
-  // The walls, the door in the north one.
-  wall((-W / 2 + DOOR_X - DOOR / 2) / 2, -D / 2, DOOR_X - DOOR / 2 + W / 2, 0.2, panel),
-  wall((W / 2 + DOOR_X + DOOR / 2) / 2, -D / 2, W / 2 - DOOR_X - DOOR / 2, 0.2, panel),
-  wall(0, D / 2, W, 0.2, panel),
-  wall(-W / 2, 0, 0.2, D, panel),
-  wall(W / 2, 0, 0.2, D, panel),
+  // PBR wood plank floor.
+  {
+    box: { x: 0, z: 0, w: W - 0.2, d: D - 0.2 },
+    h: FLOOR_Y,
+    color: '#7a6048',
+    texture: 'textures/wood-floor-albedo.webp',
+    tile: [5, 4],
+    roughness: 0.78,
+    flat: true,
+  },
+  // Perimeter walls (north door gap at DOOR_X = -4, DOOR = 1.2).
+  wall((-W / 2 + DOOR_X - DOOR / 2) / 2, -D / 2, DOOR_X - DOOR / 2 + W / 2, 0.2),
+  wall((W / 2 + DOOR_X + DOOR / 2) / 2, -D / 2, W / 2 - DOOR_X - DOOR / 2, 0.2),
+  wall(0, D / 2, W, 0.2),
+  wall(-W / 2, 0, 0.2, D),
+  wall(W / 2, 0, 0.2, D),
+  // Dark wainscot paneling + oak/brass chair rail on all four walls.
+  wainscot(-5.75, NORTH + 0.02, 2.3, 0.04),
+  ...chairRail(-5.75, NORTH + 0.025, 2.3, 0.05),
+  wainscot(-1.05, NORTH + 0.02, 4.7, 0.04),
+  ...chairRail(-1.05, NORTH + 0.025, 4.7, 0.05),
+  wainscot(2.5, NORTH + 0.02, 2.4, 0.04, 0.86),
+  wainscot(5.3, NORTH + 0.02, 3.2, 0.04),
+  ...chairRail(5.3, NORTH + 0.025, 3.2, 0.05),
+  wainscot(0, SOUTH - 0.02, W - 0.24, 0.04),
+  ...chairRail(0, SOUTH - 0.025, W - 0.24, 0.05),
+  wainscot(WEST + 0.02, 0, 0.04, D - 0.24),
+  ...chairRail(WEST + 0.025, 0, 0.05, D - 0.24),
+  wainscot(EAST - 0.02, 0, 0.04, D - 0.24),
+  ...chairRail(EAST - 0.025, 0, 0.05, D - 0.24),
+  // Oak door casing around the Second Avenue entry.
+  on(DOOR_X - DOOR / 2 - 0.04, NORTH + 0.02, 0.08, 0.08, FLOOR_Y, 2.2, mahoganyTop, false, 0.66),
+  on(DOOR_X + DOOR / 2 + 0.04, NORTH + 0.02, 0.08, 0.08, FLOOR_Y, 2.2, mahoganyTop, false, 0.66),
+  on(DOOR_X, NORTH + 0.02, DOOR + 0.16, 0.08, 2.2, 0.1, mahoganyTop, false, 0.66),
   // Second Avenue through the door.
-  { box: { x: DOOR_X, z: -D / 2 - 0.6, w: DOOR + 0.6, d: 0.6 }, h: 0.02, color: '#5c5c58', flat: true },
-  // The bar down the west wall, the back bar's bottles and mirror behind it, the brass rail.
-  on(-5.2, 0.5, 0.8, 6.5, 0, 1.08, oak, true),
-  on(-6.6, 0.5, 0.5, 6.5, 0, 0.95, '#4e3826', true),
-  on(-6.82, 0.5, 0.05, 4.0, 1.3, 1.0, '#9aa4a8'),
-  on(-4.7, 0.5, 0.04, 6.5, 0.2, 0.04, brass),
-  ...[-2.0, -1.2, -0.4, 0.4, 1.2, 2.0, 2.8].map((z, i) => ({ ...on(-6.6, z, 0.12, 0.12, 0.95, 0.3, i % 2 ? '#4a6a3a' : '#7a4a2a'), shape: 'cylinder' as const })),
-  // Tables in the room: the contractors' by the window, the professors' chessboard.
-  on(1.2, -2.6, 1.0, 1.0, 0, 0.75, oak, true),
-  on(-0.6, 3.6, 0.9, 0.9, 0, 0.75, oak, true),
-  on(-0.6, 3.6, 0.4, 0.4, 0.75, 0.02, '#d8d2c0'),
-  // The window on Second, the light off it.
-  { box: { x: 2.5, z: -D / 2 + 0.12, w: 2.4, d: 0.06 }, h: 1.3, y: 0.9, color: '#c9d2da', glow: true },
+  { box: { x: DOOR_X, z: -D / 2 - 0.6, w: DOOR + 0.6, d: 0.6 }, h: 0.02, color: '#5c5c58', roughness: 0.9, flat: true },
+  // Mahogany bar counter, satin top, brass footrail & brackets, taps, and till along the west wall.
+  {
+    box: { x: -5.2, z: 0.5, w: 0.76, d: 6.5 },
+    h: 1.08,
+    y: 0,
+    color: mahogany,
+    texture: 'textures/plank-siding-albedo.webp',
+    tile: [1, 3],
+    roughness: 0.72,
+    solid: true,
+  },
+  on(-5.18, 0.5, 0.86, 6.6, 1.08, 0.05, mahoganyTop, false, 0.42),
+  { ...on(-4.72, 0.5, 0.045, 6.4, 0.2, 0.045, brass, false, 0.38, 0.5), shape: 'box' },
+  ...[-2.4, -0.8, 0.8, 2.4, 3.5].map((z) => on(-4.79, z, 0.12, 0.03, 0.2, 0.03, brass, false, 0.38, 0.5)),
+  // Brass draft taps & vintage till on the bar top.
+  ...[-1.15, -0.95].map((z) => ({ ...on(-5.32, z, 0.055, 0.055, 1.13, 0.26, brass, false, 0.38, 0.55), shape: 'cylinder' as const })),
+  on(-5.35, -2.15, 0.34, 0.42, 1.13, 0.28, '#8a7244', false, 0.42, 0.52),
+  // Backbar cabinet, bottle shelf, framed mirror, and muted glass bottles.
+  on(-6.6, 0.5, 0.5, 6.5, 0, 0.95, mahogany, true, 0.68),
+  on(-6.58, 0.5, 0.54, 6.54, 0.95, 0.04, mahoganyTop, false, 0.48),
+  on(-6.7, 0.5, 0.24, 4.2, 1.38, 0.04, mahoganyTop, false, 0.58),
+  on(-6.84, 0.5, 0.04, 4.28, 1.24, 1.12, mahoganyTop, false, 0.58),
+  on(-6.81, 0.5, 0.025, 4.08, 1.3, 1.0, '#9aa6ac', false, 0.35, 0.48),
+  ...Array.from({ length: 12 }, (_, i): Prop => ({
+    ...on(-6.6, -2.2 + i * 0.48, 0.1, 0.1, 0.99, 0.26 + (i % 3) * 0.04, bottleColors[i % bottleColors.length]!, false, 0.38),
+    shape: 'cylinder',
+  })),
+  ...Array.from({ length: 8 }, (_, i): Prop => ({
+    ...on(-6.68, -1.2 + i * 0.48, 0.09, 0.09, 1.42, 0.24 + (i % 2) * 0.05, bottleColors[(i + 2) % bottleColors.length]!, false, 0.38),
+    shape: 'cylinder',
+  })),
+  // Cushioned barstools along the bar (non-solid; includes the bush pilot's seat at -4.4, -0.4).
+  ...[-1.6, -0.4, 0.8, 2.0].flatMap((z) => cushionedStool(-4.4, z)),
+  // Lounge tables: the contractors' by the window, the professors' chessboard table, each with a warm brass table lamp.
+  on(1.2, -2.6, 1.0, 1.0, 0.7, 0.05, mahoganyTop, true, 0.48),
+  { ...on(1.2, -2.6, 0.14, 0.14, FLOOR_Y, 0.68, mahogany, false, 0.66), shape: 'cylinder' },
+  { ...on(1.2, -2.6, 0.48, 0.48, FLOOR_Y, 0.04, mahoganyTop, false, 0.66), shape: 'cylinder' },
+  ...tableLamp(1.48, -2.32),
+  ...[[0.98, -2.75], [1.45, -2.78]].map(([x, z]) => ({ ...on(x!, z!, 0.07, 0.07, 0.75, 0.11, '#c8b282', false, 0.38), shape: 'cylinder' as const })),
+  ...loungeChair(1.2, -3.5, 0, -1),
+  ...loungeChair(2.1, -2.6, 1, 0),
+  on(-0.6, 3.6, 0.9, 0.9, 0.7, 0.05, mahoganyTop, true, 0.48),
+  { ...on(-0.6, 3.6, 0.14, 0.14, FLOOR_Y, 0.68, mahogany, false, 0.66), shape: 'cylinder' },
+  { ...on(-0.6, 3.6, 0.44, 0.44, FLOOR_Y, 0.04, mahoganyTop, false, 0.66), shape: 'cylinder' },
+  on(-0.55, 3.62, 0.44, 0.44, 0.75, 0.015, mahoganyTop, false, 0.62),
+  on(-0.55, 3.62, 0.38, 0.38, 0.765, 0.01, '#d8d2c0', false, 0.74),
+  ...tableLamp(-0.88, 3.32),
+  ...loungeChair(-1.45, 3.6, -1, 0),
+  ...loungeChair(0.25, 3.6, 1, 0),
+  // The window on Second Avenue, with oak frame, sill, and mullions.
+  on(2.5, NORTH + 0.03, 2.52, 0.1, 0.86, 0.05, mahoganyTop, false, 0.64),
+  on(2.5, NORTH + 0.03, 2.52, 0.08, 2.2, 0.06, mahoganyTop, false, 0.64),
+  on(1.28, NORTH + 0.03, 0.06, 0.08, 0.9, 1.3, mahoganyTop, false, 0.64),
+  on(3.72, NORTH + 0.03, 0.06, 0.08, 0.9, 1.3, mahoganyTop, false, 0.64),
+  on(2.5, NORTH + 0.04, 0.04, 0.04, 0.9, 1.3, mahoganyTop, false, 0.64),
+  on(2.5, NORTH + 0.04, 2.4, 0.04, 1.55, 0.04, mahoganyTop, false, 0.64),
+  { box: { x: 2.5, z: -D / 2 + 0.12, w: 2.4, d: 0.06 }, h: 1.3, y: 0.9, color: '#c9d2da', roughness: 0.42, glow: true },
+  // Framed riverboat and dredge prints on the north, south, and east walls.
+  ...framedPrint(-1.2, NORTH + 0.025, 'x', 0.72, 0.52, 1.56, 'textures/silver-pan-riverboat.webp', 1),
+  ...framedPrint(-2.8, SOUTH - 0.025, 'x', 0.72, 0.52, 1.56, 'textures/silver-pan-dredge.webp', -1),
+  ...framedPrint(1.2, SOUTH - 0.025, 'x', 0.72, 0.52, 1.56, 'textures/silver-pan-riverboat.webp', -1),
+  ...framedPrint(EAST - 0.025, -1.4, 'z', 0.72, 0.52, 1.56, 'textures/silver-pan-dredge.webp', -1),
+  ...framedPrint(EAST - 0.025, 0.8, 'z', 0.72, 0.52, 1.56, 'textures/silver-pan-riverboat.webp', -1),
+  // Warm low-key brass wall sconces.
+  ...wallSconce(0.1, NORTH + 0.02, 'south'),
+  ...wallSconce(EAST - 0.02, -0.3, 'west'),
+  ...wallSconce(-0.8, SOUTH - 0.02, 'north'),
   // Tolliver's back booth: the partition to the ceiling, and the booth filling the alcove, its table between the two men.
-  { box: PARTITION, h: CEILING, color: panel, solid: true, occludes: true },
-  { box: BOOTH, h: 0.75, color: '#4e3826', solid: true },
-  on(5.5, 3.9, 0.9, 1.2, 0.75, 0.02, '#3e2f20'),
-  ...[5.3, 5.7].map((z) => ({ ...on(5.5, z - 0.15, 0.1, 0.1, 0.77, 0.14, '#c8b88a'), shape: 'cylinder' as const })),
-  // The lamps over the booth and the bar.
-  ...[vec(5.5, 3.9), vec(-5.2, -1.5), vec(-5.2, 2.5)].map((p) => ({ ...on(p.x, p.z, 0.3, 0.3, 2.4, 0.2, '#ffc27a'), glow: true, shape: 'cylinder' as const })),
-  ...seats.flatMap(stool),
+  {
+    box: PARTITION,
+    h: CEILING,
+    color: panel,
+    texture: 'textures/plank-siding-albedo.webp',
+    tile: [2, 2],
+    roughness: 0.84,
+    solid: true,
+    occludes: true,
+  },
+  { box: BOOTH, h: 0.75, color: mahogany, roughness: 0.68, solid: true },
+  on(5.5, 3.9, 0.9, 1.2, 0.75, 0.025, mahoganyTop, false, 0.46),
+  ...[5.3, 5.7].map((z) => ({ ...on(5.5, z - 0.15, 0.09, 0.09, 0.775, 0.13, '#c8b88a', false, 0.38), shape: 'cylinder' as const })),
+  // Practical brass pendants over the booth and the bar.
+  ...barPendant(5.5, 3.9, 1.05, 5.2),
+  ...barPendant(-5.2, -1.5, 1.05, 5.4),
+  ...barPendant(-5.2, 2.5, 1.05, 5.4),
+  // Wade's playable corner/bar/door stools.
+  ...seats.flatMap((s) => cushionedStool(s.at.x, s.at.z)),
 ]
 
 // The two at the booth, and the room around them: the bartender, the waitress, the gray-haired bush pilot at the bar,

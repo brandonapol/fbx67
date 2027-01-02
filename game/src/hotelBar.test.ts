@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
@@ -347,4 +348,61 @@ test('the ratchet counts the hotel bar\'s set as the sender of heard most and he
   assert.deepEqual([...new Set(at.filter((s) => s.space === 'hotelBar').map((s) => s.key))].sort(), ['theHotelBar:heardMost', 'theHotelBar:heardPieces'])
   assert.deepEqual([...new Set(at.filter((s) => s.key === 'theHotelBar:skipped').map((s) => `${s.space}/${s.spot}`))], [`kitchen/${TABLE_SPOT.id}`])
   assert.ok(at.every((s) => s.key === 'theHotelBar:skipped' || (s.space === 'hotelBar' && s.spot === SET)), 'heard most and pieces only from the set')
+})
+
+const luma709 = (hex: string): number => {
+  const n = Number.parseInt(hex.slice(1), 16)
+  return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
+}
+
+// #626: Nordale Hotel lounge interior art pass — PBR textures, roughness/luma floors, practical lights, and dressing.
+test('hotelBar PBR textures exist on disk and every prop meets roughness and Rec.709 luma floors', () => {
+  const textures = new Set(hotelBar.props.flatMap((p) => (p.texture ? [p.texture] : [])))
+  for (const expected of [
+    'textures/wood-floor-albedo.webp',
+    'textures/plank-siding-albedo.webp',
+    'textures/silver-pan-riverboat.webp',
+    'textures/silver-pan-dredge.webp',
+  ]) {
+    assert.ok(textures.has(expected), `missing expected texture ${expected}`)
+  }
+  for (const tex of textures) {
+    assert.ok(existsSync(new URL(`../public/${tex}`, import.meta.url)), `texture missing on disk: ${tex}`)
+  }
+  for (const p of hotelBar.props) {
+    const r = p.roughness ?? p.rough
+    if (r !== undefined) assert.ok(r >= 0.35 && r <= 1, `roughness ${r} violates >= 0.35 floor`)
+    if (p.metalness !== undefined) assert.ok(p.metalness >= 0 && p.metalness <= 1, `invalid metalness ${p.metalness}`)
+    assert.ok(luma709(p.color) >= 16, `color ${p.color} violates Rec.709 luma >= 16`)
+    assert.ok([p.box.x, p.box.z, p.box.w, p.box.d, p.h, p.y ?? 0].every(Number.isFinite), 'prop geometry must be finite')
+  }
+})
+
+test('hotelBar carries warm practical table lamps, wall sconces, and bar/booth pendants', () => {
+  const lights = hotelBar.props.filter((p) => p.light !== undefined)
+  assert.ok(lights.length >= 8, `expected at least 8 practical lights, got ${lights.length}`)
+  for (const p of lights) {
+    assert.ok(p.light!.intensity > 0 && Number.isFinite(p.light!.intensity))
+    assert.ok(p.light!.range > 0 && Number.isFinite(p.light!.range))
+  }
+  assert.ok(lights.filter((p) => (p.y ?? 0) > 0.9 && (p.y ?? 0) < 1.2).length >= 2, 'lounge table lamps')
+  assert.ok(lights.filter((p) => (p.y ?? 0) > 1.85 && (p.y ?? 0) < 2.15).length >= 3, 'wall sconces')
+  assert.ok(lights.filter((p) => (p.y ?? 0) > 2.25).length >= 3, 'bar and booth pendants')
+})
+
+test('hotelBar includes mahogany bar, brass footrail, backbar mirror/bottles, and framed prints clear of spawn and seats', () => {
+  const props = hotelBar.props
+  assert.ok(props.some((p) => p.flat && p.texture === 'textures/wood-floor-albedo.webp' && p.roughness === 0.78), 'PBR wood floor')
+  assert.ok(props.some((p) => p.texture === 'textures/plank-siding-albedo.webp' && p.roughness === 0.84), 'wainscot paneling')
+  assert.ok(props.some((p) => p.metalness === 0.5 && p.roughness === 0.38 && p.box.d >= 6), 'brass footrail')
+  assert.ok(props.some((p) => p.box.x < -6.7 && (p.metalness ?? 0) > 0.4 && p.h >= 1.0), 'backbar mirror')
+  assert.ok(props.filter((p) => p.box.x < -6.4 && p.shape === 'cylinder').length >= 16, 'backbar glass bottles')
+  assert.ok(props.some((p) => p.texture === 'textures/silver-pan-riverboat.webp'), 'framed riverboat print')
+  assert.ok(props.some((p) => p.texture === 'textures/silver-pan-dredge.webp'), 'framed dredge print')
+
+  const roomSolids = solids(hotelBar)
+  assert.equal(blocked(SPAWN, roomSolids), false, 'SPAWN remains clear')
+  for (const s of seats) {
+    assert.equal(blocked(s.at, roomSolids), false, `playable seat ${s.id} remains clear`)
+  }
 })
