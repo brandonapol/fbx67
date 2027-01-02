@@ -184,8 +184,8 @@ const ironBunk = (zCenter: number): readonly Prop[] => [
   // Mattress & frame base matching eielson.ts footprint ([82.2..83.2, zCenter±1.0], top at FLOOR + 0.6 = 0.9).
   { box: { x: 82.7, z: zCenter, w: 1.0, d: 2.0 }, h: 0.6, y: FLOOR, color: oliveWool, roughness: 0.92, solid: true },
   // Iron headboard and footboard frames.
-  { box: { x: 82.7, z: zCenter - 0.98, w: 1.0, d: 0.05 }, h: 1.08, y: FLOOR, color: iron, metalness: 0.55, roughness: 0.44 },
-  { box: { x: 82.7, z: zCenter + 0.98, w: 1.0, d: 0.05 }, h: 0.84, y: FLOOR, color: iron, metalness: 0.55, roughness: 0.44 },
+  { box: { x: 82.7, z: zCenter - 1.005, w: 1.04, d: 0.05 }, h: 1.08, y: FLOOR, color: iron, metalness: 0.55, roughness: 0.44 },
+  { box: { x: 82.7, z: zCenter + 1.005, w: 1.04, d: 0.05 }, h: 0.84, y: FLOOR, color: iron, metalness: 0.55, roughness: 0.44 },
   // Folded olive wool blanket at the foot and regulation pillow at the head.
   { box: { x: 82.7, z: zCenter + 0.68, w: 0.88, d: 0.42 }, h: 0.07, y: FLOOR + 0.6, color: oliveFold, roughness: 0.92 },
   { box: { x: 82.7, z: zCenter - 0.72, w: 0.68, d: 0.34 }, h: 0.11, y: FLOOR + 0.6, color: pillowLinen, roughness: 0.9 },
@@ -193,7 +193,7 @@ const ironBunk = (zCenter: number): readonly Prop[] => [
 
 const steelFootlocker = (x: number, z: number): readonly Prop[] => [
   { box: { x, z, w: 0.8, d: 0.6 }, h: 0.45, y: FLOOR, color: oliveSteel, metalness: 0.42, roughness: 0.5, solid: true },
-  { box: { x, z, w: 0.82, d: 0.62 }, h: 0.04, y: FLOOR + 0.41, color: '#3b4436', metalness: 0.45, roughness: 0.48 },
+  { box: { x, z, w: 0.82, d: 0.62 }, h: 0.04, y: FLOOR + 0.42, color: '#3b4436', metalness: 0.45, roughness: 0.48 },
   // Brass clasps and center hasp along the front face.
   { box: { x: x - 0.22, z: z - 0.31, w: 0.05, d: 0.02 }, h: 0.09, y: FLOOR + 0.36, color: brass, metalness: 0.68, roughness: 0.38 },
   { box: { x: x + 0.22, z: z - 0.31, w: 0.05, d: 0.02 }, h: 0.09, y: FLOOR + 0.36, color: brass, metalness: 0.68, roughness: 0.38 },
@@ -234,7 +234,7 @@ export const barracksInteriorProps: readonly Prop[] = [
   {
     box: { x: 86.0, z: -50.0, w: 7.8, d: 7.8 },
     h: 0.015,
-    y: FLOOR,
+    y: FLOOR + 0.01,
     color: '#78644c',
     texture: 'textures/wood-floor-albedo.webp',
     tile: [4, 4],
@@ -244,7 +244,7 @@ export const barracksInteriorProps: readonly Prop[] = [
   {
     box: { x: 74.0, z: -56.0, w: 31.8, d: 3.8 },
     h: 0.015,
-    y: FLOOR,
+    y: FLOOR + 0.01,
     color: '#725f48',
     texture: 'textures/wood-floor-albedo.webp',
     tile: [12, 2],
