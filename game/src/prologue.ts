@@ -71,7 +71,7 @@ import { crossedLead, entryFor as iceJamEntry, fuseLit, iceJamSpot, useIceJamSpo
 import { hallNote, hallSpot, standFor } from './chiefsMeeting.ts'
 import { confessing, confessionEntry, confessionSpot, isConfessionSpace, isFolderSpot } from './confession.ts'
 import { OPEN_FOLDER, folderPanel, leafOf } from './folder.ts'
-import { act4TownBack, act4TownSpot, isAct4TownSpace } from './act4Town.ts'
+import { act4TownBack, act4TownSpot, isAct4TownSpace, jakePresent } from './act4Town.ts'
 import type { Wreck, WreckLook } from './wreck.ts'
 import { CLUE_DETAIL, JAKE_SPOT, WADE_FACING, WADE_SPAWN, allExamined, examine, freshWreck, isClue, wreckSpot } from './wreck.ts'
 import type { Arm } from './brokenArm.ts'
@@ -1036,7 +1036,9 @@ export const shows = (g: Game, w: Mark | undefined): boolean =>
                       ? g.night?.run.carried.signal === 'stampX' && g.night.run.carried.signalled
                       : w === 'fuseLit'
                         ? g.space === 'iceJam' && fuseLit(g.story)
-                        : w === 'racked'
+                        : w === 'jakePresent'
+                          ? g.space === 'breakupTown' && jakePresent(g.story)
+                          : w === 'racked'
                           ? rackHangs(g.brawl)
                           : w === 'shroud'
                             ? shrouded(g.story)

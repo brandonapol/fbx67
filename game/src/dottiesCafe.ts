@@ -308,7 +308,7 @@ export const figures: readonly Figure[] = [
   { id: 'dottie', at: DOTTIE_AT, facing: Math.PI, coat: '#7a8fa0', skin: '#e3bfa0', hair: '#a8a29a', height: 1.6 },
   { id: 'trucker', at: vec(1.8, STOOL_Z), facing: Math.PI, coat: '#5a3a2a', skin: '#d9a982', hair: '#4a3a2a', height: 1.8, activity: 'sitDrink' },
   { id: 'regular1', at: vec(4.25, -2.35), facing: 0, coat: '#3e4a5a', skin: '#caa07a', hair: '#2a2420', height: 1.75, activity: 'sit' },
-  { id: 'regular2', at: vec(4.25, -0.85), facing: Math.PI, coat: '#6b5a3a', skin: '#e0b896', hair: '#8a6a4a', height: 1.7, activity: 'sit' },
+  { id: 'regular2', at: vec(4.25, -0.98), facing: Math.PI, coat: '#6b5a3a', skin: '#e0b896', hair: '#8a6a4a', height: 1.7, activity: 'sit' },
 ]
 
 export const cafe: Space = {

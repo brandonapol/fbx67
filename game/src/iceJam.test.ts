@@ -450,3 +450,14 @@ test('iceJam dressing includes spring-specular pressure slabs, shore verge, warm
     assert.ok(spotIds.has(id), `preserved diegetic spot ${id}`)
   }
 })
+
+// #648: shoreVerge single-cone spruce no longer interpenetrates BANK_FLORA's tiered spruce at (8.8, -15.7).
+test('shoreVerge spruce crowns stay clear of BANK_FLORA tiered spruce at (8.8, -15.7) (#648)', () => {
+  const tieredSpruce = BANK_FLORA.find((f) => f.kind === 'spruce' && Math.abs(f.x - 8.8) < 0.05 && Math.abs(f.z - -15.7) < 0.05)!
+  assert.ok(tieredSpruce, 'BANK_FLORA tiered spruce at (8.8, -15.7) exists')
+  const vergeSpruceCones = pieces.shoreVerge!.filter((p) => p.shape === 'cone' && p.box.w >= 2.0)
+  for (const cone of vergeSpruceCones) {
+    const d = Math.hypot(cone.box.x - tieredSpruce.x, cone.box.z - tieredSpruce.z)
+    assert.ok(d >= 2.5, `shoreVerge spruce at (${cone.box.x}, ${cone.box.z}) interpenetrates BANK_FLORA spruce (dist=${d.toFixed(2)} m)`)
+  }
+})

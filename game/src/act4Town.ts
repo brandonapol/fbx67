@@ -302,20 +302,22 @@ const townProps: readonly Prop[] = [
   // Visiting counter and barred window on the east boardwalk (visiting hours beat).
   { box: { x: VISITING_COUNTER_AT.x, z: VISITING_COUNTER_AT.z, w: 1.8, d: 0.6 }, h: 0.85, color: '#4d4640', roughness: 0.82, solid: true },
   ...[-0.6, -0.2, 0.2, 0.6].map((dx): Prop => ({ ...on(VISITING_COUNTER_AT.x + dx, VISITING_COUNTER_AT.z - 0.22, 0.05, 0.05, 0.85, 1.35, '#2c2c2c', 'cylinder'), roughness: 0.55, metalness: 0.5 })),
-  // Jake's crutches leaning beside the center porch rail (family beat).
-  on(JAKE_AT.x + 0.65, JAKE_AT.z, 0.06, 0.06, 0.14, 1.35, '#8c6e4a'),
-  on(JAKE_AT.x + 0.8, JAKE_AT.z, 0.06, 0.06, 0.14, 1.35, '#8c6e4a'),
+  // Jake's crutches leaned against the center porch storefront wall (only while Jake is present in a4_jake).
+  { ...on(JAKE_AT.x + 0.65, FRONT + 0.16, 0.06, 0.06, WALK_TOP, 1.35, '#8c6e4a'), roughness: 0.78, rot: [-10, 0, 4], while: 'jakePresent' },
+  { ...on(JAKE_AT.x + 0.8, FRONT + 0.16, 0.06, 0.06, WALK_TOP, 1.35, '#8c6e4a'), roughness: 0.78, rot: [-10, 0, -4], while: 'jakePresent' },
   // Streetlamp post on the west side of the street (globe and bracket in townDressing).
   { box: { x: TOWN_LAMP.x, z: TOWN_LAMP.z, w: 0.18, d: 0.18 }, h: TOWN_LAMP_HEAD, color: '#3b3d3e', roughness: 0.58, metalness: 0.5, solid: true, shape: 'cylinder' },
   ...townDressing,
 ]
+
+export const jakePresent = (s: State): boolean => act4TownStage(s) === 'jake'
 
 const townFigures: readonly Figure[] = [
   { id: 'lucy', cast: 'lucy', at: vec(-4.1, -3.6), facing: 0, height: 1.66, activity: 'stand', when: (s) => act4TownStage(s) === 'news' && s.afterConfession === 'stay' },
   { id: 'dottie', at: vec(-4.1, -3.6), facing: 0, coat: '#7a8fa0', skin: '#e3bfa0', hair: '#a8a29a', height: 1.6, activity: 'stand', when: (s) => act4TownStage(s) === 'news' && s.afterConfession === 'turn' },
   { id: 'eli', cast: 'eli', at: vec(-4.1, -3.6), facing: 0, height: 1.78, activity: 'stand', when: (s) => act4TownStage(s) === 'news' && s.afterConfession !== 'stay' && s.afterConfession !== 'turn' },
   { id: 'curly', cast: 'curly', at: vec(VISITING_COUNTER_AT.x, VISITING_COUNTER_AT.z - 0.55), facing: 0, height: 1.75, activity: 'sit', when: (s) => act4TownStage(s) === 'curly' && curlyTalks(s) },
-  { ...jakeLook, id: 'jake', at: JAKE_AT, facing: 0, height: JAKE_HEIGHT, activity: 'stand', when: (s) => act4TownStage(s) === 'jake' },
+  { ...jakeLook, id: 'jake', at: JAKE_AT, facing: 0, height: JAKE_HEIGHT, activity: 'stand', when: jakePresent },
 ]
 
 export const breakupTown: Space = {

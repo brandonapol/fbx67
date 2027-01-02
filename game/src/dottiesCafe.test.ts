@@ -187,3 +187,15 @@ test('Dottie\'s Cafe art pass (#624): diner dressing, chrome trim, practical pen
     assert.ok(l.light!.intensity > 0 && l.light!.range > 0)
   }
 })
+
+// #648: regular2 sits cleanly clear of the solid booth backrest at (4.25, -0.60) while remaining on the booth bench.
+test('regular2 sits clear of the booth backrest at (4.25, -0.60) (#648)', () => {
+  const reg2 = cafe.figures.find((f) => f.id === 'regular2')!
+  assert.ok(reg2, 'regular2 figure present in cafe')
+  const backrest = pieces.booths.find((p) => p.solid && Math.abs(p.box.x - 4.25) < 0.05 && Math.abs(p.box.z - -0.6) < 0.05)!
+  assert.ok(backrest, 'solid booth backrest at (4.25, -0.60) exists')
+  const backrestNorthFace = backrest.box.z - backrest.box.d / 2
+  const clearance = backrestNorthFace - reg2.at.z
+  assert.ok(clearance >= 0.3, `regular2 clearance from backrest north face is ${clearance.toFixed(3)} m (need >= 0.30 m)`)
+  assert.ok(reg2.at.z >= -1.075 && reg2.at.z <= -0.625, `regular2 z=${reg2.at.z} remains seated on the booth bench`)
+})

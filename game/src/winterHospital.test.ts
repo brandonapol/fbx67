@@ -386,3 +386,22 @@ test('Jake sits on the edge of his ward bed with shins clear of the solid mattre
   const inMattress = Math.abs(shinX - JAKE_BED_AT.x) < 0.95 / 2 && Math.abs(shinZ - JAKE_BED_AT.z) < 2.0 / 2
   assert.equal(inMattress, false, `Jake shins at (${shinX.toFixed(2)}, ${shinZ.toFixed(2)}) must clear solid mattress`)
 })
+
+// #648: Vertical radiator riser pipes sit on the adjacent north wall piers, clear of frosted window glass and sills.
+test('ward radiator vertical riser pipes clear all frosted north window glass and sills (#648)', () => {
+  const winRad = wardPieces.windowsAndRadiators!
+  const windows = winRad.filter((p) => p.glow && p.box.w >= 1.5)
+  const risers = winRad.filter((p) => p.shape === 'cylinder' && p.h >= 2.0)
+  assert.equal(windows.length, 3, 'three frosted north windows')
+  assert.equal(risers.length, 3, 'three vertical radiator riser pipes')
+  for (const riser of risers) {
+    for (const win of windows) {
+      const glassHalf = win.box.w / 2
+      const sillHalf = glassHalf + 0.05
+      assert.ok(
+        Math.abs(riser.box.x - win.box.x) > sillHalf + riser.box.w / 2,
+        `riser at x=${riser.box.x} overlaps window/sill at x=${win.box.x} (half=${sillHalf})`,
+      )
+    }
+  }
+})

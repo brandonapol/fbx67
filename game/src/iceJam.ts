@@ -455,8 +455,8 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     // Mounded snowbanks clinging to the north cutbank crest.
     { box: { x: -13.5, z: -14.6, w: 9.2, d: 1.8 }, h: 0.42, y: 4.84, color: snowBank, roughness: 0.86, flat: true },
     { box: { x: 12.8, z: -14.6, w: 9.4, d: 1.8 }, h: 0.42, y: 4.84, color: snowDrift, roughness: 0.86, flat: true },
-    // Breakup black spruce trunks & crowns along the north bluff rim (PBR timber trunks + matte needles).
-    ...[-18.2, -8.4, 8.2, 17.6].flatMap((x, i): readonly Prop[] => [
+    // Breakup black spruce trunks & crowns along the north bluff rim (clear of BANK_FLORA's tiered spruce at (8.8, -15.7)).
+    ...[-18.2, -8.4, 17.6].flatMap((x, i): readonly Prop[] => [
       { box: { x, z: -15.4, w: 0.28, d: 0.28 }, h: 1.6, y: 4.8, color: driftwood, texture: TIMBER_TEX, tile: [1, 2], roughness: 0.88, shape: 'cylinder', rot: [0, 0, i % 2 ? 5 : -5] },
       { box: { x, z: -15.4, w: 2.3, d: 2.3 }, h: 4.6 + (i % 2) * 0.9, y: 5.5, color: spruce, roughness: 0.84, shape: 'cone', rot: [0, 0, i % 2 ? 4 : -4] },
     ]),
