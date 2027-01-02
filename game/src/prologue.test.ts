@@ -13,6 +13,7 @@ import { stealthOf } from './stealthView.ts'
 import { angleBetween, length, vec } from './world.ts'
 import { bodies, clipFor } from './cast.ts'
 import { spaces } from './levels.ts'
+import { CAB_FLOOR } from './roadsideStop.ts'
 
 const talks = ['texas', 'munitions', 'round'] as const
 const spots = ['stove', 'cache', 'marker'] as const
@@ -419,4 +420,12 @@ test('the float dock, a prologue scene with no space, is the end of the morning 
   const camp = flyNorth(dock)
   assert.equal(camp.space, 'camp')
   assert.equal(handedOff(camp), false)
+})
+
+// #642: Wade seated in the pickup on the Richardson Highway must sit at cab floor height so boots don't poke below chassis.
+test('footY elevates seated Wade to pickup CAB_FLOOR on the highway (#642)', () => {
+  const base = start()
+  const onHighway: Game = { ...base, space: 'highway', pos: spaces.highway.spawn, stop: 0 }
+  assert.equal(footY(onHighway), CAB_FLOOR)
+  assert.ok(footY(onHighway) >= 0.56, 'seated driver feet sit at or above pickup lower cab floor (0.56 m)')
 })

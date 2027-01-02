@@ -7,6 +7,8 @@ import type { RigId } from './cast.ts'
 import { clipUrl, modelUrl } from './cast.ts'
 import type { Figure, Space } from './levels.ts'
 import { spaces, standAt } from './levels.ts'
+import { CAB_FLOOR, TURNOUT, WINDOW_AT, roadsideStage } from './roadsideStop.ts'
+import { initialState } from '../../text-game/src/state.ts'
 import {
   EXHAUST_PUFFS,
   MAX_HEAD_YAW_DEG,
@@ -408,4 +410,94 @@ test('spaceSeason maps spaces to their act season for standalone cutscene previe
   assert.equal(spaceSeason(spaces.wreck), 'winter')
   assert.equal(spaceSeason(spaces.courthouse), 'breakup')
   assert.equal(spaceSeason(spaces.story), undefined)
+})
+
+// #642: non-solid h < 0.02 props (floor overlays, cards, papers, tabletop details) must render, while invisible solid
+// boundary blockers (solid && h < 0.02 && !texture && !glow) and unseen props remain culled.
+test('addProp renders non-solid thin props (h < 0.02) and culls only unseen or invisible solid blockers (#642)', (t) => {
+  const local = headless()
+  t.after(() => local.app.destroy())
+  const root = new pc.Entity('root')
+
+  // Non-solid thin card (like Barnette's face-down card in letGo) renders.
+  const card = addProp(root, { box: { x: -0.2, z: 2.0, w: 0.09, d: 0.05 }, h: 0.005, y: 0.776, color: '#f2ece0' })
+  assert.ok(card, 'non-solid h < 0.02 prop must not be culled')
+
+  // Non-solid thin PBR floor overlay (like barracks wood floor) renders.
+  const floor = addProp(root, {
+    box: { x: 0, z: 0, w: 4, d: 4 },
+    h: 0.012,
+    y: 0.308,
+    color: '#886c4c',
+    texture: 'textures/wood-floor-albedo.webp',
+    flat: true,
+  })
+  assert.ok(floor, 'non-solid thin textured floor overlay must not be culled')
+
+  // Invisible solid boundary blocker (solid: true, h < 0.02, no texture, no glow) stays culled.
+  const blocker = addProp(root, { box: { x: 0, z: 0, w: 10, d: 1 }, h: 0.01, color: '#000000', solid: true })
+  assert.equal(blocker, undefined, 'invisible solid h < 0.02 blocker must remain culled')
+
+  // Unseen prop stays culled even if tall.
+  const unseen = addProp(root, { box: { x: 0, z: 0, w: 2, d: 2 }, h: 2.0, color: '#888888', unseen: true })
+  assert.equal(unseen, undefined, 'unseen prop must remain culled')
+
+  // Every non-solid thin prop in letGo (Barnette's card) and barracks (wood floor overlay) renders.
+  const letGoThin = spaces.letGo.props.filter((p) => !p.unseen && !p.solid && p.h < 0.02)
+  assert.ok(letGoThin.length > 0)
+  for (const p of letGoThin) assert.ok(addProp(root, p), 'letGo thin prop must render')
+})
+
+// #642: practical PropLights must toggle off together with their p.while-gated prop entity without scale distortion.
+test('addProp couples practical PropLight visibility with its returned entity and preserves world position (#642)', (t) => {
+  const local = headless()
+  t.after(() => local.app.destroy())
+  const root = new pc.Entity('root')
+  local.app.root.addChild(root)
+  const beacon = addProp(root, {
+    box: { x: -1.55, z: -0.6, w: 0.18, d: 0.18 },
+    h: 0.14,
+    y: 0.92,
+    color: '#ffaa58',
+    glow: true,
+    shape: 'cylinder',
+    light: { color: '#ff9d4a', intensity: 1.4, range: 5.5, offsetY: 0.22 },
+    while: 'wrecked',
+  })
+  assert.ok(beacon)
+  const light = beacon.findByName('practical') as pc.Entity | null
+  assert.ok(light, 'practical light entity is a child of the returned prop entity')
+  assert.equal(light.parent, beacon)
+  const pos = light.getPosition()
+  assert.ok(Math.abs(pos.x - -1.55) < 1e-6)
+  assert.ok(Math.abs(pos.y - (0.92 + 0.07 + 0.22)) < 1e-6, `expected light y=${0.92 + 0.07 + 0.22}, got ${pos.y}`)
+  assert.ok(Math.abs(pos.z - -0.6) < 1e-6)
+  assert.equal(light.enabled, true)
+
+  beacon.enabled = false
+  assert.equal(light.enabled, false, 'disabling the prop entity disables its practical PropLight')
+  beacon.enabled = true
+  assert.equal(light.enabled, true, 're-enabling the prop entity re-enables its practical PropLight')
+  root.destroy()
+})
+
+// #642: standalone ?cutscene=a2_heat_barnette preview stages pickup and cruiser at the turnout beside Barnette.
+test('roadsideStage parks pickup and cruiser at the turnout for standalone highway cutscene previews (#642)', () => {
+  const barnette = roadsideStage(initialState, undefined, 'a2_heat_barnette', 0.5)
+  assert.deepEqual(barnette.truck.at, TURNOUT)
+  assert.ok(barnette.cruiser, 'a2_heat_barnette preview enables Barnette cruiser even at initialState heat 0')
+  assert.equal(barnette.cruiser.at.x, TURNOUT.x)
+  assert.ok(barnette.cruiser.at.z > TURNOUT.z, 'cruiser parks behind pickup on the turnout')
+  assert.ok(barnette.lamp === 'red' || barnette.lamp === 'blue', 'cruiser light bar active during Barnette preview')
+  assert.deepEqual(barnette.barnette?.at, WINDOW_AT)
+
+  const quiet = roadsideStage(initialState, undefined, 'a2_heat_quiet', 0)
+  assert.deepEqual(quiet.truck.at, TURNOUT)
+  assert.equal(quiet.cruiser, undefined, 'a2_heat_quiet preview keeps cruiser disabled')
+  assert.equal(quiet.lamp, undefined)
+
+  // Normal gameplay (stop = 0) still starts the truck south on the highway, not at the turnout.
+  const drive = roadsideStage(initialState, 0)
+  assert.notDeepEqual(drive.truck.at, TURNOUT)
+  assert.ok(CAB_FLOOR > 0.5)
 })

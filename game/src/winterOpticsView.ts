@@ -1,5 +1,5 @@
 import * as pc from 'playcanvas'
-import type { Prop, Space } from './levels.ts'
+import type { Mark, Prop, Space } from './levels.ts'
 import type { Lighting, Time } from './lighting.ts'
 import type { LightPillar, SunDogsSpec, Vec3 } from './winterOptics.ts'
 import {
@@ -23,6 +23,7 @@ import {
 
 export type WinterOpticsView = Readonly<{
   setLighting: (l: Lighting) => void
+  syncMarks: (active: (mark: Mark) => boolean) => void
   sync: (camEye: Vec3, groundY: number, t: number, reduced: boolean) => void
   dispose: () => void
 }>
@@ -392,9 +393,10 @@ export const buildWinterOptics = (
   let skyMats: pc.StandardMaterial[] = []
   let skyMeshes: pc.Mesh[] = []
   let skyTextures: pc.Texture[] = []
-  let pillarEntity: pc.Entity | undefined
-  let pillarMat: pc.StandardMaterial | undefined
-  let pillarMesh: pc.Mesh | undefined
+  let pillarEntities: pc.Entity[] = []
+  let pillarMats: pc.StandardMaterial[] = []
+  let pillarMeshes: pc.Mesh[] = []
+  let whilePillars: (readonly [pc.Entity, Mark])[] = []
 
   const clearSky = (): void => {
     skyEntities.forEach((e) => e.destroy())
@@ -408,12 +410,13 @@ export const buildWinterOptics = (
   }
 
   const clearPillars = (): void => {
-    pillarEntity?.destroy()
-    pillarMat?.destroy()
-    pillarMesh?.destroy()
-    pillarEntity = undefined
-    pillarMat = undefined
-    pillarMesh = undefined
+    pillarEntities.forEach((e) => e.destroy())
+    pillarMats.forEach((m) => m.destroy())
+    pillarMeshes.forEach((m) => m.destroy())
+    pillarEntities = []
+    pillarMats = []
+    pillarMeshes = []
+    whilePillars = []
   }
 
   const rebuildSkyAndPillars = (l: Lighting): void => {
@@ -459,12 +462,27 @@ export const buildWinterOptics = (
 
     const pillars = lightPillarsFor(space, l, time.season, props)
     if (pillars.length > 0) {
-      pillarMesh = buildPillarsMesh(device, pillars)
-      pillarMat = additiveMaterial(pillarTex, '#ffffff', 1, { depthTest: true, useFog: true, vertexColor: true })
-      const mi = new pc.MeshInstance(pillarMesh, pillarMat)
-      pillarEntity = new pc.Entity('lightPillars')
-      pillarEntity.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false })
-      opticsRoot.addChild(pillarEntity)
+      const grouped = new Map<Mark | undefined, LightPillar[]>()
+      for (const p of pillars) {
+        const list = grouped.get(p.while)
+        if (list) list.push(p)
+        else grouped.set(p.while, [p])
+      }
+      for (const [mark, group] of grouped) {
+        const mesh = buildPillarsMesh(device, group)
+        const mat = additiveMaterial(pillarTex, '#ffffff', 1, { depthTest: true, useFog: true, vertexColor: true })
+        const mi = new pc.MeshInstance(mesh, mat)
+        const entity = new pc.Entity(mark ? `lightPillars:${mark}` : 'lightPillars')
+        entity.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false })
+        if (mark) {
+          entity.enabled = false
+          whilePillars.push([entity, mark])
+        }
+        opticsRoot.addChild(entity)
+        pillarEntities.push(entity)
+        pillarMats.push(mat)
+        pillarMeshes.push(mesh)
+      }
     }
   }
 
@@ -514,6 +532,12 @@ export const buildWinterOptics = (
   const setLighting = (l: Lighting): void => {
     currentLighting = l
     rebuildSkyAndPillars(l)
+  }
+
+  const syncMarks = (active: (mark: Mark) => boolean): void => {
+    for (const [entity, mark] of whilePillars) {
+      entity.enabled = active(mark)
+    }
   }
 
   const sync = (camEye: Vec3, groundY: number, t: number, reduced: boolean): void => {
@@ -572,5 +596,5 @@ export const buildWinterOptics = (
   }
 
   rebuildSkyAndPillars(initialLighting)
-  return { setLighting, sync, dispose }
+  return { setLighting, syncMarks, sync, dispose }
 }

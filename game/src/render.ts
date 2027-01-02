@@ -1,7 +1,7 @@
 import * as pc from 'playcanvas'
 import { weather } from '../../text-game/src/story.ts'
 import type { Clock } from '../../text-game/src/types.ts'
-import type { Figure, Prop, Space } from './levels.ts'
+import type { Figure, Mark, Prop, Space } from './levels.ts'
 import { centerOf, present, propsIn, seatAt, spaces, standAt } from './levels.ts'
 import { stageOf } from './freezeup.ts'
 import type { Pose } from './camera.ts'
@@ -45,7 +45,7 @@ import { guitarPose, tolliverYaw } from './rhythmView.ts'
 import type { WinterOpticsView } from './winterOpticsView.ts'
 import { buildWinterOptics } from './winterOpticsView.ts'
 import { boatIn } from './cabinRide.ts'
-import { CRUISER_HULL, LIGHT_BAR, TRUCK_HULL, barnetteAt, cruiserAt, lightColor, truckAt } from './roadsideStop.ts'
+import { CRUISER_HULL, LIGHT_BAR, TRUCK_HULL, roadsideStage } from './roadsideStop.ts'
 import { closeUp } from './knot.ts'
 import { tieShot } from './bushStrip.ts'
 import { lineMatchShot } from './curlysHangar.ts'
@@ -203,7 +203,7 @@ export const addProp = (
   bindMesh?: (holder: pc.Entity, mesh: NonNullable<Prop['mesh']>) => void,
   bindTexture?: (mat: pc.StandardMaterial, path: string, tile?: readonly [number, number], uvOffset?: readonly [number, number]) => void,
 ): pc.Entity | undefined => {
-  if (p.h < 0.02 || p.unseen) return undefined
+  if (p.unseen || (p.solid && p.h < 0.02 && !p.texture && !p.glow)) return undefined
   if (p.mesh && bindMesh) {
     const holder = new pc.Entity(p.mesh.id)
     const [ox, oy, oz] = p.mesh.offset ?? [0, 0, 0]
@@ -228,6 +228,9 @@ export const addProp = (
   if (pitch) e.setLocalEulerAngles((-pitch * 180) / Math.PI, 0, 0)
   if (p.texture && bindTexture && e.render?.material instanceof pc.StandardMaterial) bindTexture(e.render.material, p.texture, p.tile, p.uvOffset)
   if (p.light) {
+    const g = new pc.Entity('prop')
+    root.removeChild(e)
+    g.addChild(e)
     const l = new pc.Entity('practical')
     l.addComponent('light', {
       type: 'omni',
@@ -237,7 +240,9 @@ export const addProp = (
       range: p.light.range,
     })
     l.setLocalPosition(p.box.x, y + (p.light.offsetY ?? 0), p.box.z)
-    root.addChild(l)
+    g.addChild(l)
+    root.addChild(g)
+    return g
   }
   return e
 }
@@ -1537,25 +1542,22 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     }
     if (b.roadside) {
       // The stage plays from the story's own gates: the cruiser only where Barnette stops Wade, and he only on foot
-      // from the search on (roadsideStop.ts). Seconds into the stage; before it starts, its first frame.
+      // from the search on (roadsideStop.ts). Standalone highway cutscene previews stage the turnout vehicles cleanly.
       const r = b.roadside
-      const at = g.stop ?? 0
+      const stage = roadsideStage(g.story, g.stop, g.cutscene?.id, state.reduced ? 0 : (g.cutscene?.t ?? 0))
       const put = (e: pc.Entity, p: { at: { x: number; z: number }; heading: number }) => {
         e.setLocalPosition(p.at.x, standAt(space, p.at), p.at.z)
         e.setLocalEulerAngles(0, (p.heading * 180) / Math.PI, 0)
       }
-      put(r.truck, truckAt(g.story, at))
-      const car = cruiserAt(g.story, at)
-      r.cruiser.enabled = car !== undefined
-      if (car) put(r.cruiser, car)
-      const lamp = lightColor(g.story, at)
-      r.red.enabled = lamp === 'red'
-      r.blue.enabled = lamp === 'blue'
+      put(r.truck, stage.truck)
+      r.cruiser.enabled = stage.cruiser !== undefined
+      if (stage.cruiser) put(r.cruiser, stage.cruiser)
+      r.red.enabled = stage.lamp === 'red'
+      r.blue.enabled = stage.lamp === 'blue'
       const man = b.figures.get('barnette')
-      const on = barnetteAt(g.story, at)
       if (man) {
-        man.enabled = on !== undefined
-        if (on) put(man, on)
+        man.enabled = stage.barnette !== undefined
+        if (stage.barnette) put(man, stage.barnette)
       }
     }
     if (b.patrol) {
@@ -1655,12 +1657,12 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
         b.custodian.setLocalEulerAngles(0, (him.facing * 180) / Math.PI, 0)
       }
     }
+    const markVisible = (w: Mark): boolean =>
+      cutsceneFrame && Object.prototype.hasOwnProperty.call(cutsceneFrame.props, w) ? cutsceneFrame.props[w]! : shows(g, w)
     b.toggles.forEach(([e, w]) => {
-      e.enabled =
-        cutsceneFrame && w !== undefined && Object.prototype.hasOwnProperty.call(cutsceneFrame.props, w)
-          ? cutsceneFrame.props[w]!
-          : shows(g, w)
+      e.enabled = w !== undefined ? markVisible(w) : shows(g, w)
     })
+    b.winterOptics?.syncMarks(markVisible)
     if (cutsceneFrame) {
       for (const [propId, visible] of Object.entries(cutsceneFrame.props)) {
         const entity = b.root.findByName(propId)

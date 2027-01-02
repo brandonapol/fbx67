@@ -211,3 +211,29 @@ test('reducedMotion keeps sun dogs and light pillars crisp without shimmer and f
   const driftMoving1 = spindriftStep('search', [10, 1.7, 5], 0, 9.2, winterDay, 'winter', false, undefined, false)
   assert.notDeepEqual(driftMoving0.ribbons, driftMoving1.ribbons, 'normal motion animates spindrift ribbons')
 })
+
+// #642: p.while-gated glowing props (wreck cockpit beacon & campfire) must not spawn light pillars when hidden.
+test('lightPillarsFor gates p.while glowing props on active marks so hidden wreck lights cast no pillars (#642)', () => {
+  const wreckNight = lighting('wreck', 'winter', 'night')
+
+  // Before impact: neither wrecked nor burning is active -> zero pillars on empty snow.
+  const beforeImpact = lightPillarsFor(spaces.wreck, wreckNight, 'winter', spaces.wreck.props, false, () => false)
+  assert.deepEqual(beforeImpact, [], 'hidden wreck beacon and campfire must produce zero light pillars before impact')
+
+  // After impact, before fire is lit: only the wrecked cockpit beacon pillar appears.
+  const afterImpact = lightPillarsFor(spaces.wreck, wreckNight, 'winter', spaces.wreck.props, false, (m) => m === 'wrecked')
+  assert.equal(afterImpact.length, 1)
+  assert.equal(afterImpact[0]!.while, 'wrecked')
+
+  // With fire burning: both wrecked beacon and burning campfire pillars appear.
+  const withFire = lightPillarsFor(
+    spaces.wreck,
+    wreckNight,
+    'winter',
+    spaces.wreck.props,
+    false,
+    (m) => m === 'wrecked' || m === 'burning',
+  )
+  assert.equal(withFire.length, 2)
+  assert.deepEqual(withFire.map((p) => p.while).sort(), ['burning', 'wrecked'])
+})

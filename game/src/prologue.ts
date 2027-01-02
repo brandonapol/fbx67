@@ -54,7 +54,7 @@ import type { HangarLook } from './curlysHangar.ts'
 import { BENCH_SPOT as HANGAR_BENCH_SPOT, hangarSpot } from './curlysHangar.ts'
 import { COUNTER_SPOT, counterSpot } from './dottiesCafe.ts'
 import { OFFICER_SPOT } from './officerStop.ts'
-import { WHEEL, highwaySpot, seatAt as wheelSeat, skipAt, stageTime, staged } from './roadsideStop.ts'
+import { CAB_FLOOR, WHEEL, highwaySpot, seatAt as wheelSeat, skipAt, stageTime, staged } from './roadsideStop.ts'
 import type { Ski } from './skiing.ts'
 import { ARRIVE_NOTE, ROUTE_NOTES, gradeAt, heightAt, routeOf, searchTrailSpot, setOff, skiFrame, terrainOf } from './skiing.ts'
 import type { RouteId } from './skiing.ts'
@@ -1529,8 +1529,9 @@ export const playerClip = (g: Game, reduced = false): Readonly<{ clip: ClipId; r
   return { clip, rate: reduced && motion.speed <= 0.15 ? 0.6 : rate }
 }
 
-// How high Owen's feet are: on the plane's cabin floor in the air, on the skiff's floor while riding, else on whatever deck he stands on (the flood's porch
-// and walkway), else the ground (sunk into deep floodwater in line so WATER_Y reads at true depth).
+// How high Owen's feet are: on the plane's cabin floor in the air, on the skiff's floor while riding, on the pickup's cab
+// floor on the highway, else on whatever deck he stands on (the flood's porch and walkway), else the ground (sunk into
+// deep floodwater in line so WATER_Y reads at true depth).
 export const footY = (g: Game): number =>
   flying(g.flight)
     ? seatAt(g.flight, OWEN_SEAT).y
@@ -1540,13 +1541,15 @@ export const footY = (g: Game): number =>
         ? stanceOf(g.arm).y
         : riding(g.ride)
           ? boatIn(g.space).deck
-          : g.space === 'camp' || g.space === 'owensCamp'
-            ? groundY(g.pos.x, g.pos.z)
-            : g.space === 'search'
-              ? heightAt(g.pos)
-              : g.space === 'line'
-                ? standAt(spaces.line, g.pos) - wadeSink(g.pos, standAt(spaces.line, g.pos))
-                : standAt(spaces[g.space], g.pos)
+          : g.space === 'highway'
+            ? standAt(spaces.highway, g.pos) + CAB_FLOOR
+            : g.space === 'camp' || g.space === 'owensCamp'
+              ? groundY(g.pos.x, g.pos.z)
+              : g.space === 'search'
+                ? heightAt(g.pos)
+                : g.space === 'line'
+                  ? standAt(spaces.line, g.pos) - wadeSink(g.pos, standAt(spaces.line, g.pos))
+                  : standAt(spaces[g.space], g.pos)
 
 // Whether the player is inside a building: the space itself is interior, or Wade is inside one of Eielson's
 // walkable buildings (eielson.ts).

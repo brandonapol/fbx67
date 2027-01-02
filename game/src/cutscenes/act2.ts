@@ -13,7 +13,7 @@ import { BOOTH_AT, CURLY_AT, DOOR_AT as HANGAR_DOOR_AT, POST_AT, TIE_SHOT } from
 import { DESK_AT as RECORDS_DESK_AT, DESK_FACING as RECORDS_DESK_FACING } from '../recordsSearch.ts'
 import { DOTTIE_AT, WADE_STOOL as CAFE_STOOL } from '../dottiesCafe.ts'
 import { OFFICER, OFFICER_AT } from '../officerStop.ts'
-import { TURNOUT, WINDOW_AT } from '../roadsideStop.ts'
+import { CAB_FLOOR, TURNOUT, WINDOW_AT } from '../roadsideStop.ts'
 import { SUPERVISOR_AT } from '../actTransitions.ts'
 
 // Staged Act 2 cutscenes (#589), replacing modal #panel decision boxes across eielson, kitchen, hotelBar, hall,
@@ -899,7 +899,7 @@ export const a2HeatBarnette: CutsceneSpec = {
     { at: 3.6, shot: { eye: [3.2, 1.68, -17.4], at: [HIGHWAY_SEAT.x, 1.42, HIGHWAY_SEAT.z - 2.0] }, fov: 36, ease: 'smooth' },
   ],
   actors: [
-    { at: 0, actor: 'player', pos: HIGHWAY_SEAT, facing: Math.PI, activity: 'sit', lookAt: 'barnette' },
+    { at: 0, actor: 'player', pos: HIGHWAY_SEAT, y: CAB_FLOOR, facing: Math.PI, activity: 'sit', lookAt: 'barnette' },
     { at: 0, actor: 'barnette', pos: WINDOW_AT, facing: Math.PI / 2, clip: 'talk', lookAt: 'player' },
     { at: 6.6, actor: 'barnette', pos: WINDOW_AT, facing: Math.PI / 2, clip: 'idle', lookAt: 'player' },
   ],
@@ -934,7 +934,7 @@ export const a2HeatQuiet: CutsceneSpec = {
     { at: 2.8, shot: { eye: [3.4, 1.72, -16.8], at: [HIGHWAY_SEAT.x, 1.4, HIGHWAY_SEAT.z - 1.5] }, fov: 36, ease: 'smooth' },
   ],
   actors: [
-    { at: 0, actor: 'player', pos: HIGHWAY_SEAT, facing: Math.PI, activity: 'sit' },
+    { at: 0, actor: 'player', pos: HIGHWAY_SEAT, y: CAB_FLOOR, facing: Math.PI, activity: 'sit' },
   ],
   lines: [
     {
