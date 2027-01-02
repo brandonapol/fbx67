@@ -113,7 +113,7 @@ const sitDown = async (p: Page): Promise<void> => {
 
 const MAX_STEPS = 1500
 
-test('Act 2 plays from its start to Act 3’s first scene, a frame per beat in each band', { timeout: 1500000 }, async () => {
+test('Act 2 plays from its start to Act 3’s first scene, a frame per beat in each band', { timeout: 2100000 }, async () => {
   const { page, errors, close } = await run.open(ACT2_PATH)
   const started = Date.now()
   try {

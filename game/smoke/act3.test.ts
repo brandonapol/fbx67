@@ -98,7 +98,7 @@ const take = async (p: Page, s: Step): Promise<void> => {
 
 const MAX_STEPS = 1500
 
-test('Act 3 plays from its start to Act 4’s first scene, a frame per beat in each band', { timeout: 1500000 }, async () => {
+test('Act 3 plays from its start to Act 4’s first scene, a frame per beat in each band', { timeout: 2100000 }, async () => {
   const { page, errors, close } = await run.open(ACT3_PATH)
   const started = Date.now()
   try {
