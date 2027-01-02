@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
@@ -7,9 +8,10 @@ import type { Game } from './prologue.ts'
 import { available, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { doStep, playRash, rashNext } from './rashBot.ts'
 import {
-  BACK_DOOR, BACK_Z, CAR_SPOT, DOORWAYS, DOOR_SPOT, FRONT_DOOR, HIDE_X, KIT_SPOT, LOOKS, LUCY, MET_SCENE, NONE_SCENES, PATROL, SAFE_SCENES, STEPS, STOP_WITHIN, WALK_AT, WALK_TIME,
-  carAt, figureAt, intercepted, lit, lucyBehind, step, walkOut,
+  BACK_DOOR, BACK_Z, CAR_SPOT, DOORWAYS, DOOR_SPOT, FRONT_DOOR, HIDE_X, KIT_SPOT, LOOKS, LUCY, MET_SCENE, NONE_SCENES, PATROL, SAFE_SCENES, STEPS, STOP_WITHIN, UP_AT, WALK_AT, WALK_TIME,
+  barracksInteriorProps, carAt, figureAt, intercepted, lit, lucyBehind, step, walkOut,
 } from './rashNight.ts'
+import { FLOOR, clear, navRoute } from './eielson.ts'
 import { ruledOut } from './oneHand.ts'
 import { solids, spaces } from './levels.ts'
 import { starts } from '../smoke/starts.ts'
@@ -201,4 +203,59 @@ test('a link past the prompt starts the plan: the bunker, the bunk, or Lucy at T
   const after = at([...FIRST, 1, 1])
   assert.equal(after.space, 'tollivers')
   assert.equal(after.panel, undefined)
+})
+
+// --- #630: Act 3 winter barracks PBR art pass ---
+
+test('rashBarracks PBR textures exist on disk, floor slabs are flat, and roughness meets the >= 0.35 floor (#630)', () => {
+  const props = spaces.rashBarracks.props
+  const textures = new Set(props.flatMap((p) => (p.texture ? [p.texture] : [])))
+  for (const expected of ['textures/wood-floor-albedo.webp', 'textures/plank-siding-albedo.webp']) {
+    assert.ok(textures.has(expected), `missing expected barracks texture ${expected}`)
+  }
+  for (const tex of textures) {
+    assert.ok(existsSync(new URL(`../public/${tex}`, import.meta.url)), `texture missing on disk: ${tex}`)
+  }
+  for (const p of props) {
+    const r = p.roughness ?? p.rough
+    if (r !== undefined) assert.ok(r >= 0.35 && r <= 1, `roughness ${r} violates >= 0.35 floor`)
+    if (p.metalness !== undefined) assert.ok(p.metalness >= 0 && p.metalness <= 1, `invalid metalness ${p.metalness}`)
+    assert.ok([p.box.x, p.box.z, p.box.w, p.box.d, p.h, p.y ?? 0].every(Number.isFinite), 'prop geometry must be finite')
+  }
+  assert.ok(
+    barracksInteriorProps.some((p) => p.flat && p.texture === 'textures/wood-floor-albedo.webp' && p.roughness === 0.8),
+    'barracks wood plank floor uses flat: true and roughness 0.80',
+  )
+  assert.ok(
+    props.some((p) => p.solid && p.occludes && p.texture === 'textures/plank-siding-albedo.webp' && p.roughness === 0.86),
+    'barracks walls use plank-siding PBR texture at roughness 0.86',
+  )
+})
+
+test('rashBarracks carries practical desk, ceiling, corridor, and moonlight window lights with unobstructed routes (#630)', () => {
+  const lights = barracksInteriorProps.filter((p) => p.light !== undefined)
+  assert.ok(lights.length >= 4, `expected at least 4 practical lights in barracks, got ${lights.length}`)
+  for (const p of lights) {
+    assert.ok(p.light!.intensity > 0 && Number.isFinite(p.light!.intensity))
+    assert.ok(p.light!.range > 0 && Number.isFinite(p.light!.range))
+  }
+  assert.ok(lights.some((p) => p.box.x > 89 && (p.y ?? 0) > FLOOR + 0.8 && (p.y ?? 0) < FLOOR + 1.2), 'warm shaded desk lamp light')
+  assert.ok(lights.some((p) => p.box.x > 89.5 && (p.y ?? 0) >= FLOOR + 1.0 && p.light!.color === '#9abce0'), 'cold moonlight window fill')
+  assert.ok(lights.some((p) => p.box.z > -54 && (p.y ?? 0) > FLOOR + 2.2), 'warm room ceiling lamp light')
+  assert.ok(lights.some((p) => p.box.z < -54 && (p.y ?? 0) > FLOOR + 2.2), 'warm corridor lamp light')
+
+  const walls = solids(spaces.rashBarracks)
+  const propWalls = spaces.rashBarracks.props.filter((p) => p.solid).map((p) => p.box)
+  for (const [label, pt] of [
+    ['UP_AT', UP_AT.at],
+    ['DOOR_SPOT', vec(DOOR_SPOT.x, DOOR_SPOT.z)],
+    ['RASH_DOOR_STAND', vec(DOOR_SPOT.x, DOOR_SPOT.z + 0.6)],
+  ] as const) {
+    assert.equal(blocked(pt, walls), false, `${label} must remain unobstructed`)
+  }
+  // Every leg of the barracks-to-gate walkout stays clear of solid props.
+  const route = navRoute('eielsonBarracks', 'eielsonGate')
+  for (let i = 1; i < route.length; i++) {
+    assert.equal(clear(route[i - 1]!, route[i]!, propWalls), true, `walkout leg ${i} from barracks to gate must remain clear`)
+  }
 })

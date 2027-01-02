@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu, oneHanded, place } from '../../text-game/src/story.ts'
 import { mamaReply } from '../../text-game/src/scenes/mama.ts'
@@ -16,7 +16,7 @@ import { sheet } from './letters.ts'
 import { poses } from './probe.ts'
 import { parseBudgets } from '../smoke/budget.ts'
 import { act3Spaces, poseFor } from '../smoke/act3Plan.ts'
-import { ELI_LOT_AT, ELI_WARD_AT, HOSPITAL_SPAWN, LOT_LAMPS, LOT_SPAWN, LOT_VEHICLES, lotPieces, wardPieces } from './winterHospital.ts'
+import { ELI_LOT_AT, ELI_WARD_AT, HOSPITAL_SPAWN, JOAN_WARD_AT, LOT_LAMPS, LOT_SPAWN, LOT_VEHICLES, lotPieces, wardPieces } from './winterHospital.ts'
 import { blocked } from './world.ts'
 
 // St. Joseph's in winter (#223): coming home (`a3_home`), Mama's letter at the desk (`a3_curly`), Eli in the parking
@@ -323,4 +323,52 @@ test('parking lot lighting, soundscape and perf budget match docs/art/README.md 
   // Keep primitive counts well under the 1,500 draw-call budget even with shadow cascades and fog.
   assert.ok(spaces.hospitalLot.props.length < 250, `lot prop count ${spaces.hospitalLot.props.length} stays well under perf budget`)
   assert.ok(spaces.hospital.props.length < 200, `ward prop count ${spaces.hospital.props.length} stays well under perf budget`)
+})
+
+// --- #630: Act 3 winter hospital ward PBR art pass ---
+
+test('winter hospital ward PBR textures exist on disk and every prop meets the roughness floor (#630)', () => {
+  const textures = new Set(spaces.hospital.props.flatMap((p) => (p.texture ? [p.texture] : [])))
+  for (const expected of [
+    'textures/flooded-linoleum-albedo.webp',
+    'textures/plank-siding-albedo.webp',
+    'textures/wood-floor-albedo.webp',
+    'textures/flood-concrete-albedo.webp',
+  ]) {
+    assert.ok(textures.has(expected), `missing expected ward texture ${expected}`)
+  }
+  for (const tex of textures) {
+    assert.ok(existsSync(new URL(`../public/${tex}`, import.meta.url)), `texture missing on disk: ${tex}`)
+  }
+  for (const p of spaces.hospital.props) {
+    const r = p.roughness ?? p.rough
+    if (r !== undefined) assert.ok(r >= 0.35 && r <= 1, `roughness ${r} violates >= 0.35 floor`)
+    if (p.metalness !== undefined) assert.ok(p.metalness >= 0 && p.metalness <= 1, `invalid metalness ${p.metalness}`)
+  }
+  assert.ok(
+    spaces.hospital.props.some((p) => p.flat && p.texture === 'textures/flooded-linoleum-albedo.webp' && p.roughness === 0.7),
+    'institutional linoleum floor slab uses flat: true and roughness 0.70',
+  )
+  assert.ok(
+    spaces.hospital.props.some((p) => p.solid && p.occludes && p.texture === 'textures/plank-siding-albedo.webp' && p.roughness === 0.84),
+    'ward walls use plank-siding PBR texture at roughness 0.84',
+  )
+})
+
+test('winter hospital ward has practical desk, ceiling, and window lights plus clear walkable spots (#630)', () => {
+  const lights = spaces.hospital.props.filter((p) => p.light !== undefined)
+  assert.ok(lights.length >= 4, `expected at least 4 practical lights in ward, got ${lights.length}`)
+  for (const p of lights) {
+    assert.ok(p.light!.intensity > 0 && Number.isFinite(p.light!.intensity))
+    assert.ok(p.light!.range > 0 && Number.isFinite(p.light!.range))
+  }
+  assert.ok(lights.some((p) => p.box.x < -4 && (p.y ?? 0) > 0.8 && (p.y ?? 0) < 1.3), "nurses' station desk lamp light")
+  assert.ok(lights.filter((p) => (p.y ?? 0) > 2.6).length >= 2, 'recessed ceiling ward fixture lights')
+
+  const wardSolids = solids(spaces.hospital)
+  const wardPropSolids = spaces.hospital.props.filter((p) => p.solid).map((p) => p.box)
+  assert.equal(blocked(HOSPITAL_SPAWN, wardSolids), false, 'HOSPITAL_SPAWN must remain clear of solids and figures')
+  assert.equal(blocked({ x: ELI_WARD_AT.x - 0.6, z: ELI_WARD_AT.z + 1.1 }, wardSolids), false, 'WARD_STAND must remain clear')
+  assert.equal(blocked(ELI_WARD_AT, wardPropSolids), false, 'ELI_WARD_AT must remain clear of solid props')
+  assert.equal(blocked(JOAN_WARD_AT, wardPropSolids), false, 'JOAN_WARD_AT must remain clear of solid props')
 })

@@ -12,7 +12,7 @@ import type { Rect } from './downtown.ts'
 import { CENTER, SIZE, pieces as town } from './downtown.ts'
 import { standing } from './freezeup.ts'
 import { streetSigns } from './streetSigns.ts'
-import { eielson, pieces as base } from './eielson.ts'
+import { DORM, FLOOR, WADES_ROOM, eielson, pieces as base } from './eielson.ts'
 import type { Interaction } from './oneHand.ts'
 
 // Two of the rash plans (docs/acts/act3-missions.md, section 5; #226), each playable up to where Lucy stops Wade.
@@ -140,6 +140,191 @@ export const STEPS: readonly Step[] = [
 
 const dark = '#27303a'
 
+// Barracks interior PBR dressing for Wade's room and dorm corridor (#630): replaces the bare gray-box interior
+// furnishings inside WADES_ROOM while keeping identical solid footprints, door clearances, and nav routes.
+const iron = '#343638'
+const oliveSteel = '#4a5544'
+const brass = '#b59244'
+const oliveWool = '#4d5740'
+const oliveFold = '#3d4633'
+const pillowLinen = '#d8d2c2'
+const timberTrim = '#4a3828'
+const frostPane = '#bfd4e4'
+
+const inWadesRoomInterior = (p: Prop): boolean =>
+  !p.deck &&
+  !(p.solid && p.occludes && p.h === 3) &&
+  p.box.x > WADES_ROOM[0] + 0.15 &&
+  p.box.x < WADES_ROOM[1] - 0.05 &&
+  p.box.z > WADES_ROOM[2] + 0.15 &&
+  p.box.z < WADES_ROOM[3] - 0.15
+
+const isDormWall = (p: Prop): boolean =>
+  Boolean(p.solid && p.occludes && p.h === 3) &&
+  p.box.x >= DORM[0] - 0.2 &&
+  p.box.x <= DORM[1] + 0.2 &&
+  p.box.z >= DORM[2] - 0.2 &&
+  p.box.z <= DORM[3] + 0.2
+
+const barracksBaseProps: readonly Prop[] = base
+  .filter((p) => p.while === undefined && !inWadesRoomInterior(p))
+  .map((p): Prop =>
+    isDormWall(p)
+      ? {
+          ...p,
+          color: '#8f8b7d',
+          texture: 'textures/plank-siding-albedo.webp',
+          tile: [Math.max(1, Math.round(Math.max(p.box.w, p.box.d) / 2.4)), 1.5],
+          roughness: 0.86,
+        }
+      : p,
+  )
+
+const ironBunk = (zCenter: number): readonly Prop[] => [
+  // Mattress & frame base matching eielson.ts footprint ([82.2..83.2, zCenter±1.0], top at FLOOR + 0.6 = 0.9).
+  { box: { x: 82.7, z: zCenter, w: 1.0, d: 2.0 }, h: 0.6, y: FLOOR, color: oliveWool, roughness: 0.92, solid: true },
+  // Iron headboard and footboard frames.
+  { box: { x: 82.7, z: zCenter - 1.005, w: 1.04, d: 0.05 }, h: 1.08, y: FLOOR, color: iron, metalness: 0.55, roughness: 0.44 },
+  { box: { x: 82.7, z: zCenter + 1.005, w: 1.04, d: 0.05 }, h: 0.84, y: FLOOR, color: iron, metalness: 0.55, roughness: 0.44 },
+  // Folded olive wool blanket at the foot and regulation pillow at the head.
+  { box: { x: 82.7, z: zCenter + 0.68, w: 0.88, d: 0.42 }, h: 0.07, y: FLOOR + 0.6, color: oliveFold, roughness: 0.92 },
+  { box: { x: 82.7, z: zCenter - 0.72, w: 0.68, d: 0.34 }, h: 0.11, y: FLOOR + 0.6, color: pillowLinen, roughness: 0.9 },
+]
+
+const steelFootlocker = (x: number, z: number): readonly Prop[] => [
+  { box: { x, z, w: 0.8, d: 0.6 }, h: 0.45, y: FLOOR, color: oliveSteel, metalness: 0.42, roughness: 0.5, solid: true },
+  { box: { x, z, w: 0.82, d: 0.62 }, h: 0.04, y: FLOOR + 0.42, color: '#3b4436', metalness: 0.45, roughness: 0.48 },
+  // Brass clasps and center hasp along the front face.
+  { box: { x: x - 0.22, z: z - 0.31, w: 0.05, d: 0.02 }, h: 0.09, y: FLOOR + 0.36, color: brass, metalness: 0.68, roughness: 0.38 },
+  { box: { x: x + 0.22, z: z - 0.31, w: 0.05, d: 0.02 }, h: 0.09, y: FLOOR + 0.36, color: brass, metalness: 0.68, roughness: 0.38 },
+  { box: { x, z: z - 0.31, w: 0.06, d: 0.025 }, h: 0.11, y: FLOOR + 0.35, color: brass, metalness: 0.68, roughness: 0.38 },
+]
+
+const frostedWindow = (z: number, withMoonlight: boolean): readonly Prop[] => [
+  { box: { x: 89.84, z, w: 0.06, d: 1.32 }, h: 0.06, y: FLOOR + 0.96, color: timberTrim, roughness: 0.78 },
+  { box: { x: 89.84, z, w: 0.06, d: 1.32 }, h: 0.06, y: FLOOR + 2.02, color: timberTrim, roughness: 0.78 },
+  { box: { x: 89.84, z, w: 0.05, d: 0.04 }, h: 1.04, y: FLOOR + 1.0, color: timberTrim, roughness: 0.78 },
+  {
+    box: { x: 89.87, z, w: 0.03, d: 1.24 },
+    h: 1.02,
+    y: FLOOR + 1.0,
+    color: frostPane,
+    roughness: 0.42,
+    glow: true,
+    ...(withMoonlight ? { light: { color: '#9abce0', intensity: 0.85, range: 7.0, offsetY: -0.05 } } : {}),
+  },
+]
+
+const shadedCeilingLamp = (x: number, z: number, color: string, intensity: number): readonly Prop[] => [
+  { box: { x, z, w: 0.03, d: 0.03 }, h: 0.24, y: FLOOR + 2.58, color: iron, shape: 'cylinder', metalness: 0.55, roughness: 0.44 },
+  { box: { x, z, w: 0.34, d: 0.34 }, h: 0.1, y: FLOOR + 2.52, color: '#39463c', shape: 'cone', metalness: 0.35, roughness: 0.48 },
+  {
+    box: { x, z, w: 0.14, d: 0.14 },
+    h: 0.08,
+    y: FLOOR + 2.46,
+    color: '#ffe0a8',
+    shape: 'cylinder',
+    glow: true,
+    light: { color, intensity, range: 8.5, offsetY: -0.15 },
+  },
+]
+
+export const barracksInteriorProps: readonly Prop[] = [
+  // Worn wood plank floor slabs in Wade's room and the adjacent dorm corridor.
+  {
+    box: { x: 86.0, z: -50.0, w: 7.8, d: 7.8 },
+    h: 0.015,
+    y: FLOOR + 0.01,
+    color: '#78644c',
+    texture: 'textures/wood-floor-albedo.webp',
+    tile: [4, 4],
+    roughness: 0.8,
+    flat: true,
+  },
+  {
+    box: { x: 74.0, z: -56.0, w: 31.8, d: 3.8 },
+    h: 0.015,
+    y: FLOOR + 0.01,
+    color: '#725f48',
+    texture: 'textures/wood-floor-albedo.webp',
+    tile: [12, 2],
+    roughness: 0.8,
+    flat: true,
+  },
+  // Timber baseboard trim inside Wade's room, breaking cleanly at the north doorway (x = 85.4..86.6).
+  { box: { x: 82.12, z: -50.0, w: 0.03, d: 7.8 }, h: 0.12, y: FLOOR, color: timberTrim, roughness: 0.82 },
+  { box: { x: 89.88, z: -50.0, w: 0.03, d: 7.8 }, h: 0.12, y: FLOOR, color: timberTrim, roughness: 0.82 },
+  { box: { x: 86.0, z: -46.12, w: 7.8, d: 0.03 }, h: 0.12, y: FLOOR, color: timberTrim, roughness: 0.82 },
+  { box: { x: 83.75, z: -53.88, w: 3.2, d: 0.03 }, h: 0.12, y: FLOOR, color: timberTrim, roughness: 0.82 },
+  { box: { x: 88.25, z: -53.88, w: 3.2, d: 0.03 }, h: 0.12, y: FLOOR, color: timberTrim, roughness: 0.82 },
+  // Iron-frame bunks along the west wall with folded olive wool blankets.
+  ...ironBunk(-52.4),
+  ...ironBunk(-47.6),
+  // Steel footlockers with brass clasps at the foot of each bunk.
+  ...steelFootlocker(83.8, -48.0),
+  ...steelFootlocker(83.8, -52.4),
+  // Tall olive steel wall lockers on the south wall with brass handles.
+  ...[85.0, 87.0].flatMap((x): readonly Prop[] => [
+    { box: { x, z: -46.45, w: 1.6, d: 0.5 }, h: 1.9, y: FLOOR, color: oliveSteel, metalness: 0.4, roughness: 0.52, solid: true },
+    { box: { x: x - 0.12, z: -46.71, w: 0.03, d: 0.02 }, h: 0.14, y: FLOOR + 1.0, color: brass, metalness: 0.65, roughness: 0.4 },
+    { box: { x: x + 0.12, z: -46.71, w: 0.03, d: 0.02 }, h: 0.14, y: FLOOR + 1.0, color: brass, metalness: 0.65, roughness: 0.4 },
+  ]),
+  // Wall-mounted coat & gear peg rail on the north wall west of the door with hanging winter parka.
+  {
+    box: { x: 84.3, z: -53.86, w: 1.2, d: 0.04 },
+    h: 0.14,
+    y: FLOOR + 1.48,
+    color: '#634932',
+    texture: 'textures/wood-floor-albedo.webp',
+    tile: [1, 1],
+    roughness: 0.76,
+  },
+  ...[83.85, 84.15, 84.45, 84.75].map((x): Prop => ({
+    box: { x, z: -53.81, w: 0.03, d: 0.08 },
+    h: 0.03,
+    y: FLOOR + 1.54,
+    color: brass,
+    metalness: 0.6,
+    roughness: 0.42,
+  })),
+  { box: { x: 84.15, z: -53.78, w: 0.42, d: 0.16 }, h: 0.76, y: FLOOR + 0.76, color: '#454e3c', roughness: 0.92 },
+  // Cast-iron steam radiator under the north-east frosted window with riser pipe and brass shutoff valve.
+  { box: { x: 89.72, z: -52.2, w: 0.24, d: 1.05 }, h: 0.64, y: FLOOR, color: '#6c6e6a', metalness: 0.48, roughness: 0.52, solid: true },
+  { box: { x: 89.72, z: -52.2, w: 0.2, d: 1.0 }, h: 0.06, y: FLOOR + 0.61, color: '#5e605c', metalness: 0.5, roughness: 0.5 },
+  { box: { x: 89.74, z: -52.8, w: 0.05, d: 0.05 }, h: 2.68, y: FLOOR, color: '#545652', shape: 'cylinder', metalness: 0.5, roughness: 0.48 },
+  { box: { x: 89.7, z: -52.75, w: 0.07, d: 0.07 }, h: 0.035, y: FLOOR + 0.16, color: brass, shape: 'cylinder', metalness: 0.65, roughness: 0.4 },
+  // Wood-framed frosted winter windows on the east wall with cold moonlight fill.
+  ...frostedWindow(-50.0, true),
+  ...frostedWindow(-52.2, false),
+  // Wood desk under the east window with letter pad and warm shaded desk lamp.
+  {
+    box: { x: 89.2, z: -50.0, w: 1.0, d: 1.4 },
+    h: 0.76,
+    y: FLOOR,
+    color: '#6b4f36',
+    texture: 'textures/wood-floor-albedo.webp',
+    tile: [1, 2],
+    roughness: 0.7,
+    solid: true,
+  },
+  { box: { x: 89.1, z: -50.05, w: 0.26, d: 0.34 }, h: 0.02, y: FLOOR + 0.76, color: '#eae2cc', roughness: 0.88 },
+  { box: { x: 89.38, z: -49.55, w: 0.14, d: 0.14 }, h: 0.03, y: FLOOR + 0.76, color: brass, shape: 'cylinder', metalness: 0.65, roughness: 0.4 },
+  { box: { x: 89.38, z: -49.55, w: 0.03, d: 0.03 }, h: 0.24, y: FLOOR + 0.79, color: brass, shape: 'cylinder', metalness: 0.65, roughness: 0.4 },
+  { box: { x: 89.38, z: -49.55, w: 0.22, d: 0.22 }, h: 0.1, y: FLOOR + 1.01, color: '#34543e', shape: 'cone', roughness: 0.44 },
+  {
+    box: { x: 89.38, z: -49.55, w: 0.12, d: 0.12 },
+    h: 0.06,
+    y: FLOOR + 0.96,
+    color: '#ffd694',
+    shape: 'cylinder',
+    glow: true,
+    light: { color: '#ffb868', intensity: 1.4, range: 5.5, offsetY: -0.06 },
+  },
+  // Warm shaded ceiling lamp in Wade's room and corridor lamp outside his door.
+  ...shadedCeilingLamp(86.0, -50.0, '#ffc47c', 1.6),
+  ...shadedCeilingLamp(86.0, -56.0, '#ffba6c', 1.4),
+]
+
 export const rashBarracks: Space = {
   ...eielson,
   id: 'rashBarracks',
@@ -150,17 +335,18 @@ export const rashBarracks: Space = {
   spawn: UP_AT.at,
   spawnFacing: UP_AT.facing,
   props: [
-    ...base.filter((p) => p.while === undefined),
+    ...barracksBaseProps,
+    ...barracksInteriorProps,
     ...placeVehicle(
       sedan1967({ paint: dark, length: 4.8, width: 1.8, solid: true, snowCap: true, lightsOn: true }),
       CAR_AT,
       'east',
     ),
-    { box: { x: -8.5, z: 11.8, w: 0.5, d: 0.25 }, h: 0.8, y: 1.0, color: '#3a4a5a' },
+    { box: { x: -8.5, z: 11.8, w: 0.5, d: 0.25 }, h: 0.8, y: 1.0, color: '#3a4a5a', roughness: 0.52 },
     { box: { x: -8.5, z: 11.7, w: 0.4, d: 0.2 }, h: 0.08, y: 1.9, color: '#ffe2ae', glow: true },
     // The work on the bunk: the kit's satchel, the lunchbox open beside it.
-    { box: { x: 82.7, z: -48.1, w: 0.4, d: 0.3 }, h: 0.2, y: 0.9, color: '#8a7f55', while: 'charge' },
-    { box: { x: 82.8, z: -47.5, w: 0.25, d: 0.36 }, h: 0.16, y: 0.9, color: '#3e4a44', while: 'charge' },
+    { box: { x: 82.7, z: -48.1, w: 0.4, d: 0.3 }, h: 0.2, y: 0.9, color: '#8a7f55', roughness: 0.88, while: 'charge' },
+    { box: { x: 82.8, z: -47.5, w: 0.25, d: 0.36 }, h: 0.16, y: 0.9, color: '#3e4a44', roughness: 0.52, while: 'charge' },
   ],
   figures: [{ id: 'cqRunner', at: RUNNER_AT.at, facing: RUNNER_AT.facing, coat: '#4a5240', skin: '#d9a982', hair: '#3a2c22', height: 1.76, when: () => false }],
   spots: [DOOR_SPOT, CAR_SPOT],
