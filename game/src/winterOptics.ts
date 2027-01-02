@@ -1,7 +1,7 @@
 import type { Clock } from '../../text-game/src/types.ts'
 import type { Season } from '../../text-game/src/story.ts'
 import { stageOf } from './freezeup.ts'
-import type { Prop, Space, SpaceId } from './levels.ts'
+import type { Mark, Prop, Space, SpaceId } from './levels.ts'
 import type { Lighting } from './lighting.ts'
 import { sunDirection } from './lighting.ts'
 
@@ -177,6 +177,7 @@ export type LightPillar = Readonly<{
   width: number
   opacity: number
   shimmer: boolean
+  while?: Mark
 }>
 
 const classifyPropColor = (hex: string): 'red' | 'blue' | 'warm' => {
@@ -200,6 +201,7 @@ export const lightPillarsFor = (
   season: Season,
   props: readonly Prop[] = space.props,
   reduced = false,
+  activeWhile?: (mark: Mark) => boolean,
 ): readonly LightPillar[] => {
   if (space.interior || season !== 'winter') return []
   if (l.grade !== 'blueHour' && l.grade !== 'sodium') return []
@@ -207,7 +209,15 @@ export const lightPillarsFor = (
   const iceFog = l.grade === 'sodium'
   const out: LightPillar[] = []
 
-  const pushPillar = (at: Vec3, kind: PillarKind, color: string, height: number, width: number, opacity: number): void => {
+  const pushPillar = (
+    at: Vec3,
+    kind: PillarKind,
+    color: string,
+    height: number,
+    width: number,
+    opacity: number,
+    mark?: Mark,
+  ): void => {
     out.push({
       at,
       kind,
@@ -216,6 +226,7 @@ export const lightPillarsFor = (
       width,
       opacity,
       shimmer: !reduced,
+      ...(mark ? { while: mark } : {}),
     })
   }
 
@@ -234,6 +245,7 @@ export const lightPillarsFor = (
   // Derive pillars from every glowing outdoor lamp / beacon / yard light prop, deduplicated against l.lamp.
   for (const p of props) {
     if (!p.glow || p.unseen) continue
+    if (p.while && activeWhile && !activeWhile(p.while)) continue
     const at: Vec3 = [p.box.x, (p.y ?? 0) + p.h * 0.5, p.box.z]
     if (out.some((existing) => distSqXZ(existing.at, at) < 1.44 && Math.abs(existing.at[1] - at[1]) < 1.5)) continue
 
@@ -246,6 +258,7 @@ export const lightPillarsFor = (
         iceFog ? 9.5 : 6.8,
         iceFog ? 0.72 : 0.55,
         iceFog ? 0.28 : 0.18,
+        p.while,
       )
       continue
     }
@@ -256,7 +269,7 @@ export const lightPillarsFor = (
     const height = iceFog ? (highFixture ? 13.5 : 8.8) : highFixture ? 8.5 : 6.5
     const width = iceFog ? (highFixture ? 0.96 : 0.72) : highFixture ? 0.72 : 0.58
     const opacity = iceFog ? (highFixture ? 0.31 : 0.24) : highFixture ? 0.2 : 0.16
-    pushPillar(at, kind, color, height, width, opacity)
+    pushPillar(at, kind, color, height, width, opacity, p.while)
   }
 
   return out

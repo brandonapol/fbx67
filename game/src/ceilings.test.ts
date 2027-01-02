@@ -162,3 +162,30 @@ test('no probe camera is blocked by an opaque ceiling: gameplay probes see ceili
     }
   }
 })
+
+// #642: barracks shares Eielson ceilings, its pendant sits cleanly at or below DORM y = 3.0, and post walls reach 3.0.
+test('barracks has Eielson ceilings with pendant below y = 3.0 and post walls meet ceilings.post with zero sky gap (#642)', () => {
+  const barracksCeilings = ceilingsFor('barracks')
+  assert.deepEqual(barracksCeilings, ceilingsFor('eielson'))
+  assert.equal(barracksCeilings.length, 4)
+
+  const dormCeilingY = barracksCeilings[0]!.kind === 'flat' ? barracksCeilings[0]!.y : 0
+  assert.equal(dormCeilingY, 3.0)
+  const barracksPendantParts = spaces.barracks.props.filter(
+    (p) => Math.abs(p.box.x - 86.0) < 1e-6 && Math.abs(p.box.z - -50.0) < 1e-6 && (p.y ?? 0) >= 2.0,
+  )
+  assert.ok(barracksPendantParts.length >= 4, 'barracks overhead pendant assembly exists')
+  for (const p of barracksPendantParts) {
+    const top = (p.y ?? 0) + p.h
+    assert.ok(top <= dormCeilingY + 1e-6, `barracks pendant top ${top} must sit at or below DORM ceiling ${dormCeilingY}`)
+  }
+
+  const postCeiling = ceilingsFor('post')[0]!
+  assert.equal(postCeiling.kind, 'flat')
+  assert.equal(postCeiling.y, 3.0)
+  const postWalls = spaces.post.props.filter((p) => p.solid && p.occludes && (p.box.w >= 6 || p.box.d >= 6))
+  assert.equal(postWalls.length, 4, 'post has 4 perimeter walls')
+  for (const w of postWalls) {
+    assert.equal((w.y ?? 0) + w.h, postCeiling.y, 'post perimeter wall must meet ceilings.post with zero sky gap')
+  }
+})

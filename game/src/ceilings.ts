@@ -251,8 +251,9 @@ export const ceilings: Readonly<Partial<Record<SpaceId, readonly Ceiling[]>>> = 
     }),
   ],
   story: [flat(8, 8, 3.0, '#242830', 0.9)],
-  // Walkable indoor buildings on Eielson Air Force Base (shared with rashBarracks).
+  // Walkable indoor buildings on Eielson Air Force Base (shared with barracks and rashBarracks).
   eielson: eielsonCeilings,
+  barracks: eielsonCeilings,
   rashBarracks: eielsonCeilings,
 }
 

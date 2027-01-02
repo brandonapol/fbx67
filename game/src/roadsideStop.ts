@@ -89,6 +89,8 @@ const cruiserKeys: readonly Key[] = [
 ]
 
 export const TRUCK_LENGTH = 5.2
+// Cab floor height of highwayPickup (heroVehicles.ts lower cab door y = 0.56) so seated Wade's boots sit cleanly inside the cab.
+export const CAB_FLOOR = 0.56
 // Where Barnette stands to lean in at Wade's window: beside the driver's door on the west side, facing in.
 export const WINDOW_AT = vec(TURNOUT.x - 1.35, TURNOUT.z - 0.6)
 
@@ -128,6 +130,40 @@ export const lightColor = (s: State, t: number): 'red' | 'blue' | undefined => (
 // the lean he waits at the driver's side when the search ends.
 export const barnetteAt = (s: State, t: number): Pose | undefined =>
   stops(s) && t >= startOf('search') ? along(leans(s) ? barnetteKeys() : barnetteKeys().slice(0, -1), t) : undefined
+
+export type RoadsideStage = Readonly<{
+  truck: Pose
+  cruiser: Pose | undefined
+  lamp: 'red' | 'blue' | undefined
+  barnette: Pose | undefined
+}>
+
+// Vehicle and officer staging for the Richardson Highway: during normal play reads from story gates and `stop`;
+// during standalone ?cutscene= previews (`stop === undefined`), parks the pickup (and Barnette's cruiser for
+// a2_heat_barnette) cleanly at the turnout beside Barnette.
+export const roadsideStage = (
+  story: State,
+  stop: number | undefined,
+  cutsceneId?: string,
+  cutsceneT = 0,
+): RoadsideStage => {
+  if (stop === undefined && cutsceneId !== undefined) {
+    const withCruiser = cutsceneId === 'a2_heat_barnette'
+    return {
+      truck: { at: TURNOUT, heading: NORTH },
+      cruiser: withCruiser ? { at: CRUISER_PARK, heading: NORTH } : undefined,
+      lamp: withCruiser ? (Math.floor(cutsceneT * 4) % 2 ? 'blue' : 'red') : undefined,
+      barnette: withCruiser ? { at: WINDOW_AT, heading: EAST } : undefined,
+    }
+  }
+  const at = stop ?? 0
+  return {
+    truck: truckAt(story, at),
+    cruiser: cruiserAt(story, at),
+    lamp: lightColor(story, at),
+    barnette: barnetteAt(story, at),
+  }
+}
 
 // The wheel: at the end of the stage the roadside cutscene plays; during it, interact skips to the end.
 export const WHEEL: Interactable = { id: 'wheel', x: TURNOUT.x - 0.4, z: TURNOUT.z - 0.5, r: 1.6, prompt: 'Think it over' }

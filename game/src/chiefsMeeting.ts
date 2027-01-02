@@ -207,8 +207,8 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   radiator: [{ ...on(EAST_FACE - 0.1, 0.6, 0.2, 1.4, 0, 0.7, '#7a7a72'), solid: true }],
   windows: [-1.5, 2.5].map((z) => ({ ...on(EAST_FACE + 0.1, z, 0.05, 1.2, 1.0, 1.0, '#c8d0d8'), glow: true as const })),
   lights: [-4.0, -1.0, 2.0].flatMap((x) => [-2.0, 2.0].map((z) => ({ ...on(x, z, 0.3, 0.3, 2.5, 0.2, '#ffd9a0', 'cylinder'), glow: true as const }))),
-  // The worn floor: boards, and the path worn up the aisle.
-  floor: [flat(-1.5, 0.5, 1.9, 9.4, '#6a5440'), ...Array.from({ length: 10 }, (_, i) => flat(0, -5 + i, W - 0.3, 0.03, '#4a3a2a'))],
+  // The worn floor: boards, and the path worn up the aisle (proud by 5 mm so it never Z-fights with the board seams).
+  floor: [flat(-1.5, 0.5, 1.9, 9.4, '#6a5440', 0.005), ...Array.from({ length: 10 }, (_, i) => flat(0, -5 + i, W - 0.3, 0.03, '#4a3a2a'))],
 }
 
 export const hall: Space = {

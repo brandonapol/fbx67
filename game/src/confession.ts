@@ -530,8 +530,8 @@ const barracksRoomProps: readonly Prop[] = [
   { box: { x: 89.8, z: -50.0, w: 0.03, d: 0.04 }, h: 1.0, y: BF + 1.0, color: trimDark, roughness: 0.76 },
   // Cast-iron steam radiator along the east wall north of the desk (low, clear of cameras).
   ...radiator(89.64, -52.2, 'z', BF_TOP),
-  // Warm overhead ceiling pendant.
-  ...ceilingPendant(86.0, -50.0, BF + 2.98, '#ffc982', 1.5, 11),
+  // Warm overhead ceiling pendant (mounted flush under the DORM ceiling at y = 3.0).
+  ...ceilingPendant(86.0, -50.0, 3.0, '#ffc982', 1.5, 11),
 ]
 
 export const barracks: Space = {
@@ -558,7 +558,7 @@ const POST_SPOT: Interactable = { id: 'barnette', x: DESK.x, z: DESK.z + 0.2, r:
 
 const postWall = (x: number, z: number, w: number, d: number): Prop => ({
   box: { x, z, w, d },
-  h: 2.8,
+  h: 3.0,
   color: '#9a9a8c',
   texture: GRANITE_TEX,
   tile: [Math.max(1, Math.round(Math.max(w, d) / 2.2)), 1.5],
@@ -696,8 +696,8 @@ export const post: Space = {
     { box: { x: -1.4, z: -POST_D / 2 + 0.175, w: 0.04, d: 0.03 }, h: 1.0, y: 1.1, color: trimDark, roughness: 0.76 },
     // Cast-iron steam radiator beneath the north frosted window.
     ...radiator(-1.4, -POST_D / 2 + 0.3, 'x', POST_FLOOR),
-    // Warm overhead ceiling pendant over Barnette's desk.
-    ...ceilingPendant(0, -0.4, 2.78, '#ffe0a8', 1.35, 10),
+    // Warm overhead ceiling pendant over Barnette's desk (mounted flush under ceilings.post at y = 3.0).
+    ...ceilingPendant(0, -0.4, 3.0, '#ffe0a8', 1.35, 10),
   ],
   figures: [{ id: 'barnette', cast: 'barnette', at: vec(DESK.x, DESK.z - 0.9), facing: 0, height: 1.82, activity: 'stand' }],
   spots: [POST_SPOT],
