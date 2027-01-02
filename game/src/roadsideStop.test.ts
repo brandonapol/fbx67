@@ -1,10 +1,11 @@
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { initialState } from '../../text-game/src/state.ts'
 import { menu, place } from '../../text-game/src/story.ts'
 import type { State } from '../../text-game/src/types.ts'
 import { N } from '../../text-game/src/names.ts'
-import { WHEEL, WINDOW_AT, barnetteAt, beatAt, beatsFor, cruiserAt, highway, leans, lightColor, lightsOn, seatAt, stageTime, staged, stops, truckAt } from './roadsideStop.ts'
+import { CRUISER_HULL, LIGHT_BAR, TRUCK_HULL, WHEEL, WINDOW_AT, barnetteAt, beatAt, beatsFor, cruiserAt, highway, leans, lightColor, lightsOn, pieces, seatAt, stageTime, staged, stops, truckAt } from './roadsideStop.ts'
 import { distance } from './world.ts'
 import { replay } from '../../text-game/src/engine.ts'
 import type { Game } from './prologue.ts'
@@ -164,4 +165,44 @@ test('the ratchet counts the wheel as the sender of every a2_heat note', () => {
   const all = new Set(walk().flatMap((s) => s.offers.map((o) => o.key)).filter((k) => k.startsWith('a2_heat:')))
   assert.deepEqual([...new Set(at.map((s) => s.key))].sort(), [...all].sort())
   at.forEach((s) => assert.deepEqual([s.space, s.spot], ['highway', WHEEL.id]))
+})
+
+// #629: Act 2 Richardson Highway pullout PBR art pass — textures on disk, roughness floors, guardrail/verge/ditch dressing, and lightbar PropLights.
+test('every highway PBR texture exists on disk, road/shoulder slabs are flat, and all props meet roughness >= 0.35', () => {
+  const allProps = [...highway.props, ...TRUCK_HULL, ...CRUISER_HULL, LIGHT_BAR.red, LIGHT_BAR.blue]
+  const textures = new Set(allProps.flatMap((p) => (p.texture ? [p.texture] : [])))
+  for (const expected of [
+    'textures/flood-concrete-albedo.webp',
+    'textures/courthouse-granite-albedo.webp',
+    'textures/log-cabin-timber-albedo.webp',
+  ]) {
+    assert.ok(textures.has(expected), `missing expected highway texture ${expected}`)
+  }
+  for (const tex of textures) {
+    assert.ok(existsSync(new URL(`../public/${tex}`, import.meta.url)), `texture missing on disk: ${tex}`)
+  }
+  for (const slab of [...pieces.road!, ...pieces.turnout!]) {
+    assert.equal(slab.flat, true, 'road/shoulder/turnout slab uses flat: true')
+    assert.ok((slab.roughness ?? 0) >= 0.72, `slab roughness ${slab.roughness} must be >= 0.72`)
+  }
+  for (const p of allProps) {
+    const r = p.roughness ?? p.rough
+    assert.ok(r !== undefined && r >= 0.35 && r <= 1, `highway prop roughness ${r} must be in [0.35, 1]`)
+    if (p.metalness !== undefined) assert.ok(p.metalness >= 0 && p.metalness <= 1, `invalid metalness ${p.metalness}`)
+    assert.ok([p.box.x, p.box.z, p.box.w, p.box.d, p.h, p.y ?? 0].every(Number.isFinite), 'finite prop geometry')
+  }
+})
+
+test('highway pullout includes timber/steel guardrail, snow-dusted spruce/birch verge, ditch brush, milepost, and cruiser practical lights', () => {
+  const guardrail = pieces.guardrail!
+  assert.ok(guardrail.filter((p) => p.texture === 'textures/log-cabin-timber-albedo.webp').length >= 6, 'timber guardrail posts')
+  assert.ok(guardrail.some((p) => (p.metalness ?? 0) >= 0.4 && p.box.d >= 20), 'steel guardrail beam')
+  assert.ok(pieces.spruce!.some((p) => p.color === '#d4d0c6' && p.shape === 'cylinder'), 'birch verge trunks')
+  assert.ok(pieces.spruce!.filter((p) => p.shape === 'cone' && p.flat).length >= 30, 'snow-dusted spruce caps')
+  assert.ok(pieces.banks!.length >= 10, 'snowbanks and roadside ditch brush')
+  assert.ok(pieces.milePost!.length >= 3, 'generic milepost marker')
+  for (const lamp of [LIGHT_BAR.red, LIGHT_BAR.blue]) {
+    assert.equal(lamp.glow, true)
+    assert.ok(lamp.light !== undefined && lamp.light.intensity > 0 && lamp.light.range > 0, 'lightbar carries practical PropLight')
+  }
 })

@@ -201,31 +201,170 @@ const squadronLot: readonly Prop[] = [
 export const LAB: Rect = [130, 190, 30, 70]
 export const RECORDS: Rect = [160, 190, 52, 70]
 
-const lab: readonly Prop[] = [
-  ...shell(LAB, color.lab),
-  ...wallZ(150, 30, 40, color.lab),
-  ...wallZ(170, 30, 40, color.lab),
-  ...wallX(40, 130, 190, color.lab),
-  ...wallZ(160, 40, 70, color.lab),
-  ...wallX(52, 160, 190, color.lab),
-  // The counter, open at its east end, and the sign-in book on it.
-  low([150.2, 163, 37.4, 38.2], 1.05, color.wood),
-  low([157, 157.6, 37.5, 37.9], 0.04, '#efe6cf', FLOOR + 1.05),
-  // The darkrooms: the sinks and trays under the red safelights.
-  ...[48, 56, 64].flatMap((z): Prop[] => [low([131, 139, z - 0.5, z + 0.5], 0.9, color.metal), glow([134.8, 135.2, z - 0.2, z + 0.2], 0.1, FLOOR + 2.6, color.safelight)]),
-  // The records room: three rows of flat drawers, as tall as a man, so the aisles behind them are out of sight of
-  // the door; the index card cabinet by the door, one bulb.
-  ...[58, 62, 66].map((z): Prop => ({ ...low([164, 186, z - 0.5, z + 0.5], 2.2, color.metal), occludes: true })),
-  low([172, 173, 52.7, 53.3], 1.3, color.wood),
-  glow([174.9, 175.1, 60.9, 61.1], 0.1, FLOOR + 2.6),
+const LAB_CONCRETE_TEX = 'textures/flood-concrete-albedo.webp'
+const LAB_LINOLEUM_TEX = 'textures/flooded-linoleum-albedo.webp'
+const LAB_WALL_TEX = 'textures/courthouse-granite-albedo.webp'
+const LAB_PLANK_TEX = 'textures/plank-siding-albedo.webp'
+const LAB_WOOD_TEX = 'textures/wood-floor-albedo.webp'
+const LAB_PRINT_TEX = 'textures/land-office-survey-photo.webp'
+
+const labMasonry = (p: Prop): Prop => ({
+  ...p,
+  color: '#939c98',
+  roughness: 0.86,
+  texture: LAB_WALL_TEX,
+  tile: [Math.max(1, Math.round(Math.max(p.box.w, p.box.d) / 3)), Math.max(1, Math.round(p.h / 2.5))],
+})
+
+const labPlank = (p: Prop): Prop => ({
+  ...p,
+  color: '#8a928d',
+  roughness: 0.82,
+  texture: LAB_PLANK_TEX,
+  tile: [Math.max(1, Math.round(Math.max(p.box.w, p.box.d) / 2.5)), Math.max(1, Math.round(p.h / 2.5))],
+})
+
+const darkroomBench = (z: number): readonly Prop[] => {
+  const top = FLOOR + 0.9
+  return [
+    // Stainless/slate darkroom sink bench (preserves exact solid collision footprint).
+    { ...low([131, 139, z - 0.5, z + 0.5], 0.9, '#5e6567'), roughness: 0.56, metalness: 0.28 },
+    // Three enamel developing trays (developer, stop bath, fixer) with dark chemical liquid surfaces.
+    ...[132.5, 134.0, 135.5].flatMap((tx): readonly Prop[] => [
+      { box: box([tx - 0.5, tx + 0.5, z - 0.34, z + 0.34]), h: 0.08, y: top, color: '#d4d0c4', roughness: 0.44, flat: true },
+      { box: box([tx - 0.44, tx + 0.44, z - 0.28, z + 0.28]), h: 0.02, y: top + 0.065, color: '#2b221c', roughness: 0.36, flat: true },
+    ]),
+    // Metal enlarger stand, baseboard, vertical steel column, lamphouse head, and bellows cone on the east end.
+    { box: box([136.9, 137.8, z - 0.34, z + 0.34]), h: 0.05, y: top, color: '#7a634b', texture: LAB_WOOD_TEX, tile: [1, 1], roughness: 0.78, flat: true },
+    { box: { x: 137.65, z, w: 0.06, d: 0.06 }, h: 0.92, y: top + 0.05, color: '#9aa0a2', shape: 'cylinder', roughness: 0.42, metalness: 0.55, flat: true },
+    { box: box([137.12, 137.56, z - 0.16, z + 0.16]), h: 0.26, y: top + 0.64, color: '#2e3236', roughness: 0.52, metalness: 0.25, flat: true },
+    { box: { x: 137.34, z, w: 0.24, d: 0.24 }, h: 0.22, y: top + 0.42, color: '#242628', shape: 'cone', roughness: 0.62, flat: true },
+    // Brown glass chemical bottles with cream paper labels clustered on the west end.
+    ...[131.35, 131.62, 131.86].flatMap((bx, i): readonly Prop[] => [
+      { box: { x: bx, z: z - 0.16 + (i % 2) * 0.28, w: 0.11, d: 0.11 }, h: 0.24 + (i % 2) * 0.05, y: top, color: '#5a361e', shape: 'cylinder', roughness: 0.38, flat: true },
+      { box: { x: bx, z: z - 0.16 + (i % 2) * 0.28, w: 0.115, d: 0.115 }, h: 0.08, y: top + 0.08, color: '#dfd6be', shape: 'cylinder', roughness: 0.85, flat: true },
+    ]),
+    // Overhead warm amber-red darkroom safelight housing + glowing lens + practical point light.
+    { box: box([134.7, 135.3, z - 0.24, z + 0.24]), h: 0.08, y: FLOOR + 2.66, color: '#383a3c', roughness: 0.58, metalness: 0.25, flat: true },
+    {
+      box: box([134.78, 135.22, z - 0.18, z + 0.18]),
+      h: 0.1,
+      y: FLOOR + 2.56,
+      color: '#cf5a2c',
+      roughness: 0.42,
+      glow: true,
+      flat: true,
+      light: { color: '#ff8a48', intensity: 1.0, range: 8.5, offsetY: -0.2 },
+    },
+  ]
+}
+
+// Overhead drying wire with hanging translucent negative strips, clear of the airman's path (x 150..159.3, z 46).
+const dryingLine: readonly Prop[] = [
+  { box: box([142.48, 142.52, 47.5, 62.5]), h: 0.03, y: FLOOR + 2.38, color: '#7a7e80', roughness: 0.48, metalness: 0.45, flat: true },
+  ...[49, 51.5, 54, 56.5, 59, 61.5].map((nz): Prop => ({
+    box: box([142.48, 142.52, nz - 0.12, nz + 0.12]),
+    h: 0.66,
+    y: FLOOR + 1.72,
+    color: '#4c3b2c',
+    roughness: 0.42,
+    opacity: 0.58,
+    flat: true,
+  })),
 ]
+
+// Wall-mounted wooden drying rack / pegboard shelf on the darkroom west wall with pinned survey prints.
+const darkroomWallRack: readonly Prop[] = [
+  { box: box([130.12, 130.22, 50.2, 53.8]), h: 1.15, y: FLOOR + 1.15, color: '#7c6248', texture: LAB_WOOD_TEX, tile: [2, 1], roughness: 0.8, flat: true },
+  ...[1.35, 1.75, 2.1].map((sy): Prop => ({
+    box: box([130.22, 130.44, 50.3, 53.7]),
+    h: 0.05,
+    y: FLOOR + sy,
+    color: '#6b523b',
+    roughness: 0.82,
+    flat: true,
+  })),
+  ...[50.9, 52.0, 53.1].map((pz): Prop => ({
+    box: box([130.22, 130.26, pz - 0.34, pz + 0.34]),
+    h: 0.46,
+    y: FLOOR + 1.44,
+    color: '#dcd6c6',
+    texture: LAB_PRINT_TEX,
+    tile: [1, 1],
+    roughness: 0.82,
+    flat: true,
+  })),
+]
+
+export const PHOTO_LAB_PROPS: readonly Prop[] = [
+  // Concrete base deck (deck: true preserves standAt = 0.3) and concrete-masonry outer walls.
+  ...shell(LAB, color.lab).map((p): Prop =>
+    p.deck
+      ? { ...p, color: '#84827a', texture: LAB_CONCRETE_TEX, tile: [15, 10], roughness: 0.84, flat: true }
+      : labMasonry(p),
+  ),
+  // Linoleum floor overlays in the front lobby and records room (flat: true, roughness >= 0.72).
+  { box: box([150.2, 169.8, 30.2, 39.8]), h: 0.01, y: FLOOR + 0.005, color: '#8c897d', texture: LAB_LINOLEUM_TEX, tile: [5, 3], roughness: 0.76, flat: true },
+  { box: box([160.2, 189.8, 52.2, 69.8]), h: 0.01, y: FLOOR + 0.005, color: '#848378', texture: LAB_LINOLEUM_TEX, tile: [8, 5], roughness: 0.76, flat: true },
+  // Interior partition walls (plank paneling in the lobby/hallway divider; masonry at the records room firewall).
+  ...wallZ(150, 30, 40, color.lab).map(labPlank),
+  ...wallZ(170, 30, 40, color.lab).map(labPlank),
+  ...wallX(40, 130, 190, color.lab).map(labMasonry),
+  ...wallZ(160, 40, 70, color.lab).map(labPlank),
+  ...wallX(52, 160, 190, color.lab).map(labMasonry),
+  // The front counter (open at its east end), laminate top lip, sign-in book, brass counter bell, and lobby ceiling lamp.
+  { ...low([150.2, 163, 37.4, 38.2], 1.05, '#7a5c40'), texture: LAB_WOOD_TEX, tile: [4, 1], roughness: 0.76 },
+  { box: box([150.16, 163.04, 37.36, 38.24]), h: 0.04, y: FLOOR + 1.05, color: '#4c4942', roughness: 0.62, flat: true },
+  { ...low([157, 157.6, 37.5, 37.9], 0.04, '#e8dfc8', FLOOR + 1.09), roughness: 0.88, flat: true },
+  { box: { x: 161.8, z: 37.75, w: 0.14, d: 0.14 }, h: 0.08, y: FLOOR + 1.09, color: '#b59a58', shape: 'cylinder', roughness: 0.42, metalness: 0.5, flat: true },
+  {
+    box: box([159.7, 160.3, 34.7, 35.3]),
+    h: 0.1,
+    y: FLOOR + 2.62,
+    color: color.lamp,
+    roughness: 0.45,
+    glow: true,
+    flat: true,
+    light: { color: '#ffd296', intensity: 1.1, range: 11, offsetY: -0.2 },
+  },
+  // The darkrooms: dressed benches with developing trays, metal enlargers, chemical bottles, and amber-red safelights.
+  ...[48, 56, 64].flatMap(darkroomBench),
+  ...dryingLine,
+  ...darkroomWallRack,
+  // The records room: three rows of flat steel drawers, as tall as a man, so the aisles behind them are out of sight of
+  // the door; the wooden index card cabinet by the door, and practical overhead bulbs.
+  ...[58, 62, 66].map((z): Prop => ({ ...low([164, 186, z - 0.5, z + 0.5], 2.2, '#5a6266'), occludes: true, roughness: 0.54, metalness: 0.32 })),
+  { ...low([172, 173, 52.7, 53.3], 1.3, '#72563c'), texture: LAB_WOOD_TEX, tile: [1, 1], roughness: 0.78 },
+  {
+    box: box([174.8, 175.2, 60.8, 61.2]),
+    h: 0.1,
+    y: FLOOR + 2.62,
+    color: color.lamp,
+    roughness: 0.45,
+    glow: true,
+    flat: true,
+    light: { color: '#ffd9a0', intensity: 1.2, range: 14, offsetY: -0.25 },
+  },
+  {
+    box: box([167.8, 168.2, 55.3, 55.7]),
+    h: 0.1,
+    y: FLOOR + 2.62,
+    color: color.lamp,
+    roughness: 0.45,
+    glow: true,
+    flat: true,
+    light: { color: '#ffd296', intensity: 0.9, range: 9, offsetY: -0.2 },
+  },
+]
+
+const lab: readonly Prop[] = PHOTO_LAB_PROPS
 
 // The mess pulling everything leaves (photoLab.ts): the index card's three drawers hanging open out of the first row,
 // and prints on the floor in front of them. Drawn only once Wade has started pulling.
-const print = (x: number, z: number): Prop => ({ box: box([x - 0.12, x + 0.12, z - 0.1, z + 0.1]), h: 0.01, y: FLOOR, color: '#e9e4d6', flat: true, while: 'mess' })
+const print = (x: number, z: number): Prop => ({ box: box([x - 0.12, x + 0.12, z - 0.1, z + 0.1]), h: 0.01, y: FLOOR, color: '#e9e4d6', roughness: 0.86, flat: true, while: 'mess' })
 
 export const MESS: readonly Prop[] = [
-  ...[[166.6, 1.0], [168, 1.4], [169.4, 0.6]].map(([x, y]): Prop => ({ box: box([x! - 0.6, x! + 0.6, 56.95, 57.5]), h: 0.14, y: FLOOR + y!, color: color.metal, while: 'mess' })),
+  ...[[166.6, 1.0], [168, 1.4], [169.4, 0.6]].map(([x, y]): Prop => ({ box: box([x! - 0.6, x! + 0.6, 56.95, 57.5]), h: 0.14, y: FLOOR + y!, color: color.metal, roughness: 0.54, metalness: 0.32, while: 'mess' })),
   ...[[166.2, 56.4], [167.1, 55.9], [168.4, 56.2], [169.1, 55.4], [167.7, 54.9], [170.3, 56.1], [165.6, 55.3]].map(([x, z]) => print(x!, z!)),
 ]
 

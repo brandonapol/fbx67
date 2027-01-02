@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
@@ -6,11 +7,12 @@ import type { Game } from './prologue.ts'
 import { available, focus, interact, label, press, shows, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { route } from './router.ts'
-import { DRAWERS, LAB_SPOT, RECORDS, spawnAt } from './eielson.ts'
+import { DRAWERS, FLOOR, LAB_SPOT, PHOTO_LAB_PROPS, RECORDS, eielson, spawnAt } from './eielson.ts'
+import { solids, standAt } from './levels.ts'
 import { engineSenders, walk } from './notesRatchet.ts'
 import { GO, TABLE_SPOT } from './kitchen.ts'
 import { ACT2_PATH } from '../smoke/act2Plan.ts'
-import { angleTo, distance, sub, vec } from './world.ts'
+import { angleTo, blocked, distance, sub, vec } from './world.ts'
 import type { Method, Way } from './photoLab.ts'
 import { CLERK_BACK, SEARCH_TIME, WATCH, WAY_NOTE, figuresOf, labOccluders, looks, poseAt, roundTime, spotter } from './photoLab.ts'
 import { AT_DRAWERS, HIDE, act, labNext, playLab } from './photoLabBot.ts'
@@ -318,4 +320,61 @@ test("the ratchet counts the lab counter as the sender of every way in, and Lucy
   const at = engineSenders(walk()).filter((s) => s.key.startsWith('thePhotoLab:'))
   assert.deepEqual([...new Set(at.map((s) => s.key))].sort(), Object.keys(ways).map((n) => `thePhotoLab:${n}`).sort())
   at.forEach((s) => assert.deepEqual([s.space, s.spot], s.key === 'thePhotoLab:refused' ? ['kitchen', TABLE_SPOT.id] : ['eielson', LAB_SPOT.id]))
+})
+
+// #629: Act 2 photo lab PBR art pass — textures on disk, roughness floors, practical lights, darkroom dressing, and preserved geometry.
+test('every photo lab PBR texture exists on disk, floors are flat >= 0.72, and all props meet roughness >= 0.35', () => {
+  const textures = new Set(PHOTO_LAB_PROPS.flatMap((p) => (p.texture ? [p.texture] : [])))
+  for (const expected of [
+    'textures/flood-concrete-albedo.webp',
+    'textures/flooded-linoleum-albedo.webp',
+    'textures/courthouse-granite-albedo.webp',
+    'textures/plank-siding-albedo.webp',
+    'textures/wood-floor-albedo.webp',
+    'textures/land-office-survey-photo.webp',
+  ]) {
+    assert.ok(textures.has(expected), `missing expected photo lab texture ${expected}`)
+  }
+  for (const tex of textures) {
+    assert.ok(existsSync(new URL(`../public/${tex}`, import.meta.url)), `texture missing on disk: ${tex}`)
+  }
+  const floorSlabs = PHOTO_LAB_PROPS.filter(
+    (p) => p.texture === 'textures/flood-concrete-albedo.webp' || p.texture === 'textures/flooded-linoleum-albedo.webp',
+  )
+  assert.ok(floorSlabs.length >= 3, 'concrete base deck plus lobby/records linoleum overlays')
+  for (const f of floorSlabs) {
+    assert.equal(f.flat, true, 'floor slab uses flat: true')
+    assert.ok((f.roughness ?? 0) >= 0.72, `floor roughness ${f.roughness} must be >= 0.72`)
+  }
+  for (const p of PHOTO_LAB_PROPS) {
+    const r = p.roughness ?? p.rough
+    assert.ok(r !== undefined && r >= 0.35 && r <= 1, `photo lab prop roughness ${r} must be in [0.35, 1]`)
+    if (p.metalness !== undefined) assert.ok(p.metalness >= 0 && p.metalness <= 1, `invalid metalness ${p.metalness}`)
+    assert.ok([p.box.x, p.box.z, p.box.w, p.box.d, p.h, p.y ?? 0].every(Number.isFinite), 'finite prop geometry')
+  }
+})
+
+test('the photo lab carries darkroom safelight, lobby, and records-room practical lights plus darkroom bench dressing', () => {
+  const lights = PHOTO_LAB_PROPS.filter((p) => p.light !== undefined)
+  assert.ok(lights.length >= 6, `expected >= 6 practical lights (3 safelights + lobby + records), got ${lights.length}`)
+  for (const p of lights) {
+    assert.ok(p.light!.intensity > 0 && Number.isFinite(p.light!.intensity))
+    assert.ok(p.light!.range > 0 && Number.isFinite(p.light!.range))
+  }
+  // Developing trays + liquid, enlarger columns/cones, brown chemical bottles, translucent negative strips, wall rack prints.
+  assert.ok(PHOTO_LAB_PROPS.filter((p) => p.box.x > 132 && p.box.x < 136 && p.color === '#2b221c').length >= 9, 'developing tray chemical liquid')
+  assert.ok(PHOTO_LAB_PROPS.filter((p) => p.shape === 'cone' && p.box.x > 137 && p.box.x < 138).length >= 3, 'metal enlarger heads/cones')
+  assert.ok(PHOTO_LAB_PROPS.filter((p) => p.shape === 'cylinder' && p.color === '#5a361e').length >= 9, 'brown glass chemical bottles')
+  assert.ok(PHOTO_LAB_PROPS.filter((p) => p.opacity !== undefined && p.opacity < 1).length >= 6, 'translucent hanging negative strips')
+  assert.ok(PHOTO_LAB_PROPS.some((p) => p.texture === 'textures/land-office-survey-photo.webp'), 'wall rack survey prints')
+
+  // Spawns and interactive stand points remain clear of solids and on the lab floor deck.
+  const baseSolids = solids(eielson)
+  for (const id of ['photoLab', 'photoRecords'] as const) {
+    const sp = spawnAt(id)
+    assert.equal(blocked(vec(sp.x, sp.z), baseSolids), false, `${id} spawn clear`)
+    assert.equal(standAt(eielson, vec(sp.x, sp.z)), FLOOR, `${id} stands on FLOOR`)
+  }
+  assert.equal(blocked(AT_DRAWERS, baseSolids), false, 'AT_DRAWERS clear')
+  assert.equal(blocked(HIDE, baseSolids), false, 'HIDE clear')
 })
