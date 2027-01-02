@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { replay } from '../../text-game/src/engine.ts'
 import { lucyLetGo } from '../../text-game/src/logic.ts'
 import { menu, place } from '../../text-game/src/story.ts'
@@ -10,7 +10,8 @@ import type { SceneId } from '../../text-game/src/types.ts'
 import { ACT3_PATH } from '../smoke/act3Plan.ts'
 import { starts } from '../smoke/starts.ts'
 import type { ConfessionSpace } from './confession.ts'
-import { confessionEntry, confessionSpaces, isConfessionSpace } from './confession.ts'
+import { LAMP_AT, LAMP_HEAD, confessionEntry, confessionSpaces, isConfessionSpace } from './confession.ts'
+import { FLOOR as EIELSON_FLOOR } from './eielson.ts'
 import { FORGED_NAME, LEAVES, OPEN_FOLDER, SHUT_FOLDER, copies, folderSheet, signOuts } from './folder.ts'
 import { solids, spaces } from './levels.ts'
 import { lightingFor } from './lighting.ts'
@@ -226,4 +227,78 @@ test('the ratchet counts all fourteen notes as sent from these spaces, and none 
   senders.forEach((s) => assert.ok(isConfessionSpace(s.space), s.key))
   const listed = parseAllowlist(readFileSync(new URL('../notes-allowlist.txt', import.meta.url), 'utf8'))
   assert.deepEqual(listed.filter(ours), [])
+})
+
+test('tollivers, barracks, and post wire shipped PBR textures with grounded roughness >= 0.35 and flat floor overlays', () => {
+  const publicDir = new URL('../public/', import.meta.url)
+  for (const id of ['tollivers', 'barracks', 'post'] as const) {
+    const props = confessionSpaces[id].props
+    const textured = props.filter((p) => p.texture !== undefined)
+    assert.ok(textured.length > 0, `${id} has PBR textured props`)
+    for (const p of textured) {
+      assert.ok(existsSync(new URL(p.texture!, publicDir)), `${id}: missing texture ${p.texture}`)
+    }
+    for (const p of props) {
+      if (p.roughness !== undefined) {
+        assert.ok(p.roughness >= 0.35, `${id}: roughness ${p.roughness} below 0.35 floor`)
+      }
+    }
+  }
+
+  // tollivers: concrete sidewalk (flat: true) and masonry/plank facades.
+  const tollProps = confessionSpaces.tollivers.props
+  assert.ok(
+    tollProps.some((p) => p.texture === 'textures/flood-concrete-albedo.webp' && p.flat === true),
+    'tollivers has flat concrete sidewalk/road texture',
+  )
+  assert.ok(tollProps.some((p) => p.texture === 'textures/courthouse-granite-albedo.webp'), 'tollivers has masonry texture')
+  assert.ok(tollProps.some((p) => p.texture === 'textures/plank-siding-albedo.webp'), 'tollivers has plank siding texture')
+
+  // barracks: wood floor overlay is flat and non-coplanar above the Eielson deck; plank/granite walls present.
+  const barracksProps = confessionSpaces.barracks.props
+  const barracksFloor = barracksProps.find(
+    (p) => p.texture === 'textures/wood-floor-albedo.webp' && p.flat === true && p.box.x === 86 && p.box.z === -50,
+  )
+  assert.ok(barracksFloor, 'barracks has flat PBR wood floor overlay in Wade’s room')
+  assert.ok((barracksFloor.y ?? 0) > EIELSON_FLOOR, 'barracks floor overlay is non-coplanar above the dorm deck')
+  assert.ok(
+    barracksProps.some((p) => p.texture === 'textures/plank-siding-albedo.webp' && p.box.z === -46.125),
+    'barracks has plank wall paneling',
+  )
+
+  // post: flat wood floor, masonry walls, and plank wainscoting.
+  const postProps = confessionSpaces.post.props
+  assert.ok(
+    postProps.some((p) => p.texture === 'textures/wood-floor-albedo.webp' && p.flat === true),
+    'post has flat wood plank floor',
+  )
+  assert.ok(postProps.some((p) => p.texture === 'textures/courthouse-granite-albedo.webp'), 'post has masonry walls')
+  assert.ok(postProps.some((p) => p.texture === 'textures/plank-siding-albedo.webp'), 'post has plank wainscot/door')
+})
+
+test('tollivers, barracks, and post carry warm practical PropLights and preserve LAMP_AT / LAMP_HEAD', () => {
+  assert.deepEqual(LAMP_AT, vec(-40.4, 3.2))
+  assert.equal(LAMP_HEAD, 4.4)
+
+  const tollLights = confessionSpaces.tollivers.props.filter((p) => p.light !== undefined)
+  assert.ok(
+    tollLights.some((p) => p.box.x === LAMP_AT.x && p.box.z === LAMP_AT.z && p.y === LAMP_HEAD),
+    'tollivers streetlamp head carries a warm practical PropLight at LAMP_AT / LAMP_HEAD',
+  )
+  assert.ok(
+    tollLights.some((p) => p.box.x === -39.6 && p.box.z === 5.86),
+    'tollivers frosted office window carries a warm practical PropLight spill',
+  )
+
+  const barracksLights = confessionSpaces.barracks.props.filter(
+    (p) => p.light !== undefined && p.box.x >= 82 && p.box.x <= 90 && p.box.z >= -54 && p.box.z <= -46,
+  )
+  assert.ok(barracksLights.length >= 2, 'barracks has overhead and desk practical PropLights')
+
+  const postLights = confessionSpaces.post.props.filter((p) => p.light !== undefined)
+  assert.ok(postLights.length >= 2, 'post has overhead and desk practical PropLights')
+
+  for (const p of [...tollLights, ...barracksLights, ...postLights]) {
+    assert.ok(p.light!.intensity > 0 && p.light!.range > 0, 'practical light has positive intensity and range')
+  }
 })
