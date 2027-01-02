@@ -35,12 +35,13 @@ import {
 } from './act2.ts'
 import { available, interact, skipActiveCutscene, still, tick } from '../prologue.ts'
 import { startFrom } from '../start.ts'
-import { spaces } from '../levels.ts'
+import { spaces, solids } from '../levels.ts'
+import { poses } from '../probe.ts'
 import { ALCOVE_X, QUIET_AT, TOLLIVER_AT } from '../hotelBar.ts'
 import { SUPERVISOR_AT } from '../actTransitions.ts'
 import { ACT2_PATH } from '../../smoke/act2Plan.ts'
 import { starts } from '../../smoke/starts.ts'
-import { angleTo, lineOfSight, vec } from '../world.ts'
+import { angleTo, blocked, lineOfSight, vec } from '../world.ts'
 
 const VALID_CLIPS = new Set<string>(clipIds)
 const CEILING_MAX = 2.7
@@ -190,6 +191,15 @@ describe('Act 2 CutsceneSpecs — structural invariants', () => {
     const halfH = dist * Math.tan(((frame.fov / 2) * Math.PI) / 180)
     const topY = frame.shot.at[1] + halfH
     assert.ok(topY >= 1.74 + 0.4, `supervisor headroom insufficient: topY=${topY.toFixed(2)}m`)
+  })
+
+  // #650: a2_let_go_desk handoff clears solid secondDesk, and rashBarracks probe stays below the 3.0 m ceiling.
+  test('a2_let_go_desk handoff.playerPos stands clear of solid secondDesk and rashBarracks probe stays below ceiling (#650)', () => {
+    const letGoSolids = solids(spaces.letGo)
+    assert.equal(blocked(a2LetGoDesk.handoff.playerPos, letGoSolids), false, 'a2_let_go_desk handoff.playerPos is clear of secondDesk')
+    const playerStart = a2LetGoDesk.actors.find((a) => a.actor === 'player')!
+    assert.equal(blocked(playerStart.pos, letGoSolids), false, 'a2_let_go_desk player start is clear of secondDesk')
+    assert.ok(poses.rashBarracks!.shot.eye[1] < 3.0, `rashBarracks probe eye.y=${poses.rashBarracks!.shot.eye[1]} must stay below 3.0 m ceiling`)
   })
 })
 

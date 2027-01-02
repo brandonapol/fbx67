@@ -607,16 +607,20 @@ const leaf = (s: 1 | -1): readonly Prop[] => {
   ]
 }
 
-// The iron-and-brass rail up one side of the steps, on a granite cheek: iron posts, brass handrail cap and newel finials.
+// The iron-and-brass rail up one side of the steps, on a granite cheek: iron newel posts and intermediate balusters,
+// brass newel finials, and continuous sloped brass handrail + iron lower bar matching the 0.18 / 0.90 = 0.2 stair pitch.
+const RAIL_SLOPE_DEG = (Math.atan(0.2) * 180) / Math.PI
+const RAIL_RUN = 3.72
+const RAIL_LEN = Math.hypot(RAIL_RUN, RAIL_RUN * 0.2)
+
 const stepRail = (x: number): readonly Prop[] => [
   ...Array.from({ length: STEPS }, (_, i) => piece(matte.granite, x, 1.35 - i * 0.84, 0.34, 0.84, 0, 0.18 * (i + 1) + 0.1)),
   ...Array.from({ length: STEPS }, (_, i) => metal(piece(matte.iron, x, 1.5 - i * 0.9, 0.05, 0.05, 0.18 * (i + 1), 0.92), 0.5)),
+  ...Array.from({ length: STEPS - 1 }, (_, i) => metal(trim(matte.iron, x, 1.05 - i * 0.9, 0.035, 0.035, 0.18 * (i + 1) + 0.09, 0.9), 0.5)),
   metal(piece(sheen.brass, x, 1.5, 0.09, 0.09, 1.12, 0.08, 'cylinder')),
   metal(piece(sheen.brass, x, 1.5 - (STEPS - 1) * 0.9, 0.09, 0.09, 0.18 * STEPS + 0.94, 0.08, 'cylinder')),
-  ...spread(24, 1.77, -2.37).flatMap((z) => {
-    const y = 0.18 + (1.5 - z) * 0.2
-    return [metal(piece(sheen.brass, x, z, 0.065, 0.18, y + 0.9, 0.08)), metal(trim(matte.iron, x, z, 0.035, 0.18, y + 0.45, 0.07), 0.5)]
-  }),
+  { ...metal(piece(sheen.brass, x, -0.3, 0.065, RAIL_LEN, 1.44, 0.08)), rot: [RAIL_SLOPE_DEG, 0, 0] },
+  { ...metal(trim(matte.iron, x, -0.3, 0.035, RAIL_LEN, 0.99, 0.05), 0.5), rot: [RAIL_SLOPE_DEG, 0, 0] },
 ]
 
 export const courthouseDressing: readonly Prop[] = [

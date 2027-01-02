@@ -41,7 +41,7 @@ const JAKE_AT = vec(HANGAR_DOOR_AT.x + 0.2, HANGAR_DOOR_AT.z + 0.7)
 const CAFE_STAND = vec(-0.2, 0.8)
 const STREET_STAND = vec(OFFICER_AT.x - 1.4, OFFICER_AT.z + 0.3)
 const HIGHWAY_SEAT = vec(TURNOUT.x - 0.4, TURNOUT.z - 0.5)
-const LET_GO_STAND = vec(0.5, 2.0)
+const LET_GO_STAND = vec(0.95, 2.0)
 
 // 1. The Major's office (a2_major): Dekker waves Wade to a chair and hints at what he reads.
 export const a2MajorOffice: CutsceneSpec = {

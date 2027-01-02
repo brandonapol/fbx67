@@ -5,9 +5,11 @@ import type { Place } from '../../text-game/src/types.ts'
 import type { Game } from './prologue.ts'
 import { JOG, press, start, tick } from './prologue.ts'
 import { DT } from './drive.ts'
-import { DORM, FLOOR, LAB, SQUADRON, clear, doors, eielson, legsOf, nav, navRoute, patrolAt, patrols, spawnAt, spawns } from './eielson.ts'
+import { DORM, FLOOR, LAB, MAJORS_OFFICE, SQUADRON, clear, doors, eielson, legsOf, nav, navRoute, patrolAt, patrols, spawnAt, spawns } from './eielson.ts'
 import { solids, spaces, standAt } from './levels.ts'
-import { blocked, distance, sub, vec } from './world.ts'
+import { blocked, distance, lineOfSight, sub, vec } from './world.ts'
+import { a2MajorOffice } from './cutscenes/act2.ts'
+import { evaluateCutscene, storyboardTimestamps } from './cutscene.ts'
 import type { Vec } from './world.ts'
 
 const map = readFileSync(new URL('../../docs/base-map.md', import.meta.url), 'utf8')
@@ -185,4 +187,33 @@ test('photo lab records drawer bank includes recessed seams, bay dividers, brass
   assert.ok(dividers.length >= 6, `expected >= 6 vertical bay dividers, got ${dividers.length}`)
   assert.ok(pulls.length >= 20, `expected >= 20 brass drawer pulls, got ${pulls.length}`)
   assert.ok(labels.length >= 20, `expected >= 20 index label holders, got ${labels.length}`)
+})
+
+// #650: Major's office PBR interior dressing preserves spawns, solids, roughness floor, and cutscene sightlines.
+test("Major's office wires PBR linoleum floor, granite/plank walls, mahogany desk, brass lamp, filing cabinets, and survey map (#650)", () => {
+  const [x0, x1, z0, z1] = MAJORS_OFFICE
+  const inOffice = eielson.props.filter((p) => p.box.x >= x0 - 0.15 && p.box.x <= x1 + 0.15 && p.box.z >= z0 - 0.15 && p.box.z <= z1 + 0.15)
+  const floor = inOffice.find((p) => p.texture === 'textures/flooded-linoleum-albedo.webp' && p.flat)
+  assert.ok(floor, 'Major office has flat PBR linoleum floor')
+  assert.ok((floor.y ?? 0) > FLOOR, 'linoleum floor sits proud of FLOOR')
+  assert.equal(floor.roughness, 0.76)
+
+  const paths = new Set(eielson.props.filter((p) => p.texture).map((p) => p.texture))
+  assert.ok(paths.has('textures/courthouse-granite-albedo.webp'), 'granite masonry wall texture wired')
+  assert.ok(paths.has('textures/plank-siding-albedo.webp'), 'plank interior wall texture wired')
+  assert.ok(inOffice.some((p) => p.texture === 'textures/land-office-plat.webp'), 'framed Interior survey map wired')
+  assert.ok(inOffice.some((p) => p.light !== undefined && p.box.x >= 180.8 && p.box.x <= 183.2), 'warm brass desk lamp carries PropLight')
+
+  for (const p of inOffice) {
+    assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, `Major office prop respects roughness >= 0.35`)
+    if (p.texture) assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
+  }
+
+  // Act 2 Major's office cutscene sightlines to Dekker remain completely unobstructed.
+  const occluders = eielson.props.filter((p) => p.occludes).map((p) => p.box)
+  const dekker = eielson.figures.find((f) => f.id === 'major')!
+  for (const t of storyboardTimestamps(a2MajorOffice)) {
+    const { shot } = evaluateCutscene(a2MajorOffice, t)
+    assert.equal(lineOfSight(vec(shot.eye[0], shot.eye[2]), dekker.at, occluders), true, `a2_major_office @ t=${t} occluded`)
+  }
 })

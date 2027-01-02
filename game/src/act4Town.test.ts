@@ -477,3 +477,20 @@ test("Jake's crutches only show during a4_jake and lean against the storefront w
   assert.equal(shows(curlyGame, 'jakePresent'), false, 'crutches hidden during a4_curly')
   assert.equal(shows(jakeGame, 'jakePresent'), true, 'crutches shown during a4_jake')
 })
+
+// #650: Courthouse step handrails use continuous sloped brass rails with vertical balusters instead of 24 horizontal cubes.
+test('courthouse step handrails use continuous sloped brass rails and vertical balusters (#650)', () => {
+  for (const rx of [-3.7, 3.7]) {
+    const onRail = courthouseDressing.filter((p) => Math.abs(p.box.x - rx) < 0.01)
+    const slopedBrass = onRail.filter((p) => p.color === sheen.brass.color && p.rot !== undefined && p.rot[0] > 0)
+    assert.equal(slopedBrass.length, 1, `x=${rx} has one continuous sloped brass handrail`)
+    assert.ok(slopedBrass[0]!.box.d >= 3.5, `x=${rx} handrail spans the steps continuously`)
+    assert.ok(Math.abs(slopedBrass[0]!.rot![0] - (Math.atan(0.2) * 180) / Math.PI) < 0.2, `x=${rx} handrail pitch matches stair slope`)
+
+    const stairSteppedBrassCubes = onRail.filter((p) => p.color === sheen.brass.color && p.shape !== 'cylinder' && p.rot === undefined)
+    assert.equal(stairSteppedBrassCubes.length, 0, `x=${rx} has no stair-stepped horizontal brass cubes`)
+
+    const balusters = onRail.filter((p) => p.color === matte.iron.color && p.rot === undefined && p.h >= 0.8)
+    assert.ok(balusters.length >= 9, `x=${rx} has vertical newel posts and balusters (got ${balusters.length})`)
+  }
+})

@@ -165,14 +165,120 @@ const dormLot: readonly Prop[] = [
 export const SQUADRON: Rect = [130, 190, -80, -40]
 export const MAJORS_OFFICE: Rect = [174, 190, -80, -60]
 
+const LAB_CONCRETE_TEX = 'textures/flood-concrete-albedo.webp'
+const LAB_LINOLEUM_TEX = 'textures/flooded-linoleum-albedo.webp'
+const LAB_WALL_TEX = 'textures/courthouse-granite-albedo.webp'
+const LAB_PLANK_TEX = 'textures/plank-siding-albedo.webp'
+const LAB_WOOD_TEX = 'textures/wood-floor-albedo.webp'
+const LAB_PRINT_TEX = 'textures/land-office-survey-photo.webp'
+const PLAT_MAP_TEX = 'textures/land-office-plat.webp'
+
+const tileFor = (p: Prop, sx: number, sy: number): readonly [number, number] => [
+  Math.max(1, Math.round(Math.max(p.box.w, p.box.d) / sx)),
+  Math.max(1, Math.round(p.h / sy)),
+]
+
+const graniteWall = (p: Prop, tint = '#9e9c92'): Prop => ({
+  ...p,
+  color: tint,
+  roughness: 0.86,
+  texture: LAB_WALL_TEX,
+  tile: tileFor(p, 3, 2.5),
+})
+
+const plankWall = (p: Prop, tint = '#8a7a68'): Prop => ({
+  ...p,
+  color: tint,
+  roughness: 0.82,
+  texture: LAB_PLANK_TEX,
+  tile: tileFor(p, 2.5, 2.5),
+})
+
+// A four-drawer steel filing cabinet's recessed front seams, brass pulls, and label holders on its south face.
+const cabinetFront = (x0: number, x1: number, faceZ: number, skipTopSeam = false): readonly Prop[] => {
+  const cx = (x0 + x1) / 2
+  const seams = (skipTopSeam ? [0.34, 0.68] : [0.34, 0.68, 1.02]).map((dy): Prop => ({
+    box: box([x0 + 0.04, x1 - 0.04, faceZ, faceZ + 0.015]),
+    h: 0.02,
+    y: FLOOR + dy,
+    color: '#2e3438',
+    roughness: 0.72,
+    flat: true,
+  }))
+  const pulls = [0.16, 0.5, 0.84, 1.16].flatMap((dy): readonly Prop[] => [
+    { box: box([cx - 0.08, cx + 0.08, faceZ, faceZ + 0.026]), h: 0.026, y: FLOOR + dy, color: '#b59652', roughness: 0.38, metalness: 0.58, flat: true },
+    { box: box([cx - 0.075, cx + 0.075, faceZ, faceZ + 0.018]), h: 0.055, y: FLOOR + dy + 0.065, color: '#9c8346', roughness: 0.44, metalness: 0.5, flat: true },
+    { box: box([cx - 0.055, cx + 0.055, faceZ + 0.016, faceZ + 0.022]), h: 0.036, y: FLOOR + dy + 0.074, color: '#ded6c0', roughness: 0.86, flat: true },
+  ])
+  return [...seams, ...pulls]
+}
+
+// The Major's office PBR interior dressing (x 174..190, z -80..-60): linoleum floor proud of FLOOR, mahogany desk
+// with green blotter, folder stack, calendar, warm brass desk lamp (PropLight), steel filing cabinets, and framed
+// Interior survey map on the north wall. Preserves all existing solid footprints, spawns, spots, and camera sightlines.
+const DESK_TOP = FLOOR + 0.76
+const majorsOfficeDressing: readonly Prop[] = [
+  // Linoleum floor overlay proud of the deck (flat: true, non-solid so standAt remains FLOOR = 0.3).
+  { box: box([174.2, 189.8, -79.8, -60.2]), h: 0.01, y: FLOOR + 0.01, color: '#8a867a', texture: LAB_LINOLEUM_TEX, tile: [5, 6], roughness: 0.76, flat: true },
+  // Mahogany desk (preserves exact solid collision footprint [180.8, 183.2, -70.5, -69.5], h 0.76) + top lip.
+  { ...low([180.8, 183.2, -70.5, -69.5], 0.76, '#5a3624'), texture: LAB_WOOD_TEX, tile: [2, 1], roughness: 0.68 },
+  { box: box([180.74, 183.26, -70.54, -69.46]), h: 0.03, y: DESK_TOP - 0.01, color: '#4d2d1d', roughness: 0.64, flat: true },
+  // Green desk blotter centered in front of the Major.
+  { box: box([181.55, 182.45, -70.28, -69.68]), h: 0.012, y: DESK_TOP + 0.02, color: '#354f3c', roughness: 0.86, flat: true },
+  // Manila folder stack and desk calendar on the east end of the desk.
+  { box: box([182.6, 183.02, -70.22, -69.84]), h: 0.035, y: DESK_TOP + 0.02, color: '#d8caa4', roughness: 0.86, flat: true },
+  { box: box([182.64, 182.98, -70.18, -69.88]), h: 0.025, y: DESK_TOP + 0.055, color: '#c8b48c', roughness: 0.86, flat: true },
+  { box: box([182.66, 182.94, -69.78, -69.56]), h: 0.05, y: DESK_TOP + 0.02, color: '#e6decb', roughness: 0.88, flat: true },
+  // Warm brass banker's desk lamp with green glass shade and practical PropLight on the west corner of the desk.
+  { box: { x: 181.14, z: -70.18, w: 0.16, d: 0.16 }, h: 0.04, y: DESK_TOP + 0.02, color: '#b59652', shape: 'cylinder', roughness: 0.38, metalness: 0.62, flat: true },
+  { box: { x: 181.14, z: -70.18, w: 0.035, d: 0.035 }, h: 0.28, y: DESK_TOP + 0.06, color: '#b59652', shape: 'cylinder', roughness: 0.38, metalness: 0.62, flat: true },
+  { box: box([181.02, 181.26, -70.28, -70.08]), h: 0.085, y: DESK_TOP + 0.32, color: '#385c44', roughness: 0.42, flat: true },
+  {
+    box: { x: 181.14, z: -70.18, w: 0.09, d: 0.09 },
+    h: 0.07,
+    y: DESK_TOP + 0.25,
+    color: '#ffd296',
+    shape: 'cylinder',
+    roughness: 0.4,
+    glow: true,
+    flat: true,
+    light: { color: '#ffd296', intensity: 1.2, range: 9, offsetY: -0.05 },
+  },
+  // Overhead warm ceiling fixture lighting the office interior.
+  {
+    box: box([181.8, 182.2, -71.2, -70.8]),
+    h: 0.08,
+    y: FLOOR + 2.62,
+    color: color.lamp,
+    roughness: 0.45,
+    glow: true,
+    flat: true,
+    light: { color: '#ffd9a0', intensity: 1.0, range: 12, offsetY: -0.2 },
+  },
+  // Primary steel filing cabinet (preserves exact solid footprint [185.6, 186.4, -78.3, -77.7] and PRY_MARKS clearance).
+  { ...low([185.6, 186.4, -78.3, -77.7], 1.35, '#5a6264'), roughness: 0.52, metalness: 0.36 },
+  ...cabinetFront(185.6, 186.4, -77.7, true),
+  // Companion steel filing cabinets flush against the north wall, east of the window and clear of AT_CABINET.
+  ...[186.8, 187.7].flatMap((cx): readonly Prop[] => [
+    { box: box([cx - 0.4, cx + 0.4, -79.82, -79.22]), h: 1.35, y: FLOOR, color: '#565e60', roughness: 0.52, metalness: 0.36 },
+    ...cabinetFront(cx - 0.4, cx + 0.4, -79.22),
+  ]),
+  // Framed Interior survey map on the north wall west of the window, visible behind Dekker.
+  { box: box([175.8, 178.8, -79.88, -79.8]), h: 1.38, y: FLOOR + 1.12, color: '#4a2e1d', roughness: 0.72, flat: true },
+  { box: box([175.9, 178.7, -79.8, -79.77]), h: 1.2, y: FLOOR + 1.21, color: '#e6dfc8', texture: PLAT_MAP_TEX, tile: [1, 1], roughness: 0.84, flat: true },
+  // North office window.
+  glow([180, 184, -79.9, -79.82], 1.0, FLOOR + 1.0, '#cfd9e0'),
+]
+
 const squadron: readonly Prop[] = [
-  ...shell(SQUADRON, color.block),
+  ...shell(SQUADRON, color.block).map((p) => (p.deck ? p : graniteWall(p))),
   ...wallZ(150, -56, -40, color.block),
   ...wallZ(170, -56, -40, color.block),
   ...wallX(-56, 130, 190, color.block),
-  ...wallX(-60, 130, 190, color.block),
+  ...wallX(-60, 130, 174, color.block),
+  ...wallX(-60, 174, 190, color.block).map((p) => plankWall(p)),
   ...wallZ(153, -80, -60, color.block),
-  ...wallZ(174, -80, -60, color.block),
+  ...wallZ(174, -80, -60, color.block).map((p) => plankWall(p)),
   // The duty desk's window onto the hall, the counter, the desk, its lamp and the phone.
   glow([152, 158, -56.12, -55.88], 1.0, FLOOR + 1.0, '#e8dcc0'),
   low([151, 155, -52, -44], 1.05, color.wood),
@@ -183,10 +289,7 @@ const squadron: readonly Prop[] = [
   shut([140, 141, -55.8, -55.7]),
   shut([163, 164, -60.3, -60.2]),
   shut([142, 143, -60.3, -60.2]),
-  // The Major's office: the desk facing the door, the cabinet against the north wall, the window over it.
-  low([180.8, 183.2, -70.5, -69.5], 0.76, color.wood),
-  low([185.6, 186.4, -78.3, -77.7], 1.35, color.metal),
-  glow([180, 184, -79.9, -79.82], 1.0, FLOOR + 1.0, '#cfd9e0'),
+  ...majorsOfficeDressing,
 ]
 
 // The squadron lot, its posts along z -37, and the Major's staff car in the stall nearest the door.
@@ -201,28 +304,9 @@ const squadronLot: readonly Prop[] = [
 export const LAB: Rect = [130, 190, 30, 70]
 export const RECORDS: Rect = [160, 190, 52, 70]
 
-const LAB_CONCRETE_TEX = 'textures/flood-concrete-albedo.webp'
-const LAB_LINOLEUM_TEX = 'textures/flooded-linoleum-albedo.webp'
-const LAB_WALL_TEX = 'textures/courthouse-granite-albedo.webp'
-const LAB_PLANK_TEX = 'textures/plank-siding-albedo.webp'
-const LAB_WOOD_TEX = 'textures/wood-floor-albedo.webp'
-const LAB_PRINT_TEX = 'textures/land-office-survey-photo.webp'
+const labMasonry = (p: Prop): Prop => graniteWall(p, '#939c98')
 
-const labMasonry = (p: Prop): Prop => ({
-  ...p,
-  color: '#939c98',
-  roughness: 0.86,
-  texture: LAB_WALL_TEX,
-  tile: [Math.max(1, Math.round(Math.max(p.box.w, p.box.d) / 3)), Math.max(1, Math.round(p.h / 2.5))],
-})
-
-const labPlank = (p: Prop): Prop => ({
-  ...p,
-  color: '#8a928d',
-  roughness: 0.82,
-  texture: LAB_PLANK_TEX,
-  tile: [Math.max(1, Math.round(Math.max(p.box.w, p.box.d) / 2.5)), Math.max(1, Math.round(p.h / 2.5))],
-})
+const labPlank = (p: Prop): Prop => plankWall(p, '#8a928d')
 
 const darkroomBench = (z: number): readonly Prop[] => {
   const top = FLOOR + 0.9
