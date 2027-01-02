@@ -386,9 +386,78 @@ test('courthouse wires courthouse-granite-albedo.webp onto masonry facade, steps
   assert.ok(textured.length >= 15, `expected courthouse facade, landing, 5 steps, 4 columns, and granite dressing textured; got ${textured.length}`)
   const paths = new Set(textured.map((p) => p.texture))
   assert.ok(paths.has('textures/courthouse-granite-albedo.webp'), 'courthouse granite albedo is wired')
+  assert.ok(paths.has('textures/flood-concrete-albedo.webp'), 'courthouse wet spring concrete sidewalk is wired')
   for (const p of textured) {
     assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
     assert.ok(p.tile && p.tile[0] >= 1 && p.tile[1] >= 1, 'valid UV tiling')
     assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, 'respects matte roughness floor')
+  }
+})
+
+test('hotelLunch wires PBR wood floor, wainscot paneling, riverboat/dredge prints, practical lights, and preserves Decision 6 spots', () => {
+  const textured = hotelLunch.props.filter((p) => p.texture !== undefined)
+  const paths = new Set(textured.map((p) => p.texture))
+  for (const want of [
+    'textures/wood-floor-albedo.webp',
+    'textures/plank-siding-albedo.webp',
+    'textures/silver-pan-riverboat.webp',
+    'textures/silver-pan-dredge.webp',
+  ]) {
+    assert.ok(paths.has(want), `hotelLunch wires ${want}`)
+  }
+  for (const p of textured) {
+    assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
+    assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, `hotelLunch ${p.texture} respects roughness >= 0.35`)
+  }
+  const floor = hotelLunch.props.find((p) => p.texture === 'textures/wood-floor-albedo.webp' && p.flat)
+  assert.ok(floor, 'hotelLunch has flat PBR wood plank floor')
+  assert.equal(floor.roughness, 0.78)
+  const wainscotPanels = hotelLunch.props.filter((p) => p.texture === 'textures/plank-siding-albedo.webp')
+  assert.ok(wainscotPanels.length >= 4, 'hotelLunch has wainscot paneling on perimeter walls')
+  for (const panel of wainscotPanels) assert.equal(panel.roughness, 0.84)
+
+  const lights = hotelLunch.props.filter((p) => p.light !== undefined)
+  assert.ok(lights.length >= 6, `expected dining pendants, brass table lamps, and window lights; got ${lights.length}`)
+  for (const p of hotelLunch.props) {
+    assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, `hotelLunch prop respects roughness >= 0.35`)
+  }
+
+  // Decision 6 untimed diegetic spots remain preserved and enabled after the setup cutscene.
+  assert.deepEqual(
+    hotelLunch.spots.map((s) => s.id),
+    [ASHBY_BOOTH_SPOT.id, TAKE_OFFER_SPOT.id, REFUSE_OFFER_SPOT.id, FAKE_OFFER_SPOT.id],
+  )
+  for (const spot of [TAKE_OFFER_SPOT, REFUSE_OFFER_SPOT, FAKE_OFFER_SPOT]) {
+    assert.equal(act4TownSpot(at('a4_offer'), 'hotelLunch', spot.id, 'a4_offer_ashby'), true, `${spot.id} enabled`)
+  }
+})
+
+test('breakupTown and courthouse wire wet spring concrete sidewalks, practical streetlamps, brass trim, and preserve Decision 7 spots', () => {
+  for (const sp of [breakupTown, courthouse]) {
+    const concrete = sp.props.filter((p) => p.texture === 'textures/flood-concrete-albedo.webp')
+    assert.ok(concrete.length >= 1, `${sp.id} wires wet spring concrete sidewalk`)
+    for (const slab of concrete) {
+      assert.equal(slab.flat, true, `${sp.id} concrete sidewalk is flat`)
+      assert.ok((slab.roughness ?? slab.rough ?? 0.85) >= 0.35, `${sp.id} concrete respects roughness >= 0.35`)
+    }
+    const lights = sp.props.filter((p) => p.light !== undefined)
+    assert.ok(lights.length >= 1, `${sp.id} has practical streetlamp light`)
+    for (const p of sp.props) {
+      assert.ok((p.roughness ?? p.rough ?? 0.85) >= 0.35, `${sp.id} prop respects roughness >= 0.35`)
+      if (p.texture) assert.ok(existsSync(new URL(`../public/${p.texture}`, import.meta.url)), `missing texture ${p.texture}`)
+    }
+  }
+  const brass = courthouse.props.filter((p) => p.color === sheen.brass.color && (p.metalness ?? 0) > 0)
+  assert.ok(brass.length >= 20, `expected courthouse brass handrail and doorway trim; got ${brass.length}`)
+  const doorwayLights = courthouse.props.filter((p) => p.light !== undefined && p.box.z < -4.5)
+  assert.equal(doorwayLights.length, 2, 'courthouse doorway has two warm wall lanterns')
+
+  // Decision 7 untimed diegetic spots remain preserved and enabled after the setup cutscene.
+  assert.deepEqual(
+    courthouse.spots.map((s) => s.id),
+    [COURTHOUSE_STEPS_SPOT.id, TESTIFY_DOORS_SPOT.id, SILENT_WALK_SPOT.id],
+  )
+  for (const spot of [TESTIFY_DOORS_SPOT, SILENT_WALK_SPOT]) {
+    assert.equal(act4TownSpot(at('a4_testify'), 'courthouse', spot.id, 'a4_testify_clean'), true, `${spot.id} enabled`)
   }
 })
