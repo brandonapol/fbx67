@@ -6,6 +6,7 @@ import {
   BANK_FLORA,
   CUTBANK_SNAGS,
   D,
+  EMBER_LIGHT,
   FUSE_TIP,
   ICE_JAM_MATERIALS,
   MELTWATER_PUDDLES,
@@ -578,15 +579,15 @@ export const buildIceJam = (app: pc.Application, root: pc.Entity): IceJamView =>
   group.addChild(smokeWisp)
 
   const emberLight = new pc.Entity('fuse-ember-light')
-  const [er, eg, eb] = rgb(ICE_JAM_MATERIALS.ember.color)
+  const [er, eg, eb] = rgb(EMBER_LIGHT.color)
   emberLight.addComponent('light', {
     type: 'omni',
     color: new pc.Color(er, eg, eb),
-    intensity: 1.6,
-    range: 4.5,
+    intensity: EMBER_LIGHT.intensity,
+    range: EMBER_LIGHT.range,
     castShadows: false,
   })
-  emberLight.setLocalPosition(FUSE_TIP[0], FUSE_TIP[1] + 0.18, FUSE_TIP[2])
+  emberLight.setLocalPosition(FUSE_TIP[0], FUSE_TIP[1] + (EMBER_LIGHT.offsetY ?? 0.18), FUSE_TIP[2])
   emberLight.enabled = false
   group.addChild(emberLight)
 

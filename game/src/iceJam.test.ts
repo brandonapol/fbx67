@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { initialState } from '../../text-game/src/state.ts'
@@ -11,6 +12,7 @@ import {
   CUTBANK_SNAGS,
   CUTBANK_SPOT,
   CUT_FUSE_SPOT,
+  EMBER_LIGHT,
   FREEZE_SPOT,
   FUSE_TIP,
   ICE_JAM_MATERIALS,
@@ -372,5 +374,79 @@ test('climax Eli and Major Dekker figures wear the rigged eli and dekker cast mo
   for (const f of majorFigures) {
     assert.equal(f.cast, 'dekker', `${f.id} wears dekker cast model`)
     assert.deepEqual([f.coat, f.skin, f.hair], [undefined, undefined, undefined], `${f.id} has no gray-box look`)
+  }
+})
+
+// #636: Act 4 climax PBR art pass — shipped textures on disk, roughness >= 0.35, non-coplanar flat aprons,
+// pressure-ridge specular slabs, shore verge, warm fuse ember PropLight, and preserved spots/rigs.
+test('every iceJam PBR texture exists on disk and every prop meets roughness >= 0.35 with non-coplanar flat slabs', () => {
+  const textures = new Set(iceJam.props.flatMap((p) => (p.texture ? [p.texture] : [])))
+  for (const expected of [
+    'textures/plank-siding-albedo.webp',
+    'textures/log-cabin-timber-albedo.webp',
+    'textures/flood-concrete-albedo.webp',
+    'textures/wood-floor-albedo.webp',
+  ]) {
+    assert.ok(textures.has(expected), `missing expected iceJam texture ${expected}`)
+  }
+  for (const tex of textures) {
+    assert.ok(existsSync(new URL(`../public/${tex}`, import.meta.url)), `texture missing on disk: ${tex}`)
+  }
+  // Wooden dynamite crate carries plank-siding PBR texture.
+  const crateProps = pieces.charges!.filter((p) => p.texture === 'textures/plank-siding-albedo.webp')
+  assert.ok(crateProps.length >= 4, 'dynamite crate and cleats carry plank-siding texture')
+  // Timber pilings and driftwood log jams carry log-cabin-timber PBR texture.
+  const timberProps = [...pieces.pilings!, ...pieces.driftLogs!].filter((p) => p.texture === 'textures/log-cabin-timber-albedo.webp')
+  assert.ok(timberProps.length >= 10, 'pilings and driftwood log jams carry timber texture')
+  // Thawed cutbank toe aprons are flat: true with flood-concrete PBR texture and sit cleanly above pan decks.
+  const bankAprons = pieces.thawedBank!.filter((p) => p.flat)
+  assert.ok(bankAprons.length >= 4, 'thawed cutbank toe aprons use flat: true')
+  for (const apron of bankAprons) {
+    assert.equal(apron.texture, 'textures/flood-concrete-albedo.webp')
+    assert.ok((apron.y ?? 0) > 0.28, `thawed cutbank apron y=${apron.y} clears north pan decks (<= 0.28)`)
+  }
+  // Shoreline snowbank aprons use a distinct non-coplanar y from thawedBank aprons.
+  const snowAprons = pieces.shoreVerge!.filter((p) => p.flat && (p.y ?? 0) < 1)
+  assert.ok(snowAprons.length >= 2, 'shore-line snowbank aprons use flat: true')
+  for (const snow of snowAprons) {
+    assert.ok(
+      bankAprons.every((b) => Math.abs((snow.y ?? 0) - (b.y ?? 0)) >= 0.02),
+      `snowbank apron y=${snow.y} is non-coplanar with thawedBank aprons`,
+    )
+  }
+  // Every prop carries grounded roughness >= 0.35 and finite coordinates.
+  for (const p of iceJam.props) {
+    const r = p.roughness ?? p.rough
+    assert.ok(r !== undefined && r >= 0.35 && r <= 1, `iceJam prop roughness ${r} must be in [0.35, 1]`)
+    if (p.metalness !== undefined) assert.ok(p.metalness >= 0 && p.metalness <= 1, `invalid metalness ${p.metalness}`)
+    assert.ok([p.box.x, p.box.z, p.box.w, p.box.d, p.h, p.y ?? 0].every(Number.isFinite), 'finite prop geometry')
+  }
+})
+
+test('iceJam dressing includes spring-specular pressure slabs, shore verge, warm fuse ember PropLight, and non-blocking geometry', () => {
+  const slabs = pieces.pressureSlabs!
+  assert.ok(slabs.length >= 8, 'layered jagged pressure-ridge ice slabs frame the channel')
+  for (const s of slabs) {
+    assert.ok(
+      s.roughness !== undefined && s.roughness >= 0.46 && s.roughness <= 0.58,
+      `pressure slab roughness ${s.roughness} catches spring sky specular in [0.46, 0.58]`,
+    )
+    assert.ok(s.rot !== undefined, 'pressure slab carries angled breakup tilt')
+    assert.ok(!s.solid && !s.occludes, 'pressure slab dressing never blocks walk paths or sightlines')
+  }
+  for (const group of [pieces.pilings!, pieces.thawedBank!, pieces.shoreVerge!]) {
+    for (const p of group) {
+      assert.ok(!p.solid && !p.occludes, 'PBR dressing never blocks walk paths or Act 4 cutscene sightlines')
+    }
+  }
+  const emberProp = pieces.charges!.find((p) => p.while === 'fuseLit' && p.glow)
+  assert.ok(emberProp, 'burning safety-fuse ember prop exists')
+  assert.deepEqual(emberProp.light, EMBER_LIGHT, 'burning safety-fuse ember carries warm practical PropLight')
+  assert.ok(EMBER_LIGHT.intensity > 0 && EMBER_LIGHT.range >= 3, 'ember light illuminates the defusal focal point')
+
+  // Crossing, struggle, and defusal diegetic spots are preserved.
+  const spotIds = new Set(iceJam.spots.map((s) => s.id))
+  for (const id of [LEAD_SPOT.id, LOGS_SPOT.id, SHOULDER_SPOT.id, TALK_SPOT.id, PULL_CAP_SPOT.id, CUT_FUSE_SPOT.id, FREEZE_SPOT.id]) {
+    assert.ok(spotIds.has(id), `preserved diegetic spot ${id}`)
   }
 })
