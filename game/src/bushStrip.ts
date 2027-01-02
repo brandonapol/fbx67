@@ -173,23 +173,192 @@ export const PAN_FACING = angleTo(PAN_SPAWN, BOOTH_AT)
 const CURLY_SEAT = vec(BOOTH_AT.x, BOOTH_AT.z - 0.7)
 export const ROLL_AT = vec(BOOTH_AT.x - 0.25, BOOTH_AT.z - 0.15)
 
-const panWall = (x: number, z: number, w: number, d: number): Prop => ({ box: { x, z, w, d }, h: 3, color: '#7a5a3f', solid: true, occludes: true })
+const WOOD_FLOOR_TEX = 'textures/wood-floor-albedo.webp'
+const PLANK_WALL_TEX = 'textures/plank-siding-albedo.webp'
+const RIVERBOAT_TEX = 'textures/silver-pan-riverboat.webp'
+const DREDGE_TEX = 'textures/silver-pan-dredge.webp'
 
-const panProps: readonly Prop[] = [
-  panWall(0, -PAN_D / 2, PAN_W, 0.3),
-  panWall(-PAN_W / 4 - 0.4, PAN_D / 2, PAN_W / 2 - 0.8, 0.3),
-  panWall(PAN_W / 4 + 0.4, PAN_D / 2, PAN_W / 2 - 0.8, 0.3),
-  panWall(-PAN_W / 2, 0, 0.3, PAN_D),
-  panWall(PAN_W / 2, 0, 0.3, PAN_D),
-  // The shared Silver Pan interior (counter, back bar, card table, and dressing) is merged in levels.ts.
-  // The booth: the table, two benches, two plates.
-  { box: { x: BOOTH_AT.x, z: BOOTH_AT.z, w: 1.4, d: 0.9 }, h: 0.76, color: '#6e4a30', solid: true },
-  { box: { x: BOOTH_AT.x, z: BOOTH_AT.z - 0.85, w: 1.6, d: 0.5 }, h: 0.46, color: '#4a3020', solid: true },
-  { box: { x: BOOTH_AT.x, z: BOOTH_AT.z + 0.85, w: 1.6, d: 0.5 }, h: 0.46, color: '#4a3020', solid: true },
-  ...[-0.2, 0.2].map((dz): Prop => ({ box: { x: BOOTH_AT.x + 0.3, z: BOOTH_AT.z + dz, w: 0.32, d: 0.3 }, h: 0.02, y: 0.76, color: '#e4e0d4' })),
-  // Curly's roll of twenties, out on the table while he pays for the steak.
-  { box: { x: ROLL_AT.x, z: ROLL_AT.z, w: 0.08, d: 0.08 }, h: 0.07, y: 0.76, color: '#7f9a6c', shape: 'cylinder' },
+const oxblood = '#6b2322'
+const oxbloodStitch = '#4c1918'
+const creamCloth = '#ebe4d4'
+const steakBrass = '#b8913e'
+const steakTimber = '#5a3b26'
+const warmGlow = '#ffbe70'
+
+const panWall = (x: number, z: number, w: number, d: number): Prop => ({
+  box: { x, z, w, d },
+  h: 3,
+  color: '#7a5a3f',
+  texture: PLANK_WALL_TEX,
+  tile: [Math.max(1, Math.max(w, d) / 2.8), 1.5],
+  roughness: 0.85,
+  solid: true,
+  occludes: true,
+})
+
+const steakWainscot = (x: number, z: number, w: number, d: number): readonly Prop[] => {
+  const span = Math.max(w, d)
+  return [
+    {
+      box: { x, z, w, d },
+      h: 1.2,
+      color: '#7c5a40',
+      texture: PLANK_WALL_TEX,
+      tile: [Math.max(1, span / 2.4), 1],
+      roughness: 0.85,
+    },
+    {
+      box: { x, z, w: w + (w < d ? 0.03 : 0), d: d + (d < w ? 0.03 : 0) },
+      h: 0.06,
+      y: 1.2,
+      color: '#4a311e',
+      roughness: 0.72,
+    },
+  ]
+}
+
+const tableLamp = (x: number, z: number, y: number, intensity: number, range: number): readonly Prop[] => [
+  { box: { x, z, w: 0.14, d: 0.14 }, h: 0.04, y, color: steakBrass, shape: 'cylinder', metalness: 0.65, roughness: 0.38 },
+  { box: { x, z, w: 0.04, d: 0.04 }, h: 0.2, y: y + 0.04, color: steakBrass, shape: 'cylinder', metalness: 0.65, roughness: 0.38 },
+  {
+    box: { x, z, w: 0.24, d: 0.24 },
+    h: 0.14,
+    y: y + 0.21,
+    color: '#ebd09a',
+    shape: 'cone',
+    glow: true,
+    roughness: 0.62,
+    light: { color: warmGlow, intensity, range, offsetY: 0.08 },
+  },
 ]
+
+const wallSconce = (x: number, z: number, y: number): readonly Prop[] => [
+  { box: { x, z, w: 0.04, d: 0.14 }, h: 0.22, y: y - 0.05, color: steakBrass, metalness: 0.65, roughness: 0.38 },
+  { box: { x: x - 0.07, z, w: 0.12, d: 0.04 }, h: 0.04, y: y + 0.02, color: steakBrass, metalness: 0.65, roughness: 0.38 },
+  {
+    box: { x: x - 0.11, z, w: 0.14, d: 0.14 },
+    h: 0.16,
+    y: y + 0.06,
+    color: '#ffd898',
+    shape: 'cylinder',
+    glow: true,
+    roughness: 0.45,
+    light: { color: warmGlow, intensity: 0.78, range: 4.4, offsetY: 0.05 },
+  },
+]
+
+const framedPrint = (x: number, z: number, y: number, w: number, h: number, texture: string): readonly Prop[] => [
+  { box: { x, z, w: 0.04, d: w + 0.1 }, h: h + 0.1, y: y - 0.05, color: '#3b2618', roughness: 0.74 },
+  { box: { x: x - 0.02, z, w: 0.02, d: w }, h, y, color: '#e6dfd0', texture, roughness: 0.62 },
+]
+
+const placeSetting = (x: number, z: number, y: number): readonly Prop[] => [
+  // Dinner plate, silverware, and water/whiskey glass.
+  { box: { x, z, w: 0.3, d: 0.3 }, h: 0.022, y, color: '#ede9de', shape: 'cylinder', roughness: 0.42 },
+  { box: { x: x - 0.2, z, w: 0.025, d: 0.18 }, h: 0.01, y, color: '#cfd3d0', metalness: 0.6, roughness: 0.36 },
+  { box: { x: x + 0.2, z, w: 0.025, d: 0.18 }, h: 0.01, y, color: '#cfd3d0', metalness: 0.6, roughness: 0.36 },
+  { box: { x: x + 0.18, z: z + (z < BOOTH_AT.z ? 0.14 : -0.14), w: 0.075, d: 0.075 }, h: 0.11, y, color: '#dce4e8', shape: 'cylinder', opacity: 0.44, roughness: 0.35 },
+  { box: { x: x + 0.18, z: z + (z < BOOTH_AT.z ? 0.14 : -0.14), w: 0.06, d: 0.06 }, h: 0.055, y: y + 0.01, color: '#9c6428', shape: 'cylinder', roughness: 0.4 },
+]
+
+export const steakPieces: Readonly<Record<string, readonly Prop[]>> = {
+  walls: [
+    panWall(0, -PAN_D / 2, PAN_W, 0.3),
+    panWall(-PAN_W / 4 - 0.4, PAN_D / 2, PAN_W / 2 - 0.8, 0.3),
+    panWall(PAN_W / 4 + 0.4, PAN_D / 2, PAN_W / 2 - 0.8, 0.3),
+    panWall(-PAN_W / 2, 0, 0.3, PAN_D),
+    panWall(PAN_W / 2, 0, 0.3, PAN_D),
+  ],
+  // PBR dark wood plank floor layered cleanly above the shared Silver Pan floor without Z-fighting.
+  floor: [
+    {
+      box: { x: 0, z: 0, w: PAN_W - 0.3, d: PAN_D - 0.3 },
+      h: 0.02,
+      y: 0.004,
+      color: '#886a52',
+      texture: WOOD_FLOOR_TEX,
+      tile: [5, 4],
+      roughness: 0.78,
+      flat: true,
+    },
+  ],
+  // Warm timber wainscot wall paneling along all four perimeter walls.
+  wainscoting: [
+    ...steakWainscot(0, -PAN_D / 2 + 0.21, PAN_W - 0.44, 0.04),
+    ...steakWainscot(-PAN_W / 2 + 0.21, 0, 0.04, PAN_D - 0.44),
+    ...steakWainscot(PAN_W / 2 - 0.21, 0, 0.04, PAN_D - 0.44),
+    ...steakWainscot(-3.4, PAN_D / 2 - 0.21, 4.7, 0.04),
+    ...steakWainscot(3.4, PAN_D / 2 - 0.21, 4.7, 0.04),
+  ],
+  // Curly's booth: timber pedestal table with crisp cream tablecloth, stitched oxblood benches, glassware & plates.
+  booth: [
+    { box: { x: BOOTH_AT.x, z: BOOTH_AT.z, w: 1.4, d: 0.9 }, h: 0.76, color: steakTimber, roughness: 0.68, solid: true },
+    // Crisp cream tablecloth and draped skirt aprons.
+    { box: { x: BOOTH_AT.x, z: BOOTH_AT.z, w: 1.44, d: 0.94 }, h: 0.024, y: 0.76, color: creamCloth, roughness: 0.86 },
+    { box: { x: BOOTH_AT.x, z: BOOTH_AT.z - 0.46, w: 1.44, d: 0.03 }, h: 0.2, y: 0.56, color: creamCloth, roughness: 0.86 },
+    { box: { x: BOOTH_AT.x, z: BOOTH_AT.z + 0.46, w: 1.44, d: 0.03 }, h: 0.2, y: 0.56, color: creamCloth, roughness: 0.86 },
+    { box: { x: BOOTH_AT.x - 0.71, z: BOOTH_AT.z, w: 0.03, d: 0.94 }, h: 0.2, y: 0.56, color: creamCloth, roughness: 0.86 },
+    { box: { x: BOOTH_AT.x + 0.71, z: BOOTH_AT.z, w: 0.03, d: 0.94 }, h: 0.2, y: 0.56, color: creamCloth, roughness: 0.86 },
+    // North & south booth benches: solid timber plinths, stitched oxblood cushions, and backrests kept <= 1.02m for clear camera sightlines.
+    ...[-0.85, 0.85].flatMap((dz): readonly Prop[] => {
+      const bz = BOOTH_AT.z + dz
+      const backZ = bz + (dz < 0 ? -0.22 : 0.22)
+      return [
+        { box: { x: BOOTH_AT.x, z: bz, w: 1.6, d: 0.5 }, h: 0.36, color: '#3f281b', roughness: 0.74, solid: true },
+        { box: { x: BOOTH_AT.x, z: bz, w: 1.58, d: 0.48 }, h: 0.11, y: 0.36, color: oxblood, roughness: 0.56 },
+        { box: { x: BOOTH_AT.x, z: backZ, w: 1.58, d: 0.1 }, h: 0.56, y: 0.44, color: oxblood, roughness: 0.58 },
+        // Stitched upholstery channels along the backrest.
+        ...[-0.45, 0, 0.45].map((sx): Prop => ({
+          box: { x: BOOTH_AT.x + sx, z: backZ + (dz < 0 ? 0.045 : -0.045), w: 0.03, d: 0.02 },
+          h: 0.52,
+          y: 0.46,
+          color: oxbloodStitch,
+          roughness: 0.65,
+        })),
+        { box: { x: BOOTH_AT.x, z: backZ, w: 1.62, d: 0.12 }, h: 0.04, y: 1.0, color: '#4a3020', roughness: 0.7 },
+      ]
+    }),
+    // Dressing on the southeast corner booth (4.9, 3.6) so both dining booths match.
+    { box: { x: 4.9, z: 3.6, w: 0.94, d: 0.84 }, h: 0.024, y: 0.752, color: creamCloth, roughness: 0.86 },
+    { box: { x: 4.9, z: 4.45, w: 1.38, d: 0.48 }, h: 0.08, y: 0.45, color: oxblood, roughness: 0.56 },
+    { box: { x: 4.9, z: 2.75, w: 1.38, d: 0.48 }, h: 0.08, y: 0.45, color: oxblood, roughness: 0.56 },
+  ],
+  // Dinnerware, glassware, and Curly's roll of twenties on the tablecloth.
+  tableware: [
+    ...placeSetting(BOOTH_AT.x + 0.18, BOOTH_AT.z - 0.22, 0.784),
+    ...placeSetting(BOOTH_AT.x + 0.18, BOOTH_AT.z + 0.22, 0.784),
+    // Curly's roll of twenties, out on the table while he pays for the steak.
+    { box: { x: ROLL_AT.x, z: ROLL_AT.z, w: 0.08, d: 0.08 }, h: 0.07, y: 0.784, color: '#7f9a6c', roughness: 0.78, shape: 'cylinder' },
+    // Glassware & plates on the southeast booth table.
+    { box: { x: 4.75, z: 3.38, w: 0.26, d: 0.26 }, h: 0.02, y: 0.776, color: '#ede9de', shape: 'cylinder', roughness: 0.42 },
+    { box: { x: 4.75, z: 3.82, w: 0.26, d: 0.26 }, h: 0.02, y: 0.776, color: '#ede9de', shape: 'cylinder', roughness: 0.42 },
+    { box: { x: 4.98, z: 3.45, w: 0.07, d: 0.07 }, h: 0.1, y: 0.776, color: '#dce4e8', shape: 'cylinder', opacity: 0.44, roughness: 0.35 },
+  ],
+  // Warm low-key brass table lamps (on the east edge of Curly's booth, clear of cutscene sightlines) and brass wall sconces.
+  lamps: [
+    ...tableLamp(BOOTH_AT.x + 0.54, BOOTH_AT.z, 0.784, 0.95, 4.2),
+    ...tableLamp(5.2, 3.6, 0.776, 0.72, 3.6),
+    ...wallSconce(PAN_W / 2 - 0.21, -2.15, 1.75),
+    ...wallSconce(PAN_W / 2 - 0.21, 1.45, 1.75),
+  ],
+  // Framed Fairbanks riverboat and dredge wall prints on the east wall behind the booths.
+  wallPrints: [
+    ...framedPrint(PAN_W / 2 - 0.22, 0.4, 1.52, 0.72, 0.52, RIVERBOAT_TEX),
+    ...framedPrint(PAN_W / 2 - 0.22, -2.65, 1.52, 0.72, 0.52, DREDGE_TEX),
+  ],
+  // Freestanding wooden coat rack near the south entrance, clear of the doorway and walking lanes.
+  coatRack: [
+    { box: { x: -1.25, z: 4.25, w: 0.46, d: 0.08 }, h: 0.06, color: '#4a311e', roughness: 0.74 },
+    { box: { x: -1.25, z: 4.25, w: 0.08, d: 0.46 }, h: 0.06, color: '#4a311e', roughness: 0.74 },
+    { box: { x: -1.25, z: 4.25, w: 0.09, d: 0.09 }, h: 1.78, color: '#4a311e', shape: 'cylinder', roughness: 0.72 },
+    { box: { x: -1.25, z: 4.25, w: 0.34, d: 0.04 }, h: 0.04, y: 1.64, color: steakBrass, metalness: 0.6, roughness: 0.38 },
+    { box: { x: -1.25, z: 4.25, w: 0.04, d: 0.34 }, h: 0.04, y: 1.64, color: steakBrass, metalness: 0.6, roughness: 0.38 },
+    { box: { x: -1.16, z: 4.25, w: 0.28, d: 0.34 }, h: 0.78, y: 0.88, color: '#4d5642', roughness: 0.88 },
+    { box: { x: -1.36, z: 4.25, w: 0.24, d: 0.3 }, h: 0.72, y: 0.92, color: '#5c3b2c', roughness: 0.88 },
+  ],
+}
+
+const panProps: readonly Prop[] = Object.values(steakPieces).flat()
 
 // Steak night is the one Wade asks for, on the confront path (curlyPlan, set at decision 3); the steak Curly pays for
 // comes before it, when nothing is planned. The roll of twenties is out only at the steak he pays for.
