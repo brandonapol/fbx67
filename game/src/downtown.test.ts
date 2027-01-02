@@ -8,7 +8,7 @@ import { place } from '../../text-game/src/story.ts'
 import type { Game } from './prologue.ts'
 import { available, focus, interact, press, start } from './prologue.ts'
 import { leaveBar, talk, toBed, upstairs, walk, walkLeg, writeLetter } from './drive.ts'
-import { BRIDGE, FACADE_OFFSET, PASSAGES, PLAY, STREET_LAMPS, blocks, buildings, doors, facadeTrim, gaps, legs, pieces, placements, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
+import { BRIDGE, BRIDGE_WALKOUT, FACADE_OFFSET, PARKING_METERS, PASSAGES, PLAY, STREET_BENCHES, STREET_LAMPS, TRASH_BARRELS, blocks, buildings, doors, downtownStreetFurniture, facadeTrim, gaps, legs, pieces, placements, powerLines, secondAveVehicles, spawnAt, spawns, toWorld, vehiclePiece, yawOf } from './downtown.ts'
 import { slots } from './ambient.ts'
 import { signs } from './streetSigns.ts'
 import { townLayer } from './freezeup.ts'
@@ -419,13 +419,26 @@ test('expanded downtown footprint lets Owen freely explore First–Third Ave, Cu
     )
   }
 
-  // First Ave & Chena Riverfront (N.C., Cushman Bridge south approach, river walk, skiff landing, float dock)
+  // First Ave & Chena Riverfront (N.C., Cushman Bridge south approach & walkout, river walk, skiff landing, float dock)
   reachableNear(-31, 14, 'First Ave outside N.C.')
   reachableNear(0, -2, 'Cushman Bridge south approach')
+  reachableNear(0, -18, 'Cushman Bridge south walkout deck')
+  reachableNear(-4, -18, 'Cushman Bridge west sidewalk')
+  reachableNear(4, -18, 'Cushman Bridge east sidewalk')
   reachableNear(0, -30, 'Cushman Bridge deck')
   reachableNear(40, 1, 'Chena Riverfront boardwalk')
   reachableNear(40, -7, 'Skiff landing on riverbank')
   reachableNear(118.5, -16, 'Float dock')
+
+  // Cushman Bridge south walkout containment: x -5..5 is open, stepping off either side into the Chena River is blocked.
+  assert.deepEqual(BRIDGE_WALKOUT, [-5, 5, -24, 2])
+  for (const z of [-4, -12, -18, -22]) {
+    assert.equal(blocked(vec(0, z), scene), false, `bridge centerline z=${z} is walkable`)
+    assert.equal(blocked(vec(-4.8, z), scene), false, `bridge west sidewalk z=${z} is walkable`)
+    assert.equal(blocked(vec(4.8, z), scene), false, `bridge east sidewalk z=${z} is walkable`)
+    assert.equal(blocked(vec(-5.6, z), scene), true, `bridge west guardrail blocks river drop at z=${z}`)
+    assert.equal(blocked(vec(5.6, z), scene), true, `bridge east guardrail blocks river drop at z=${z}`)
+  }
 
   // Second Ave ("Two Street" bar row & landmarks)
   reachableNear(14, 50.5, 'The Ptarmigan')
@@ -484,6 +497,25 @@ test('expanded downtown street lamps and blocks keep all routes, spawns, doors, 
   blocks.forEach((b) => {
     assert.ok(b.rect[1] > b.rect[0] && b.rect[3] > b.rect[2], `block ${b.id} has positive area`)
   })
+})
+
+test('downtown street furniture (parking meters, benches, trash barrels, overhead power lines) honors roughness and clears spawns, doors, and ambient slots', () => {
+  assert.ok(PARKING_METERS.length >= 6)
+  assert.ok(STREET_BENCHES.length >= 3)
+  assert.ok(TRASH_BARRELS.length >= 4)
+  assert.ok(powerLines.length >= 6)
+  for (const p of [...powerLines, ...downtownStreetFurniture]) {
+    assert.equal(p.flat, true, 'street furniture and power lines stay non-shadow-casting to keep draw calls lean')
+    if (p.roughness !== undefined) assert.ok(p.roughness >= 0.35 && p.roughness <= 1)
+  }
+  const furniturePts = [...PARKING_METERS, ...STREET_BENCHES, ...TRASH_BARRELS].map(([x, z]) => vec(x, z))
+  for (const fp of furniturePts) {
+    spawns.filter((s) => !s.inside).forEach((s) => assert.ok(distance(fp, vec(s.x, s.z)) > 1.1, `furniture (${fp.x},${fp.z}) clears spawn ${s.id}`))
+    doors.forEach((d) => assert.ok(distance(fp, d.at) > 1.1, `furniture (${fp.x},${fp.z}) clears door ${d.id}`))
+    slots
+      .filter((sl) => sl.space === 'downtown' && !sl.to)
+      .forEach((sl) => assert.ok(distance(fp, sl.at) > 0.8, `furniture (${fp.x},${fp.z}) clears ambient slot ${sl.id}`))
+  }
 })
 
 test('downtown pieces honor PBR roughness floors (>= 0.35) and stay well within docs/perf.md draw-call and triangle budgets', () => {

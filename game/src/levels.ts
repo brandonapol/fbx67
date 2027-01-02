@@ -5,7 +5,7 @@ import type { Act, Clock, Place, SceneId, State } from '../../text-game/src/type
 import type { Season } from '../../text-game/src/story.ts'
 import { season } from '../../text-game/src/story.ts'
 import { N } from '../../text-game/src/names.ts'
-import { CENTER, SIZE, doorSpots, gaps, pieces, spawnAt, yawOf } from './downtown.ts'
+import { CENTER, SIZE, doorSpots, downtownStreetFurniture, gaps, pieces, spawnAt, yawOf } from './downtown.ts'
 import { standing, townLayer } from './freezeup.ts'
 import { streetSigns } from './streetSigns.ts'
 import { jail } from './jail.ts'
@@ -401,7 +401,7 @@ export const flood: Space = {
   ground: '#4a4234',
   spawn: FLOOD_AT,
   spawnFacing: FLOOD_FACING,
-  props: [...pieces, ...standing, ...streetSigns, ...highWater],
+  props: [...pieces, ...downtownStreetFurniture, ...standing, ...streetSigns, ...highWater],
   figures: [{ id: 'hooded', at: SKIFF.bow, facing: SKIFF.heading, coat: '#c9a73a', skin: '#c9a73a', hair: '#c9a73a', height: 1.8, hood: true }],
   spots: [{ id: 'skiff', x: BOARD_AT.x, z: BOARD_AT.z, r: 1.4, prompt: 'Get in the skiff' }],
 }
@@ -421,7 +421,7 @@ export const downtown: Space = {
   ground: '#6c665a',
   spawn: vec(secondAve.x, secondAve.z),
   spawnFacing: yawOf(secondAve.facing),
-  props: [...pieces, ...standing, ...streetSigns, ...dockProps],
+  props: [...pieces, ...downtownStreetFurniture, ...standing, ...streetSigns, ...dockProps],
   figures: dockFigures,
   spots: [...doorSpots, postBoxSpot],
 }

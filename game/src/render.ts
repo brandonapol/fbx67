@@ -18,8 +18,8 @@ import { createArms } from './slingRig.ts'
 import type { CarryView } from './carryRig.ts'
 import { createCarry } from './carryRig.ts'
 import { holdsLedger } from './landoffice.ts'
-import type { Stance } from './periodFigure.ts'
-import { STANDING, figureEntity, figureMaterial, partsOf } from './periodFigure.ts'
+import type { Joint, Stance } from './periodFigure.ts'
+import { STANDING, figureEntity, figureMaterial, partsOf, pivotOf } from './periodFigure.ts'
 import { dusk, grades, lighting, skyColor, spaceSeason, storySeason, sunDirection, timeAt, timeOf } from './lighting.ts'
 import type { Game } from './prologue.ts'
 import { footY, hiding, inWorld, playerBody, playerClip, shows } from './prologue.ts'
@@ -75,6 +75,8 @@ import { beamBoxes, ceilingVisible, ceilingsFor, pitchedMeshData } from './ceili
 import { WATER_TEX_SIZE, generateRippleNormalData, generateWaterRoughnessData, isFloodwaterProp, waterFlowOffset, waterSurfaceSpec, waterTileCount } from './waterSurface.ts'
 import { snowLoadFor } from './snowLoad.ts'
 import { carAt, figureAt } from './rashNight.ts'
+import type { StrollerLoop, TrafficRoute } from './traffic.ts'
+import { STROLLER_LOOPS, TRAFFIC_ROUTES, shouldRunTraffic, strollerPose, trafficPose, trafficProps } from './traffic.ts'
 import { evaluateCutscene, getCutscene, headYawDeg } from './cutscene.ts'
 
 const FAR_CLIP = 200
@@ -760,6 +762,9 @@ type Built = Readonly<{
   plane?: pc.Entity
   // The patrol car on Cushman on the rash plan's walk (rashNight.ts).
   patrol?: pc.Entity
+  // Living 1967 downtown Fairbanks cruising traffic and sidewalk strollers (traffic.ts).
+  traffic: readonly (readonly [pc.Entity, TrafficRoute])[]
+  strollers: readonly Readonly<{ e: pc.Entity; legs: readonly pc.Entity[]; loop: StrollerLoop }>[]
   // Barnette's roadside stop on the highway: the borrowed truck, the cruiser and its two lamps (roadsideStop.ts).
   roadside?: Readonly<{ truck: pc.Entity; cruiser: pc.Entity; red: pc.Entity; blue: pc.Entity }>
   // The long night's fire at the wreck: its light and its embers (fireGlow.ts).
@@ -1288,6 +1293,39 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       root.addChild(plane)
     }
     const patrol = space.id === 'cushman' ? buildPatrol(root) : undefined
+    const liveTown = shouldRunTraffic(space.id, t.season)
+    const traffic = liveTown
+      ? TRAFFIC_ROUTES.map((route) => {
+          const e = new pc.Entity(`traffic-${route.id}`)
+          trafficProps(route).forEach((p) => addProp(e, p))
+          root.addChild(e)
+          return [e, route] as const
+        })
+      : []
+    const strollers = liveTown
+      ? STROLLER_LOOPS.map((loop) => {
+          const e = new pc.Entity(loop.id)
+          const parts = partsOf(loop.id, loop.look, STANDING)
+          const m = figureMaterial()
+          const limb = (name: string, joints: readonly Joint[], castShadows: boolean): pc.Entity => {
+            const made = figureEntity(
+              app.graphicsDevice,
+              name,
+              parts.filter((x) => joints.includes(x.joint)),
+              m,
+              pivotOf(joints[0]!, loop.look.height, STANDING),
+            )
+            if (made.render) made.render.castShadows = castShadows
+            e.addChild(made)
+            return made
+          }
+          limb('body', ['body'], true)
+          limb('head', ['head'], false)
+          const legs = [limb('leftLeg', ['leftLeg'], false), limb('rightLeg', ['rightLeg'], false)]
+          root.addChild(e)
+          return { e, legs, loop }
+        })
+      : []
     const roadside = space.id === 'highway' ? buildRoadside(root) : undefined
     const debris = space.id === 'line' ? DEBRIS.map((d) => [floating(root, d), d] as const) : []
     const fire = space.id === 'wreck' ? buildFire(root) : undefined
@@ -1309,7 +1347,7 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
     )
     light(l, space)
     app.root.addChild(root)
-    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, exhaust, boat, plane, patrol, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, shafts, labMen, custodian, breath: l.breath, smoke, fight, waterMats, textures }
+    return { id: space.id, root, figures, camp, skyline, spotter, winterOptics, iceJam, rain, rainRoot, exhaust, boat, plane, patrol, traffic, strollers, roadside, debris, fire, spent, weather: weather(g.story), time: t, gold: litGold(g.flight), toggles, ceilings, shafts, labMen, custodian, breath: l.breath, smoke, fight, waterMats, textures }
   }
 
   const state: { built?: Built; held?: Shot; crowd?: CrowdView; cone: boolean; reduced: boolean } = { cone: false, reduced: false }
@@ -1524,6 +1562,27 @@ export const createView = async (canvas: HTMLCanvasElement, base: string, season
       const at = g.rashNight?.phase === 'walk' ? carAt(g.rashNight.t) : undefined
       b.patrol.enabled = at !== undefined
       if (at) b.patrol.setLocalPosition(at.x, 0, at.z)
+    }
+    if (b.traffic.length > 0) {
+      const tTraffic = state.reduced ? 0 : g.t
+      b.traffic.forEach(([e, route]) => {
+        const pose = trafficPose(route, tTraffic, g.pos, state.reduced)
+        e.setLocalPosition(pose.at.x, 0, pose.at.z)
+        e.setLocalEulerAngles(0, (pose.yaw * 180) / Math.PI, 0)
+      })
+    }
+    if (b.strollers.length > 0) {
+      const showStrollers = !state.held?.clock
+      const tStroll = state.reduced ? 0 : g.t
+      b.strollers.forEach(({ e, legs, loop }) => {
+        e.enabled = showStrollers
+        if (!showStrollers) return
+        const pose = strollerPose(loop, tStroll, g.pos, state.reduced)
+        e.setLocalPosition(pose.at.x, standAt(space, pose.at), pose.at.z)
+        e.setLocalEulerAngles(0, (pose.yaw * 180) / Math.PI, 0)
+        const swing = pose.speed > 0 ? Math.sin((tStroll * pose.speed * 2 * Math.PI) / 1.35) * 24 : 0
+        legs.forEach((leg, i) => leg.setLocalEulerAngles(i ? swing : -swing, 0, 0))
+      })
     }
     if (b.plane && g.space === 'wreck') {
       // The crash: the plane flies its glide into the spruce, Jake in it at the stick; once it is down the wreck's props
