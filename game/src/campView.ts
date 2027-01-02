@@ -442,7 +442,7 @@ const weathered = '#584836'
 const darkWood = '#5e4c3a'
 const stove = '#403c38'
 
-const structures = (b: Builder): void => {
+const structures = (b: Builder, winter = false): void => {
   const { x, z, w, d, wall, ridge } = TENT
   const g0 = groundY(x, z)
   // The wall tent: four walls, the gable ends, the two roof slopes with a little overhang; the door flap tied back.
@@ -464,11 +464,14 @@ const structures = (b: Builder): void => {
       box(b, x, g0 + wall + (ridge - wall) * (k - 0.1), z + (end * d) / 2, w * (1 - k), (ridge - wall) / 5, 0.04, canvasShade)
     }),
   )
-  // The ridge pole sticking out at the ends, the guy lines' stakes, the stove and its pipe out through the roof.
+  // The ridge pole sticking out at the ends, and in summer the stove and its pipe out through the roof (in winter the
+  // stove is kicked over outside the door, owensCamp.ts).
   box(b, x, g0 + ridge, z, 0.08, 0.08, d + 0.6, darkWood)
-  box(b, STOVE_AT.x, g0, STOVE_AT.z, 0.55, 0.5, 0.75, stove)
-  box(b, STOVE_AT.x + 0.15, g0 + 0.5, STOVE_AT.z - 0.2, 0.12, ridge, 0.12, '#3a3836')
-  box(b, STOVE_AT.x + 0.15, g0 + ridge + 0.5, STOVE_AT.z - 0.2, 0.2, 0.08, 0.2, '#3a3836')
+  if (!winter) {
+    box(b, STOVE_AT.x, g0, STOVE_AT.z, 0.55, 0.5, 0.75, stove)
+    box(b, STOVE_AT.x + 0.15, g0 + 0.5, STOVE_AT.z - 0.2, 0.12, ridge, 0.12, '#3a3836')
+    box(b, STOVE_AT.x + 0.15, g0 + ridge + 0.5, STOVE_AT.z - 0.2, 0.2, 0.08, 0.2, '#3a3836')
+  }
   // The floor: planks inside the door, one of them loose behind the stove (drawn on its own, campView sync).
   Array.from({ length: 6 }).forEach((_, i) => box(b, x - w / 2 + 0.3 + i * 0.6, g0 + 0.01, z, 0.56, 0.03, d - 0.1, i % 2 ? '#7a6248' : '#6e5840'))
   // Guy-line stakes.
@@ -760,7 +763,7 @@ export const buildCamp = (app: pc.Application, root: pc.Entity, base: string, wi
 
   const campMat = keep(vertexMaterial({ normal: surface.normal, glossMap: surface.gloss, bumpiness: 0.35, gloss: 0.32, tiling: 1 }))
   const b = builder()
-  structures(b)
+  structures(b, Boolean(winter))
   root.addChild(meshEntity('camp', toMesh(device, b), campMat, { cast: true, receive: true }))
 
   DRESSING_KINDS.forEach((kind) =>

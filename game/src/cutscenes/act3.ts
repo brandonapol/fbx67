@@ -140,12 +140,12 @@ export const a3CrashComeTo: CutsceneSpec = {
   duration: 6.8,
   skippable: true,
   camera: [
-    { at: 0, shot: { eye: [2.6, 1.75, 3.6], at: [WRECK_JAKE_AT.x - 0.4, 0.9, WRECK_JAKE_AT.z - 0.4] }, fov: 36 },
+    { at: 0, shot: { eye: [2.6, 1.75, 3.6], at: [WRECK_JAKE_AT.x - 0.2, 0.95, WRECK_JAKE_AT.z] }, fov: 36 },
     { at: 3.4, shot: { eye: [-1.8, 1.85, 4.4], at: [FIRE_AT.x, 0.8, FIRE_AT.z] }, fov: 36, ease: 'smooth' },
   ],
   actors: [
     { at: 0, actor: 'player', pos: COME_TO, facing: COME_TO_FACING, clip: 'idle', lookAt: 'jake' },
-    { at: 0, actor: 'jake', pos: WRECK_JAKE_AT, facing: Math.PI, activity: 'sit' },
+    { at: 0, actor: 'jake', pos: WRECK_JAKE_AT, facing: 0, activity: 'sit' },
   ],
   lines: [
     {
@@ -345,7 +345,7 @@ export const a3WreckJake: CutsceneSpec = {
   ],
   actors: [
     { at: 0, actor: 'player', pos: WRECK_JAKE_STAND, facing: angleTo(WRECK_JAKE_STAND, WRECK_JAKE_AT), clip: 'idle', lookAt: 'jake' },
-    { at: 0, actor: 'jake', pos: WRECK_JAKE_AT, facing: Math.PI, activity: 'sit', lookAt: 'player' },
+    { at: 0, actor: 'jake', pos: WRECK_JAKE_AT, facing: 0, activity: 'sit', lookAt: 'player' },
     { at: 0, actor: 'lucy', pos: WRECK_LUCY_AT, facing: angleTo(WRECK_LUCY_AT, WADE_SPAWN), clip: 'idle', lookAt: 'player' },
   ],
   lines: [

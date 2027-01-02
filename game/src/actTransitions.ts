@@ -42,6 +42,8 @@ const BLOTTER = vec(-2.5, 3.0)
 export const HER_DESK_SPOT: Interactable = { id: 'herDesk', x: DESK.x, z: DESK.z, r: 1.5, prompt: 'Clear out your desk' }
 
 const LET_GO_SPAWN = vec(1.5, 1.5)
+// Standing beside the east end of his desk, clear of the clerk's chair backrest (-2.5, 3.69).
+export const SUPERVISOR_AT = vec(-1.8, 3.6)
 
 export const letGo: Space = {
   id: 'letGo',
@@ -64,7 +66,7 @@ export const letGo: Space = {
     { box: { x: DESK.x, z: DESK.z - 0.15, w: 0.4, d: 0.32 }, h: 0.24, y: DESK_TOP, color: '#8a7556' },
     { box: { x: BLOTTER.x + 0.12, z: BLOTTER.z, w: 0.09, d: 0.05 }, h: 0.005, y: DESK_TOP + 0.016, color: '#efe9da' },
   ],
-  figures: [{ id: 'supervisor', at: vec(BLOTTER.x, 3.85), facing: Math.PI / 2, coat: '#4c4a44', skin: '#dcb394', hair: '#8c867c', height: 1.74, activity: 'stand' }],
+  figures: [{ id: 'supervisor', at: SUPERVISOR_AT, facing: Math.PI / 2, coat: '#4c4a44', skin: '#dcb394', hair: '#8c867c', height: 1.74, activity: 'stand' }],
   spots: [HER_DESK_SPOT],
 }
 

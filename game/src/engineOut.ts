@@ -152,8 +152,13 @@ const snow = '#e9edf1'
 const snowCap = '#e4e9ed'
 
 const TEX_METAL = 'textures/corrugated-hangar-metal-albedo.webp'
+const TEX_PLANK = 'textures/plank-siding-albedo.webp'
 const TEX_TIMBER = 'textures/log-cabin-timber-albedo.webp'
 const TEX_STONE = 'textures/courthouse-granite-albedo.webp'
+
+// Jake sits on an overturned supply crate south of the fuselage wall (z = 0.05), facing south so his knees clear it.
+export const JAKE_SEAT_AT = vec(0.6, 0.48)
+export const JAKE_FACING = 0
 
 // The wreck, drawn only once the plane is down (the plane itself flies the glide, render.ts): the fuselage on its side
 // in the snow, the red band up its belly, the door to the sky; the torn-off wing across the slope, a float bent up,
@@ -165,7 +170,8 @@ const wreckProps: readonly Prop[] = (
     { box: { x: WRECK_AT.x - 0.2, z: WRECK_AT.z, w: 1.0, d: 0.9 }, h: 0.04, y: 1.21, color: '#2a2a28', roughness: 0.72 },
     { box: { x: WRECK_AT.x - 2.9, z: WRECK_AT.z, w: 0.9, d: 1.0 }, h: 0.9, color: '#3c3c3a', texture: TEX_METAL, roughness: 0.44, metalness: 0.45, solid: true },
     { box: { x: 3.4, z: -2.6, w: 1.6, d: 2.2 }, h: 0.12, color: cream, texture: TEX_METAL, tile: [2, 2], roughness: 0.46, metalness: 0.45 },
-    { box: { x: 4.8, z: 1.4, w: 6.2, d: 1.5 }, h: 0.14, color: cream, texture: TEX_METAL, tile: [3, 1], roughness: 0.46, metalness: 0.45, solid: true },
+    { box: { x: 6.2, z: 1.35, w: 6.2, d: 1.5 }, h: 0.14, color: cream, texture: TEX_METAL, tile: [3, 1], roughness: 0.46, metalness: 0.45, solid: true },
+    { box: { x: JAKE_SEAT_AT.x, z: JAKE_SEAT_AT.z, w: 0.62, d: 0.48 }, h: 0.42, y: 0, color: '#7d6448', texture: TEX_PLANK, roughness: 0.84 },
     { box: { x: 0.6, z: -2.2, w: 6.0, d: 0.5 }, h: 0.45, y: 0.4, color: alloy, texture: TEX_METAL, tile: [3, 1], roughness: 0.44, metalness: 0.45, solid: true },
     { box: { x: -4.6, z: -3.4, w: 1.4, d: 0.4 }, h: 1.6, color: '#7a7a72', texture: TEX_METAL, roughness: 0.48, metalness: 0.45 },
     { box: { x: -7.2, z: -3.0, w: 0.3, d: 2.4 }, h: 0.3, color: '#3b2a1c', texture: TEX_TIMBER, roughness: 0.88 },
@@ -233,7 +239,7 @@ const drifts: readonly Prop[] = [
 // it, at the stick (render.ts).
 export const JAKE_ID = 'jake'
 
-const jake: Figure = { ...jakeLook, id: JAKE_ID, at: vec(0.6, 0.2), facing: Math.PI, height: JAKE_HEIGHT, activity: 'sit' }
+const jake: Figure = { ...jakeLook, id: JAKE_ID, at: JAKE_SEAT_AT, facing: JAKE_FACING, height: JAKE_HEIGHT, activity: 'sit' }
 
 // The scenes the hillside plays, read off the story: every scene at the crash site, Lucy's crash and long night as
 // well as Wade's morning at the wreck (brokenArm.ts, wreck.ts).

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { replay } from '../../text-game/src/engine.ts'
 import { menu, mission, oneHanded, sendMission } from '../../text-game/src/story.ts'
 import { starts } from '../smoke/starts.ts'
-import { present, solids, spaces } from './levels.ts'
+import { present, seatAt, solids, spaces } from './levels.ts'
+import { FIRE_AT, JAKE_FACING, JAKE_ID, JAKE_SEAT_AT } from './engineOut.ts'
 import { offer } from './oneHand.ts'
 import type { Game } from './prologue.ts'
 import { available, focus, interact, resume, shows, skipActiveCutscene, still, tick } from './prologue.ts'
@@ -168,7 +169,30 @@ test('wreck dressing adds cockpit/beacon and campfire practical lights without b
   const lights = spaces.wreck.props.filter((p) => p.light !== undefined)
   assert.ok(lights.some((p) => p.while === 'wrecked' && p.light!.intensity > 0 && p.light!.range > 0), 'cockpit/beacon practical light present')
   assert.ok(lights.some((p) => p.while === 'burning' && p.light!.intensity > 0 && p.light!.range > 0), 'campfire practical light present')
-  // a3_crash_come_to camera sightlines: eye [2.6, 1.75, 3.6] -> [0.2, 0.9, -0.2] and [-1.8, 1.85, 4.4] -> [1.5, 0.8, 2.0].
+  // a3_crash_come_to camera sightlines: eye [2.6, 1.75, 3.6] -> [0.4, 0.95, 0.48] and [-1.8, 1.85, 4.4] -> [1.5, 0.8, 2.0].
   const tallDressing = wreckDressing.filter((p) => (p.y ?? 0) + p.h > 0.6 && !p.glow)
   assert.equal(tallDressing.length, 0, 'no tall opaque wreck dressing props obstruct crash-site camera sightlines')
+})
+
+// #644: Jake seated on supply crate clear of fuselage wall, and torn-off wing clear of campfire stone ring.
+test('wreck grounds Jake on a supply crate clear of the fuselage wall and keeps the wing clear of FIRE_AT (#644)', () => {
+  const jake = spaces.wreck.figures.find((f) => f.id === JAKE_ID)!
+  assert.ok(jake, 'Jake figure present at wreck')
+  assert.deepEqual(jake.at, JAKE_SEAT_AT)
+  assert.equal(jake.facing, JAKE_FACING)
+  assert.equal(jake.facing, 0, 'Jake faces south, away from the fuselage wall at z = 0.05')
+  assert.ok(jake.at.z >= 0.4, `Jake z=${jake.at.z} stays clear of fuselage south wall (z = 0.05)`)
+
+  const seat = seatAt(spaces.wreck, JAKE_SEAT_AT)
+  assert.ok(seat !== undefined && seat >= 0.35 && seat <= 0.5, `Jake sits on supply crate (seatAt=${seat})`)
+
+  const wing = spaces.wreck.props.find((p) => p.while === 'wrecked' && p.solid && p.box.w >= 6 && p.box.d >= 1.4)
+  assert.ok(wing, 'torn-off wing prop found')
+  const wingLeft = wing.box.x - wing.box.w / 2
+  const wingRight = wing.box.x + wing.box.w / 2
+  const wingNorth = wing.box.z - wing.box.d / 2
+  const wingSouth = wing.box.z + wing.box.d / 2
+  const fireOverlapX = wingLeft < FIRE_AT.x + 0.5 && wingRight > FIRE_AT.x - 0.5
+  const fireOverlapZ = wingNorth < FIRE_AT.z + 0.5 && wingSouth > FIRE_AT.z - 0.5
+  assert.equal(fireOverlapX && fireOverlapZ, false, 'torn-off wing must not overlap the FIRE_AT campfire stone ring')
 })

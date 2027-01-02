@@ -5,7 +5,8 @@ import { initialState } from '../../text-game/src/state.ts'
 import { send } from '../../text-game/src/story.ts'
 import { clock, menu, place } from '../../text-game/src/story.ts'
 import type { CacheSpot, SceneId, State } from '../../text-game/src/types.ts'
-import { camp, campProps } from './camp.ts'
+import { STOVE_AT, TENT, camp, campProps } from './camp.ts'
+import { groundY } from './campGround.ts'
 import type { Exposure } from './survival.ts'
 import { clockOf, lightLeft, lightOf } from './survival.ts'
 import type { Dig } from './owensCamp.ts'
@@ -184,4 +185,34 @@ test('winter camp includes warm lantern/stove practical lights, snow-capped spru
     ['stove', 'cache', 'marker', JAKE],
     'all camp spots preserved',
   )
+})
+
+// #644: Kerosene lantern is mounted on a grounded wooden corner post/bracket, and no contradictory upright stovepipe rises through the tent roof.
+test('winter camp mounts the kerosene lantern on a grounded post and omits the upright roof stovepipe (#644)', () => {
+  const uprightPipe = winter.filter(
+    (p) => Math.hypot(p.box.x - (STOVE_AT.x + 0.15), p.box.z - (STOVE_AT.z - 0.2)) < 0.25 && (p.y ?? 0) + p.h > TENT.wall,
+  )
+  assert.equal(uprightPipe.length, 0, 'no contradictory upright stovepipe/cap through winter tent roof')
+
+  const lantern = winter.find((p) => p.glow && p.light !== undefined)
+  assert.ok(lantern, 'kerosene lantern prop present')
+  const post = winter.find(
+    (p) =>
+      p.shape === 'cylinder' &&
+      !p.glow &&
+      Math.hypot(p.box.x - lantern.box.x, p.box.z - lantern.box.z) < 0.35 &&
+      (p.y ?? 0) <= groundY(p.box.x, p.box.z) + 0.02 &&
+      (p.y ?? 0) + p.h >= (lantern.y ?? 0) + lantern.h,
+  )
+  assert.ok(post, 'kerosene lantern has a grounded wooden corner post supporting it')
+  const bracket = winter.find(
+    (p) =>
+      !p.glow &&
+      Math.abs(p.box.z - lantern.box.z) < 0.05 &&
+      (p.y ?? 0) >= (lantern.y ?? 0) + lantern.h &&
+      (p.y ?? 0) <= (post.y ?? 0) + post.h &&
+      p.box.x - p.box.w / 2 <= post.box.x + 0.05 &&
+      p.box.x + p.box.w / 2 >= lantern.box.x - 0.05,
+  )
+  assert.ok(bracket, 'horizontal bracket arm connects the grounded post to the kerosene lantern')
 })

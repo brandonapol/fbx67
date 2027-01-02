@@ -58,8 +58,8 @@ export const lucyFigure: Figure = {
 export const FUEL_CAP_SPOT: Interactable = { id: 'fuelCap', x: -1.8, z: 0.55, r: 1.5, prompt: 'Look at the fuel cap' }
 export const SUMP_BOWL_SPOT: Interactable = { id: 'sumpBowl', x: -3.0, z: 0.45, r: 1.5, prompt: 'Look at the sump bowl' }
 export const SUMP_DRAIN_SPOT: Interactable = { id: 'sumpDrain', x: -3.85, z: -0.6, r: 1.5, prompt: 'Look at the sump drain' }
-export const JAKE_SPOT: Interactable = { id: 'jake', x: 0.6, z: 0.2, r: 2.0, prompt: 'Wake Jake' }
-export const WAKE_JAKE_SPOT: Interactable = { id: 'wakeJake', x: 0.6, z: 0.2, r: 2.0, note: 'wakeJake' }
+export const JAKE_SPOT: Interactable = { id: 'jake', x: 0.6, z: 0.48, r: 2.0, prompt: 'Wake Jake' }
+export const WAKE_JAKE_SPOT: Interactable = { id: 'wakeJake', x: 0.6, z: 0.48, r: 2.0, note: 'wakeJake' }
 export const KEEP_IT_SPOT: Interactable = { id: 'keepIt', x: -1.4, z: 1.4, r: 2.0, note: 'keepIt' }
 
 export const WRECK_SPOTS: readonly Interactable[] = [FUEL_CAP_SPOT, SUMP_BOWL_SPOT, SUMP_DRAIN_SPOT, JAKE_SPOT, WAKE_JAKE_SPOT, KEEP_IT_SPOT]

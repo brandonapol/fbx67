@@ -332,8 +332,63 @@ export const PHOTO_LAB_PROPS: readonly Prop[] = [
   ...dryingLine,
   ...darkroomWallRack,
   // The records room: three rows of flat steel drawers, as tall as a man, so the aisles behind them are out of sight of
-  // the door; the wooden index card cabinet by the door, and practical overhead bulbs.
-  ...[58, 62, 66].map((z): Prop => ({ ...low([164, 186, z - 0.5, z + 0.5], 2.2, '#5a6266'), occludes: true, roughness: 0.54, metalness: 0.32 })),
+  // the door; the front bank carries recessed horizontal seams, vertical bay dividers, brass pulls, and label holders.
+  ...[58, 62, 66].flatMap((z): readonly Prop[] => {
+    const faceZ = z - 0.5
+    const body: Prop = { ...low([164, 186, z - 0.5, z + 0.5], 2.2, '#5a6266'), occludes: true, roughness: 0.54, metalness: 0.32 }
+    const seams: readonly Prop[] = [0.4, 0.8, 1.2, 1.6, 2.0].map((dy): Prop => ({
+      box: box([164.05, 185.95, faceZ - 0.015, faceZ]),
+      h: 0.025,
+      y: FLOOR + dy,
+      color: '#2e3438',
+      roughness: 0.72,
+      flat: true,
+    }))
+    if (z !== 58) return [body, ...seams]
+    const bays = [165.2, 166.6, 168.0, 169.4, 170.8, 172.2, 173.6]
+    const dividers: readonly Prop[] = [164.5, 165.9, 167.3, 168.7, 170.1, 171.5, 172.9, 174.3].map((x): Prop => ({
+      box: box([x - 0.02, x + 0.02, faceZ - 0.02, faceZ]),
+      h: 2.2,
+      y: FLOOR,
+      color: '#3a4145',
+      roughness: 0.62,
+      metalness: 0.35,
+      flat: true,
+    }))
+    const hardware: readonly Prop[] = bays.flatMap((x) =>
+      [0.2, 0.6, 1.0, 1.4, 1.8].flatMap((dy): readonly Prop[] => [
+        // Brass drawer pull handle.
+        {
+          box: box([x - 0.09, x + 0.09, faceZ - 0.035, faceZ - 0.005]),
+          h: 0.032,
+          y: FLOOR + dy + 0.08,
+          color: '#b89b52',
+          roughness: 0.38,
+          metalness: 0.58,
+          flat: true,
+        },
+        // Brass-framed ivory index label holder above the pull.
+        {
+          box: box([x - 0.085, x + 0.085, faceZ - 0.022, faceZ - 0.002]),
+          h: 0.068,
+          y: FLOOR + dy + 0.16,
+          color: '#9e8648',
+          roughness: 0.44,
+          metalness: 0.52,
+          flat: true,
+        },
+        {
+          box: box([x - 0.065, x + 0.065, faceZ - 0.026, faceZ - 0.02]),
+          h: 0.044,
+          y: FLOOR + dy + 0.172,
+          color: '#ddd5be',
+          roughness: 0.86,
+          flat: true,
+        },
+      ]),
+    )
+    return [body, ...seams, ...dividers, ...hardware]
+  }),
   { ...low([172, 173, 52.7, 53.3], 1.3, '#72563c'), texture: LAB_WOOD_TEX, tile: [1, 1], roughness: 0.78 },
   {
     box: box([174.8, 175.2, 60.8, 61.2]),

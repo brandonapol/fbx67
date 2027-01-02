@@ -157,7 +157,13 @@ const firewoodAndPosts: readonly Prop[] = [
   }),
 ]
 
-// Wall tent PBR canvas shell, ridge pole, stovepipe chimney, floorboard, and warm practical lantern/stove lights.
+// Wall tent PBR canvas shell, ridge pole, floorboard, and corner lantern post with warm practical light.
+// No upright stovepipe through the roof: the kicked-over stove and detached pipe lie out in the snow below.
+const lanternPostX = TENT.x - TENT.w / 2 - 0.34
+const lanternPostZ = TENT.z + TENT.d / 2 + 0.2
+const lanternGround = groundY(lanternPostX, lanternPostZ)
+const lanternX = lanternPostX + 0.16
+
 const tentPbrDressing: readonly Prop[] = [
   // Canvas roof slopes (proud of campView roof to avoid coplanar overlap).
   {
@@ -186,16 +192,16 @@ const tentPbrDressing: readonly Prop[] = [
   { box: { x: TENT.x, z: TENT.z - TENT.d / 2 - 0.04, w: TENT.w, d: 0.04 }, h: TENT.wall, y: tentGround, color: canvasShade, texture: TEX_CANVAS, tile: [2, 1], roughness: 0.88 },
   // Timber ridge pole extending past both gables.
   { box: { x: TENT.x, z: TENT.z, w: 0.1, d: TENT.d + 0.72 }, h: 0.1, y: tentGround + TENT.ridge + 0.06, color: timberTone, texture: TEX_TIMBER, roughness: 0.86 },
-  // Stovepipe chimney and rain cap above the roof jack.
-  { box: { x: STOVE_AT.x + 0.15, z: STOVE_AT.z - 0.2, w: 0.15, d: 0.15 }, h: TENT.ridge + 0.45, y: tentGround + 0.52, color: ironTone, texture: TEX_METAL, roughness: 0.52, metalness: 0.45, shape: 'cylinder' },
-  { box: { x: STOVE_AT.x + 0.15, z: STOVE_AT.z - 0.2, w: 0.26, d: 0.26 }, h: 0.08, y: tentGround + TENT.ridge + 0.96, color: ironTone, texture: TEX_METAL, roughness: 0.54, metalness: 0.45, shape: 'cone' },
   // Tent entry wood floorboard apron (flat overlay >= 0.01 m above campView floor planks).
   { box: { x: TENT.x, z: TENT.z + TENT.d / 2 - 0.36, w: 1.5, d: 0.65 }, h: 0.02, y: tentGround + 0.055, color: plankTone, texture: TEX_FLOOR, tile: [2, 1], roughness: 0.82, flat: true },
-  // Camp kerosene lantern hung on the entry post with warm practical PropLight.
+  // Grounded wooden corner post, horizontal bracket arm, iron hanger bail, and camp kerosene lantern with PropLight.
+  { box: { x: lanternPostX, z: lanternPostZ, w: 0.1, d: 0.1 }, h: 1.48, y: lanternGround, color: timberTone, texture: TEX_TIMBER, roughness: 0.88, shape: 'cylinder' },
+  { box: { x: lanternPostX + 0.1, z: lanternPostZ, w: 0.24, d: 0.06 }, h: 0.06, y: lanternGround + 1.32, color: timberTone, texture: TEX_TIMBER, roughness: 0.86 },
+  { box: { x: lanternX, z: lanternPostZ, w: 0.025, d: 0.025 }, h: 0.06, y: lanternGround + 1.28, color: ironTone, texture: TEX_METAL, roughness: 0.54, metalness: 0.45, shape: 'cylinder' },
   {
-    box: { x: TENT.x - TENT.w / 2 - 0.22, z: TENT.z + TENT.d / 2 + 0.2, w: 0.16, d: 0.16 },
+    box: { x: lanternX, z: lanternPostZ, w: 0.16, d: 0.16 },
     h: 0.26,
-    y: tentGround + 1.02,
+    y: lanternGround + 1.02,
     color: '#ffbe74',
     glow: true,
     roughness: 0.42,
@@ -210,7 +216,7 @@ export const winter: readonly Prop[] = [
   // Drifts in the lee of the tent and the crates.
   { box: DRIFTS[0]!, h: 0.35, color: drift, roughness: 0.92 },
   { box: DRIFTS[1]!, h: 0.25, color: drift, roughness: 0.92 },
-  // Wall tent PBR canvas shell, ridge pole, stovepipe chimney, floorboard, and warm lantern light.
+  // Wall tent PBR canvas shell, ridge pole, floorboard, and post-mounted lantern light.
   ...tentPbrDressing,
   // The tent slashed: its south wall hangs open in two flaps either side of the door.
   { box: { x: TENT.x - 1.1, z: TENT.z + TENT.d / 2 + 0.2, w: 1.0, d: 0.06 }, h: 0.9, color: canvas, texture: TEX_CANVAS, roughness: 0.88 },

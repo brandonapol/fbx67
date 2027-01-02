@@ -9,14 +9,14 @@ import type { Game } from './prologue.ts'
 import { available, interact, press, skipActiveCutscene, still, tick } from './prologue.ts'
 import { startFrom } from './start.ts'
 import { walk } from './drive.ts'
-import { propsIn, solids, spaces } from './levels.ts'
+import { propsIn, seatAt, solids, spaces } from './levels.ts'
 import { ICE_FOG_HALO, bandBySeason, lighting } from './lighting.ts'
 import { act1Soundscapes, act3Soundscapes, soundscapes } from './soundscape.ts'
 import { sheet } from './letters.ts'
 import { poses } from './probe.ts'
 import { parseBudgets } from '../smoke/budget.ts'
 import { act3Spaces, poseFor } from '../smoke/act3Plan.ts'
-import { ELI_LOT_AT, ELI_WARD_AT, HOSPITAL_SPAWN, JOAN_WARD_AT, LOT_LAMPS, LOT_SPAWN, LOT_VEHICLES, lotPieces, wardPieces } from './winterHospital.ts'
+import { ELI_LOT_AT, ELI_WARD_AT, HOSPITAL_SPAWN, JAKE_BED_AT, JAKE_SEAT_AT, JOAN_WARD_AT, LOT_LAMPS, LOT_SPAWN, LOT_VEHICLES, lotPieces, wardPieces } from './winterHospital.ts'
 import { blocked } from './world.ts'
 
 // St. Joseph's in winter (#223): coming home (`a3_home`), Mama's letter at the desk (`a3_curly`), Eli in the parking
@@ -371,4 +371,18 @@ test('winter hospital ward has practical desk, ceiling, and window lights plus c
   assert.equal(blocked({ x: ELI_WARD_AT.x - 0.6, z: ELI_WARD_AT.z + 1.1 }, wardSolids), false, 'WARD_STAND must remain clear')
   assert.equal(blocked(ELI_WARD_AT, wardPropSolids), false, 'ELI_WARD_AT must remain clear of solid props')
   assert.equal(blocked(JOAN_WARD_AT, wardPropSolids), false, 'JOAN_WARD_AT must remain clear of solid props')
+})
+
+// #644: Jake sits on the east edge of his bed facing east so his shins and boots clear the solid mattress.
+test('Jake sits on the edge of his ward bed with shins clear of the solid mattress (#644)', () => {
+  const jake = spaces.hospital.figures.find((f) => f.id === 'jake')!
+  assert.ok(jake, 'Jake figure present in hospital ward')
+  assert.deepEqual(jake.at, JAKE_SEAT_AT)
+  const seat = seatAt(spaces.hospital, jake.at)
+  assert.ok(seat !== undefined && seat >= 0.5 && seat < 0.75, `Jake seated cleanly on mattress (seatAt=${seat})`)
+  // Project 0.4 m forward along Jake's facing direction (where shins/boots drop): must lie outside the mattress box.
+  const shinX = jake.at.x + Math.sin(jake.facing) * 0.4
+  const shinZ = jake.at.z + Math.cos(jake.facing) * 0.4
+  const inMattress = Math.abs(shinX - JAKE_BED_AT.x) < 0.95 / 2 && Math.abs(shinZ - JAKE_BED_AT.z) < 2.0 / 2
+  assert.equal(inMattress, false, `Jake shins at (${shinX.toFixed(2)}, ${shinZ.toFixed(2)}) must clear solid mattress`)
 })
