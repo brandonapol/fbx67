@@ -1,7 +1,7 @@
 import type { SceneId, State } from '../../text-game/src/types.ts'
 import { ICE_JAM_SCENES, iceJamStage, menu } from '../../text-game/src/story.ts'
 import { iceJam as iceJamOutcome } from '../../text-game/src/logic.ts'
-import type { Figure, Prop, Space } from './levels.ts'
+import type { Figure, Prop, PropLight, Space } from './levels.ts'
 import type { Interactable, Vec } from './world.ts'
 import { angleTo, vec } from './world.ts'
 
@@ -245,6 +245,24 @@ const charge = ICE_JAM_MATERIALS.dynamite.color
 const twine = '#3e352c'
 const brass = ICE_JAM_MATERIALS.brassCap.color
 const fuse = ICE_JAM_MATERIALS.safetyFuse.color
+const snowBank = '#d4dce0'
+const snowDrift = '#c6d0d6'
+const willowStem = '#655442'
+const willowBud = '#7b694f'
+
+// Shipped PBR diffuse textures in game/public/textures/ (reused, zero new binary assets).
+const PLANK_TEX = 'textures/plank-siding-albedo.webp'
+const TIMBER_TEX = 'textures/log-cabin-timber-albedo.webp'
+const CUTBANK_TEX = 'textures/flood-concrete-albedo.webp'
+const DECK_WOOD_TEX = 'textures/wood-floor-albedo.webp'
+
+// Subtle warm practical point light on the burning safety-fuse ember so the defusal focal point reads in the snow/ice.
+export const EMBER_LIGHT: PropLight = {
+  color: ICE_JAM_MATERIALS.ember.emissive,
+  intensity: 1.4,
+  range: 4.5,
+  offsetY: 0.18,
+}
 
 // Jagged tilted pressure slabs piled around the big dynamite slab, cutbank toe, and channel margins.
 export const TILTED_SLABS: readonly TiltedSlab[] = [
@@ -315,6 +333,7 @@ const pan = (x: number, z: number, w: number, d: number, color = ice, h = 0.25):
   box: { x, z, w, d },
   h,
   color,
+  roughness: ICE_JAM_MATERIALS.icePan.roughness,
   deck: true,
   unseen: true,
 })
@@ -324,21 +343,31 @@ const ridge = (x: number, z: number, w: number, d: number, h: number, color = ic
   h,
   y: 0.25,
   color,
+  roughness: ICE_JAM_MATERIALS.pressureSlab.roughness,
   solid: true,
   occludes: h >= 1.2,
   unseen: true,
 })
 
 const edges: readonly Prop[] = [
-  { box: { x: 0, z: -D / 2 - 0.5, w: W + 2, d: 1 }, h: 0.01, color: '#000000', solid: true },
-  { box: { x: 0, z: D / 2 + 0.5, w: W + 2, d: 1 }, h: 0.01, color: '#000000', solid: true },
-  { box: { x: -W / 2 - 0.5, z: 0, w: 1, d: D + 2 }, h: 0.01, color: '#000000', solid: true },
-  { box: { x: W / 2 + 0.5, z: 0, w: 1, d: D + 2 }, h: 0.01, color: '#000000', solid: true },
+  { box: { x: 0, z: -D / 2 - 0.5, w: W + 2, d: 1 }, h: 0.01, color: '#000000', roughness: 0.9, solid: true },
+  { box: { x: 0, z: D / 2 + 0.5, w: W + 2, d: 1 }, h: 0.01, color: '#000000', roughness: 0.9, solid: true },
+  { box: { x: -W / 2 - 0.5, z: 0, w: 1, d: D + 2 }, h: 0.01, color: '#000000', roughness: 0.9, solid: true },
+  { box: { x: W / 2 + 0.5, z: 0, w: 1, d: D + 2 }, h: 0.01, color: '#000000', roughness: 0.9, solid: true },
 ]
 
 export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   // The open black-water lead splitting the south landing pans from the main ice jam (drawn by iceJamView.ts).
-  lead: [{ box: { x: 0, z: 2.0, w: W, d: 2.4 }, h: 0.02, color: ICE_JAM_MATERIALS.leadWater.color, flat: true, unseen: true }],
+  lead: [
+    {
+      box: { x: 0, z: 2.0, w: W, d: 2.4 },
+      h: 0.02,
+      color: ICE_JAM_MATERIALS.leadWater.color,
+      roughness: ICE_JAM_MATERIALS.leadWater.roughness,
+      flat: true,
+      unseen: true,
+    },
+  ],
   // South landing ice pans where Eli brings the boat in.
   southPans: [
     pan(-6.0, 8.2, 13.0, 7.6, ice),
@@ -348,10 +377,10 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
   ],
   // Anchored drift logs frozen into the east side of the jam, bridging the open lead.
   driftLogs: [
-    { box: { x: 8.2, z: 2.0, w: 0.45, d: 6.4 }, h: 0.3, color: driftwood, deck: true, unseen: true },
-    { box: { x: 8.9, z: 1.8, w: 0.42, d: 6.0 }, h: 0.28, color: driftwoodPale, deck: true, unseen: true },
-    { box: { x: 9.6, z: 2.3, w: 0.38, d: 5.4 }, h: 0.26, color: driftwood, deck: true, unseen: true },
-    { box: { x: 10.6, z: 1.4, w: 0.5, d: 4.0 }, h: 0.42, color: driftwoodPale, unseen: true },
+    { box: { x: 8.2, z: 2.0, w: 0.45, d: 6.4 }, h: 0.3, color: driftwood, texture: TIMBER_TEX, tile: [1, 3], roughness: ICE_JAM_MATERIALS.driftwood.roughness, deck: true, unseen: true },
+    { box: { x: 8.9, z: 1.8, w: 0.42, d: 6.0 }, h: 0.28, color: driftwoodPale, texture: TIMBER_TEX, tile: [1, 3], roughness: ICE_JAM_MATERIALS.driftwood.roughness, deck: true, unseen: true },
+    { box: { x: 9.6, z: 2.3, w: 0.38, d: 5.4 }, h: 0.26, color: driftwood, texture: TIMBER_TEX, tile: [1, 3], roughness: ICE_JAM_MATERIALS.driftwood.roughness, deck: true, unseen: true },
+    { box: { x: 10.6, z: 1.4, w: 0.5, d: 4.0 }, h: 0.42, color: driftwoodPale, texture: TIMBER_TEX, tile: [1, 2], roughness: ICE_JAM_MATERIALS.driftwood.roughness, unseen: true },
   ],
   // Main jam ice pans on the north side of the lead, reaching the frozen cutbank.
   northPans: [
@@ -373,41 +402,105 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
     ridge(-10.5, -10.2, 3.2, 1.8, 1.4, iceBright),
     ridge(11.0, -10.5, 2.8, 2.0, 1.3, iceShade),
   ],
+  // Layered jagged pressure-ridge ice slabs catching spring sky specular (roughness 0.46–0.58) along channel flanks.
+  pressureSlabs: [
+    // Sheltering shards angled behind the main dynamite slab (clear of all defusal spots and cameras).
+    { box: { x: -7.5, z: -7.8, w: 2.1, d: 1.5 }, h: 0.42, y: 0.34, color: iceBright, roughness: 0.46, metalness: 0, rot: [-18, 22, 12] },
+    { box: { x: -8.6, z: -6.9, w: 1.8, d: 1.4 }, h: 0.38, y: 0.3, color: ice, roughness: 0.5, metalness: 0, rot: [14, -26, -16] },
+    // West channel margin pressure-ridge shards.
+    { box: { x: -15.6, z: -4.4, w: 2.4, d: 1.8 }, h: 0.46, y: 0.32, color: iceRidge, roughness: 0.54, metalness: 0, rot: [16, 18, 20] },
+    { box: { x: -14.8, z: 3.1, w: 2.0, d: 1.4 }, h: 0.36, y: 0.28, color: iceBright, roughness: 0.48, metalness: 0, rot: [-14, -20, 15] },
+    { box: { x: -14.6, z: 7.8, w: 2.2, d: 1.6 }, h: 0.4, y: 0.3, color: iceShade, roughness: 0.56, metalness: 0, rot: [12, 24, -14] },
+    // East channel margin pressure-ridge shards (east of drift-log crossing).
+    { box: { x: 14.8, z: -7.2, w: 2.4, d: 1.7 }, h: 0.46, y: 0.32, color: iceBright, roughness: 0.48, metalness: 0, rot: [-16, -18, -18] },
+    { box: { x: 15.2, z: -1.8, w: 2.1, d: 1.5 }, h: 0.42, y: 0.3, color: iceRidge, roughness: 0.58, metalness: 0, rot: [15, 22, -20] },
+    { box: { x: 14.2, z: 5.8, w: 2.0, d: 1.5 }, h: 0.38, y: 0.28, color: ice, roughness: 0.52, metalness: 0, rot: [-12, 16, 14] },
+    // North cutbank toe ice-shove plates (clear of Major Dekker's struggle area).
+    { box: { x: -11.4, z: -11.3, w: 2.5, d: 1.4 }, h: 0.38, y: 0.3, color: iceBright, roughness: 0.46, metalness: 0, rot: [-22, 10, 8] },
+    { box: { x: 10.6, z: -11.4, w: 2.4, d: 1.4 }, h: 0.38, y: 0.3, color: iceShade, roughness: 0.54, metalness: 0, rot: [-20, -12, -10] },
+  ],
+  // Weathered timber dock/bridge pilings and wedged driftwood log jam along the south-west landing and east channel.
+  pilings: [
+    // South-west mooring pilings and plank dock stub beside Eli's riverboat.
+    { box: { x: -14.2, z: 11.9, w: 0.34, d: 0.34 }, h: 1.75, y: 0.02, color: driftwood, texture: TIMBER_TEX, tile: [1, 2], roughness: 0.88, shape: 'cylinder', rot: [4, 0, -5] },
+    { box: { x: -13.5, z: 10.1, w: 0.32, d: 0.32 }, h: 1.55, y: 0.02, color: driftwoodPale, texture: TIMBER_TEX, tile: [1, 2], roughness: 0.88, shape: 'cylinder', rot: [-3, 0, 4] },
+    { box: { x: -12.8, z: 12.6, w: 0.3, d: 0.3 }, h: 1.4, y: 0.02, color: driftwood, texture: TIMBER_TEX, tile: [1, 2], roughness: 0.88, shape: 'cylinder', rot: [2, 0, -3] },
+    { box: { x: -13.8, z: 11.1, w: 0.9, d: 2.2 }, h: 0.12, y: 0.46, color: hull, texture: PLANK_TEX, tile: [1, 2], roughness: 0.86, rot: [0, 8, -4] },
+    // Sheared timber bridge/fish-camp pilings and jammed driftwood logs on the east channel flank (clear of LOGS_SPOT).
+    { box: { x: 11.8, z: 1.2, w: 0.36, d: 0.36 }, h: 1.85, y: 0.02, color: driftwood, texture: TIMBER_TEX, tile: [1, 2], roughness: 0.88, shape: 'cylinder', rot: [6, 0, 8] },
+    { box: { x: 12.7, z: 2.7, w: 0.34, d: 0.34 }, h: 1.5, y: 0.02, color: driftwoodPale, texture: TIMBER_TEX, tile: [1, 2], roughness: 0.88, shape: 'cylinder', rot: [-5, 0, 10] },
+    { box: { x: 13.6, z: 1.5, w: 0.32, d: 0.32 }, h: 1.25, y: 0.02, color: driftwood, texture: TIMBER_TEX, tile: [1, 2], roughness: 0.88, shape: 'cylinder', rot: [8, 0, -6] },
+    { box: { x: 12.3, z: 2.0, w: 0.4, d: 4.4 }, h: 0.36, y: 0.24, color: driftwood, texture: TIMBER_TEX, tile: [1, 3], roughness: 0.86, rot: [8, -22, 5] },
+    { box: { x: 13.1, z: 2.4, w: 0.36, d: 3.8 }, h: 0.32, y: 0.38, color: driftwoodPale, texture: TIMBER_TEX, tile: [1, 3], roughness: 0.86, rot: [-6, 18, -8] },
+    { box: { x: 11.9, z: 3.3, w: 0.34, d: 3.2 }, h: 0.3, y: 0.2, color: driftwood, texture: TIMBER_TEX, tile: [1, 2], roughness: 0.86, rot: [4, -34, 6] },
+  ],
+  // Thawed rocky/muddy cutbank toe aprons (flat: true, non-coplanar above pan tops) and frost-heaved bank boulders.
+  thawedBank: [
+    { box: { x: -15.5, z: -12.3, w: 9.0, d: 1.4 }, h: 0.025, y: 0.295, color: mud, texture: CUTBANK_TEX, tile: [4, 1], roughness: 0.9, flat: true },
+    { box: { x: -5.5, z: -12.35, w: 9.5, d: 1.3 }, h: 0.025, y: 0.295, color: mudLight, texture: CUTBANK_TEX, tile: [4, 1], roughness: 0.9, flat: true },
+    { box: { x: 6.5, z: -12.35, w: 9.5, d: 1.3 }, h: 0.025, y: 0.295, color: mud, texture: CUTBANK_TEX, tile: [4, 1], roughness: 0.9, flat: true },
+    { box: { x: 16.0, z: -12.3, w: 8.5, d: 1.4 }, h: 0.025, y: 0.295, color: mudLight, texture: CUTBANK_TEX, tile: [4, 1], roughness: 0.9, flat: true },
+    // Rocky thawed cutbank toe cobbles and slumped mud-bank outcrops (well clear of Major Dekker at x = 2).
+    { box: { x: -14.6, z: -12.1, w: 1.5, d: 1.0 }, h: 0.58, y: 0.24, color: mudLight, texture: CUTBANK_TEX, tile: [1, 1], roughness: 0.88, rot: [6, 14, -5] },
+    { box: { x: -9.4, z: -12.2, w: 1.3, d: 0.9 }, h: 0.5, y: 0.24, color: mud, texture: CUTBANK_TEX, tile: [1, 1], roughness: 0.9, rot: [-5, -18, 6] },
+    { box: { x: -4.2, z: -12.25, w: 1.2, d: 0.85 }, h: 0.44, y: 0.24, color: mudLight, texture: CUTBANK_TEX, tile: [1, 1], roughness: 0.88, rot: [4, 12, -4] },
+    { box: { x: 7.4, z: -12.2, w: 1.4, d: 0.95 }, h: 0.54, y: 0.24, color: mud, texture: CUTBANK_TEX, tile: [1, 1], roughness: 0.9, rot: [-6, 20, 5] },
+    { box: { x: 13.8, z: -12.1, w: 1.6, d: 1.0 }, h: 0.6, y: 0.24, color: mudLight, texture: CUTBANK_TEX, tile: [1, 1], roughness: 0.88, rot: [5, -14, -6] },
+  ],
+  // Shore-line snowbanks and breakup spruce/willow verge along the outer cutbank rim and channel shoulders.
+  shoreVerge: [
+    // Thin spring-thawed snowdrift aprons on outer channel shoulders (non-coplanar with thawedBank y = 0.295).
+    { box: { x: -16.2, z: 9.6, w: 4.8, d: 4.6 }, h: 0.03, y: 0.325, color: snowBank, roughness: 0.86, flat: true },
+    { box: { x: 16.0, z: 9.0, w: 4.6, d: 4.4 }, h: 0.03, y: 0.325, color: snowDrift, roughness: 0.86, flat: true },
+    // Mounded snowbanks clinging to the north cutbank crest.
+    { box: { x: -13.5, z: -14.6, w: 9.2, d: 1.8 }, h: 0.42, y: 4.84, color: snowBank, roughness: 0.86, flat: true },
+    { box: { x: 12.8, z: -14.6, w: 9.4, d: 1.8 }, h: 0.42, y: 4.84, color: snowDrift, roughness: 0.86, flat: true },
+    // Breakup black spruce trunks & crowns along the north bluff rim (PBR timber trunks + matte needles).
+    ...[-18.2, -8.4, 8.2, 17.6].flatMap((x, i): readonly Prop[] => [
+      { box: { x, z: -15.4, w: 0.28, d: 0.28 }, h: 1.6, y: 4.8, color: driftwood, texture: TIMBER_TEX, tile: [1, 2], roughness: 0.88, shape: 'cylinder', rot: [0, 0, i % 2 ? 5 : -5] },
+      { box: { x, z: -15.4, w: 2.3, d: 2.3 }, h: 4.6 + (i % 2) * 0.9, y: 5.5, color: spruce, roughness: 0.84, shape: 'cone', rot: [0, 0, i % 2 ? 4 : -4] },
+    ]),
+    // Spring willow & alder verge brush along the cutbank rim shoulders.
+    ...[-13.2, 13.0].flatMap((x, i): readonly Prop[] => [
+      { box: { x, z: -14.8, w: 0.16, d: 0.16 }, h: 2.4, y: 4.8, color: willowStem, texture: TIMBER_TEX, tile: [1, 2], roughness: 0.88, shape: 'cylinder', rot: [8, 0, i % 2 ? -10 : 10] },
+      { box: { x: x + 0.35, z: -14.7, w: 1.3, d: 1.1 }, h: 1.3, y: 6.1, color: willowBud, roughness: 0.86, shape: 'cone', rot: [6, 15, i % 2 ? -8 : 8] },
+    ]),
+  ],
   // Eli's wooden riverboat, nosed against the south-west ice edge with its outboard tilted up.
   boat: [
-    { box: { x: BOAT_AT.x, z: BOAT_AT.z, w: 4.8, d: 1.7 }, h: 0.65, color: hull, solid: true },
-    { box: { x: BOAT_AT.x - 0.8, z: BOAT_AT.z, w: 0.35, d: 1.5 }, h: 0.12, y: 0.52, color: '#4c3826' },
-    { box: { x: BOAT_AT.x + 0.7, z: BOAT_AT.z, w: 0.35, d: 1.5 }, h: 0.12, y: 0.52, color: '#4c3826' },
-    { box: { x: BOAT_AT.x - 2.45, z: BOAT_AT.z, w: 0.4, d: 0.45 }, h: 0.75, y: 0.25, color: '#383b3e', solid: true },
+    { box: { x: BOAT_AT.x, z: BOAT_AT.z, w: 4.8, d: 1.7 }, h: 0.65, color: hull, texture: PLANK_TEX, tile: [2, 1], roughness: 0.82, solid: true },
+    { box: { x: BOAT_AT.x - 0.8, z: BOAT_AT.z, w: 0.35, d: 1.5 }, h: 0.12, y: 0.52, color: '#4c3826', texture: DECK_WOOD_TEX, tile: [1, 1], roughness: 0.84 },
+    { box: { x: BOAT_AT.x + 0.7, z: BOAT_AT.z, w: 0.35, d: 1.5 }, h: 0.12, y: 0.52, color: '#4c3826', texture: DECK_WOOD_TEX, tile: [1, 1], roughness: 0.84 },
+    { box: { x: BOAT_AT.x - 2.45, z: BOAT_AT.z, w: 0.4, d: 0.45 }, h: 0.75, y: 0.25, color: '#383b3e', roughness: 0.52, metalness: 0.35, solid: true },
   ],
   // Dynamite crate with wood cleats, bundled waxed-paper sticks, brass blasting cap, and trailing safety fuse.
   charges: [
     // Rough-sawn wooden dynamite crate and end cleats.
-    { box: { x: CHARGES_AT.x, z: CHARGES_AT.z, w: 0.74, d: 0.5 }, h: 0.42, y: 0.28, color: crate },
-    { box: { x: CHARGES_AT.x - 0.35, z: CHARGES_AT.z, w: 0.06, d: 0.54 }, h: 0.44, y: 0.28, color: crateTrim },
-    { box: { x: CHARGES_AT.x + 0.35, z: CHARGES_AT.z, w: 0.06, d: 0.54 }, h: 0.44, y: 0.28, color: crateTrim },
-    { box: { x: CHARGES_AT.x, z: CHARGES_AT.z, w: 0.78, d: 0.54 }, h: 0.06, y: 0.68, color: crateTrim },
+    { box: { x: CHARGES_AT.x, z: CHARGES_AT.z, w: 0.74, d: 0.5 }, h: 0.42, y: 0.28, color: crate, texture: PLANK_TEX, tile: [1, 1], roughness: ICE_JAM_MATERIALS.crate.roughness, metalness: 0 },
+    { box: { x: CHARGES_AT.x - 0.35, z: CHARGES_AT.z, w: 0.06, d: 0.54 }, h: 0.44, y: 0.28, color: crateTrim, texture: PLANK_TEX, tile: [1, 1], roughness: 0.86, metalness: 0 },
+    { box: { x: CHARGES_AT.x + 0.35, z: CHARGES_AT.z, w: 0.06, d: 0.54 }, h: 0.44, y: 0.28, color: crateTrim, texture: PLANK_TEX, tile: [1, 1], roughness: 0.86, metalness: 0 },
+    { box: { x: CHARGES_AT.x, z: CHARGES_AT.z, w: 0.78, d: 0.54 }, h: 0.06, y: 0.68, color: crateTrim, texture: PLANK_TEX, tile: [1, 1], roughness: 0.84, metalness: 0 },
     // Three bundled red-brown dynamite sticks lashed beside the crate.
-    { box: { x: CHARGES_AT.x + 0.14, z: CHARGES_AT.z + 0.38, w: 0.38, d: 0.09 }, h: 0.09, y: 0.28, color: charge },
-    { box: { x: CHARGES_AT.x + 0.14, z: CHARGES_AT.z + 0.48, w: 0.38, d: 0.09 }, h: 0.09, y: 0.28, color: charge },
-    { box: { x: CHARGES_AT.x + 0.14, z: CHARGES_AT.z + 0.43, w: 0.38, d: 0.09 }, h: 0.09, y: 0.37, color: charge },
-    { box: { x: CHARGES_AT.x + 0.14, z: CHARGES_AT.z + 0.43, w: 0.06, d: 0.21 }, h: 0.2, y: 0.28, color: twine },
+    { box: { x: CHARGES_AT.x + 0.14, z: CHARGES_AT.z + 0.38, w: 0.38, d: 0.09 }, h: 0.09, y: 0.28, color: charge, roughness: ICE_JAM_MATERIALS.dynamite.roughness, metalness: 0 },
+    { box: { x: CHARGES_AT.x + 0.14, z: CHARGES_AT.z + 0.48, w: 0.38, d: 0.09 }, h: 0.09, y: 0.28, color: charge, roughness: ICE_JAM_MATERIALS.dynamite.roughness, metalness: 0 },
+    { box: { x: CHARGES_AT.x + 0.14, z: CHARGES_AT.z + 0.43, w: 0.38, d: 0.09 }, h: 0.09, y: 0.37, color: charge, roughness: ICE_JAM_MATERIALS.dynamite.roughness, metalness: 0 },
+    { box: { x: CHARGES_AT.x + 0.14, z: CHARGES_AT.z + 0.43, w: 0.06, d: 0.21 }, h: 0.2, y: 0.28, color: twine, roughness: 0.9, metalness: 0 },
     // Brass blasting cap crimped into the end of the top stick.
-    { box: { x: CHARGES_AT.x + 0.35, z: CHARGES_AT.z + 0.43, w: 0.09, d: 0.09 }, h: 0.09, y: 0.39, color: brass, shape: 'cylinder' },
+    { box: { x: CHARGES_AT.x + 0.35, z: CHARGES_AT.z + 0.43, w: 0.09, d: 0.09 }, h: 0.09, y: 0.39, color: brass, roughness: ICE_JAM_MATERIALS.brassCap.roughness, metalness: ICE_JAM_MATERIALS.brassCap.metalness, shape: 'cylinder' },
     // Safety fuse snaking out from the blasting cap across the ice pan toward Wade.
-    { box: { x: CHARGES_AT.x + 0.46, z: CHARGES_AT.z + 0.56, w: 0.06, d: 0.34 }, h: 0.045, y: 0.29, color: fuse },
-    { box: { x: CHARGES_AT.x + 0.56, z: CHARGES_AT.z + 0.82, w: 0.06, d: 0.36 }, h: 0.045, y: 0.29, color: fuse },
-    { box: { x: CHARGES_AT.x + 0.62, z: CHARGES_AT.z + 1.0, w: 0.06, d: 0.22 }, h: 0.045, y: 0.29, color: fuse },
-    // Burning fuse ember and rising smoke wisp (animated in iceJamView.ts while `fuseLit`).
-    { box: { x: FUSE_TIP[0], z: FUSE_TIP[2], w: 0.14, d: 0.14 }, h: 0.14, y: 0.31, color: ICE_JAM_MATERIALS.ember.color, glow: true, while: 'fuseLit', unseen: true },
-    { box: { x: FUSE_TIP[0], z: FUSE_TIP[2], w: 0.18, d: 0.18 }, h: 0.9, y: 0.48, color: '#9ea6aa', shape: 'cylinder', while: 'fuseLit', unseen: true },
+    { box: { x: CHARGES_AT.x + 0.46, z: CHARGES_AT.z + 0.56, w: 0.06, d: 0.34 }, h: 0.045, y: 0.29, color: fuse, roughness: ICE_JAM_MATERIALS.safetyFuse.roughness, metalness: 0 },
+    { box: { x: CHARGES_AT.x + 0.56, z: CHARGES_AT.z + 0.82, w: 0.06, d: 0.36 }, h: 0.045, y: 0.29, color: fuse, roughness: ICE_JAM_MATERIALS.safetyFuse.roughness, metalness: 0 },
+    { box: { x: CHARGES_AT.x + 0.62, z: CHARGES_AT.z + 1.0, w: 0.06, d: 0.22 }, h: 0.045, y: 0.29, color: fuse, roughness: ICE_JAM_MATERIALS.safetyFuse.roughness, metalness: 0 },
+    // Burning fuse ember (with warm practical PropLight) and rising smoke wisp (animated in iceJamView.ts while `fuseLit`).
+    { box: { x: FUSE_TIP[0], z: FUSE_TIP[2], w: 0.14, d: 0.14 }, h: 0.14, y: 0.31, color: ICE_JAM_MATERIALS.ember.color, roughness: ICE_JAM_MATERIALS.ember.roughness, glow: true, light: EMBER_LIGHT, while: 'fuseLit', unseen: true },
+    { box: { x: FUSE_TIP[0], z: FUSE_TIP[2], w: 0.18, d: 0.18 }, h: 0.9, y: 0.48, color: '#9ea6aa', roughness: 0.9, shape: 'cylinder', while: 'fuseLit', unseen: true },
   ],
   // Steep frozen mud cutbank along the north edge of the river, topped with spring snow patches and black spruce.
   cutbank: [
-    { box: { x: 0, z: -14.2, w: W, d: 3.4 }, h: 4.8, color: mud, solid: true, occludes: true, unseen: true },
-    { box: { x: -4, z: -12.6, w: 18, d: 1.0 }, h: 2.2, color: mudLight, solid: true, unseen: true },
-    { box: { x: 10, z: -12.7, w: 14, d: 1.1 }, h: 2.5, color: mudLight, solid: true, unseen: true },
-    { box: { x: 0, z: -14.8, w: W, d: 2.0 }, h: 0.35, y: 4.8, color: '#cfd5d8', unseen: true },
+    { box: { x: 0, z: -14.2, w: W, d: 3.4 }, h: 4.8, color: mud, texture: CUTBANK_TEX, tile: [8, 2], roughness: ICE_JAM_MATERIALS.cutbank.roughness, solid: true, occludes: true, unseen: true },
+    { box: { x: -4, z: -12.6, w: 18, d: 1.0 }, h: 2.2, color: mudLight, texture: CUTBANK_TEX, tile: [4, 1], roughness: ICE_JAM_MATERIALS.cutbank.roughness, solid: true, unseen: true },
+    { box: { x: 10, z: -12.7, w: 14, d: 1.1 }, h: 2.5, color: mudLight, texture: CUTBANK_TEX, tile: [4, 1], roughness: ICE_JAM_MATERIALS.cutbank.roughness, solid: true, unseen: true },
+    { box: { x: 0, z: -14.8, w: W, d: 2.0 }, h: 0.35, y: 4.8, color: '#cfd5d8', roughness: 0.86, unseen: true },
     // Spruce along the bluff rim (rendered as frost-heaved spruce/willow silhouettes in iceJamView.ts).
     ...[-17, -11, -5, 2, 9, 15].map(
       (x, i): Prop => ({
@@ -415,6 +508,7 @@ export const pieces: Readonly<Record<string, readonly Prop[]>> = {
         h: 5.2 + (i % 3) * 1.1,
         y: 4.8,
         color: spruce,
+        roughness: ICE_JAM_MATERIALS.foliage.roughness,
         shape: 'cone',
         unseen: true,
       }),
